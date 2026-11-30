@@ -121,6 +121,18 @@ public class TuningStation extends LinearOpMode {
     public static double TURRET_RAW_POS = 0.5;
     public static double TURRET_FIXED_DEG = 0;
 
+    // ---- Intake full detection ----
+    /**
+     * Same logic as Tuned.INTAKE_FULL_STOP, for testing here. Thresholds are in Intake
+     * (INTAKE_STALL_AMPS, TRANSFER_STALL_AMPS, STALL_MS, SPINUP_IGNORE_MS).
+     */
+    public static boolean INTAKE_FULL_STOP = false;
+    /**
+     * Graph "intake A" / "transfer A" every loop. Collect 0, 1, 2, 3, 4 balls and watch where
+     * it jumps; set the STALL_AMPS between "balls moving" and "4 jammed". Costs a few ms per loop.
+     */
+    public static boolean SHOW_INTAKE_CURRENT = false;
+
     // ---- Graphs ----
     /** Total current of all hubs. Fighting turret servos show up as a jump here. Costs a few ms per loop. */
     public static boolean SHOW_HUB_CURRENT = true;
@@ -272,13 +284,15 @@ public class TuningStation extends LinearOpMode {
                 // ---------- intake / gate / loader ----------
                 if (shoot) {
                     if (GATE_ON && !rawGate) robot.turretGate.moveGateToOpenPos();
-                    robot.intake.collect();
+                    robot.intake.feed();
                 } else {
                     if (GATE_ON && !rawGate) robot.turretGate.moveGateToClosePos();
                     if (gamepad1.right_bumper) robot.intake.eject();
                     else if (gamepad1.right_trigger > 0.1) robot.intake.collect();
                     else robot.intake.stop();
                 }
+                if (INTAKE_FULL_STOP != robot.intake.isFullStopOn()) robot.intake.setFullStop(INTAKE_FULL_STOP);
+                robot.intake.update();
                 LoaderMode loader = LOADER_MODE == null ? LoaderMode.OFF : LOADER_MODE;
                 if (loader != appliedLoader) {
                     boolean l = loader != LoaderMode.OFF && loader != LoaderMode.RIGHT_ONLY;
@@ -315,6 +329,11 @@ public class TuningStation extends LinearOpMode {
                     packet.put("turret encoder V", robot.turret.getEncoderVolts());
                     packet.put("turret encoder deg", robot.turret.getActualDeg());
                 }
+                if (SHOW_INTAKE_CURRENT) {
+                    packet.put("intake A", robot.intake.readIntakeAmps());
+                    packet.put("transfer A", robot.intake.readTransferAmps());
+                }
+                packet.put("intake full", robot.intake.isFull());
                 if (SHOW_HUB_CURRENT) {
                     double amps = 0;
                     for (LynxModule hub : hubs) amps += hub.getCurrent(CurrentUnit.AMPS);

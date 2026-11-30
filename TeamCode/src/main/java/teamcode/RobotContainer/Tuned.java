@@ -25,4 +25,10 @@ public class Tuned {
     public static boolean MATCH_LOADER = false;
     /** Shooter kS / kV / kP (still the old robot's numbers). */
     public static boolean FLYWHEEL = false;
+    /**
+     * Stop the intake when it's full (motor current stall). Intake.INTAKE_STALL_AMPS /
+     * TRANSFER_STALL_AMPS / STALL_MS are placeholders. Unlike the others this one is safe to turn
+     * on for testing: the worst case is the intake stopping early or not stopping.
+     */
+    public static boolean INTAKE_FULL_STOP = false;
 }

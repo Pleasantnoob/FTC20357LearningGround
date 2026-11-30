@@ -100,6 +100,7 @@ The turret aims from the robot's position, so this has to be right first.
 - [ ] **Gate:** raw tester (`RAW_SERVO_NAME = turretGate`) → `TurretGate.closeGatePos` / `openGatePos`. Closed must hold a ball; open must not jam.
 - [ ] **Hood:** raw tester (`turretHood`) → `TurretHood.minPos` / `maxPos` / `defaultPos`. Find the hard stops and stay a little inside them. Note which direction is a higher arc.
 - [ ] **Match loader:** `LOADER_MODE` LEFT_ONLY → RIGHT_ONLY → BOTH_RAW (`MatchLoader.rightOffsetPos`) → GAMEPAD. Set `stowedPos` / `deployedPos` and `reverseRight`. Stowed has to be inside the starting size limit.
+- [ ] **Intake full stop** (after the gate works, gate closed): TuningStation `SHOW_INTAKE_CURRENT = true`. Collect 1, 2, 3, then 4 balls and watch "intake A" / "transfer A". Set `Intake.INTAKE_STALL_AMPS` / `TRANSFER_STALL_AMPS` between the highest "balls still moving" value and the "4 jammed" value; turn off `WATCH_INTAKE` or `WATCH_TRANSFER` if that motor doesn't jump. Then `INTAKE_FULL_STOP = true` and check it stops at 4 every time, not at 3, and not while a ball is just squeezing through (raise `STALL_MS` if it does). Set `Tuned.INTAKE_FULL_STOP = true` once it's reliable.
 
 ## 7. Shot table (Desmos)
 - [ ] **Collect points:** at 5–6 distances across where you'll shoot from (about 40–100 in):
@@ -120,7 +121,7 @@ The turret aims from the robot's position, so this has to be right first.
 - [ ] Pick a spot on each alliance side the robot can drive into the same way every time, like a corner or against a wall. Measure its pose in the visualizer frame and set `MainDrive.RED_RESET_*` / `BLUE_RESET_*`. The current numbers are placeholders.
 
 ## 10. Turn things on
-- [ ] **One switch at a time:** flip `Tuned.TURRET`, `HOOD`, `GATE`, `MATCH_LOADER`, `FLYWHEEL` to `true` in the code, re-deploy, and test in MainDrive. The "NOT TUNED (off)" line on the Driver Station shows what's still off.
+- [ ] **One switch at a time:** flip `Tuned.TURRET`, `HOOD`, `GATE`, `MATCH_LOADER`, `FLYWHEEL`, `INTAKE_FULL_STOP` to `true` in the code, re-deploy, and test in MainDrive. The "NOT TUNED (off)" line on the Driver Station shows what's still off.
 - [ ] **Full controls test:** gamepad 1 shoot (LT), collect (RT), eject (RB) and loader (LB). Gamepad 2 manual turret, A/B, trim, hood, alliance X/Y, shoot-on-the-move RB and pose reset (Back).
 
 ## 11. Autos

@@ -10,6 +10,8 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  *   Left stick ........ drive / strafe        Right stick X ... turn
  *   Left trigger ...... SHOOT (hold): spins up, fires when RPM + turret are on target
  *   Right trigger ..... collect               Right bumper .... eject
+ *                       (with Tuned.INTAKE_FULL_STOP on, collect stops by itself at 4 balls and
+ *                        the controller rumbles; shooting or ejecting clears it)
  *   Left bumper ....... toggle match loader (flower ramp) deploy / stow
  *
  * GAMEPAD 2 - clean-up and fine adjust
@@ -35,6 +37,7 @@ public class DriveProcesses {
     private final PoseStorage poseStorage = new PoseStorage();
 
     private boolean volleyLatched = false;
+    private boolean wasFull = false;
 
     // previous button states for press (edge) detection
     private boolean p1LB, p2DL, p2DR, p2DU, p2DD, p2X, p2Y, p2LB, p2RB;
@@ -75,7 +78,7 @@ public class DriveProcesses {
             if (ready) volleyLatched = true;
             if (volleyLatched) {
                 robot.turretGate.moveGateToOpenPos();
-                robot.intake.collect();
+                robot.intake.feed();
             } else {
                 robot.turretGate.moveGateToClosePos();
                 robot.intake.stop();
@@ -92,6 +95,11 @@ public class DriveProcesses {
                 robot.intake.stop();
             }
         }
+
+        robot.intake.update();
+        boolean full = robot.intake.isFull();
+        if (full && !wasFull) gamepad1.rumble(300); // driver knows to stop collecting
+        wasFull = full;
 
         robot.shooter.calculateShooterPID();
     }

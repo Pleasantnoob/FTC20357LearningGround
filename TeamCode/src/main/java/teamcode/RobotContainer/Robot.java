@@ -48,6 +48,7 @@ public class Robot {
         matchLoader.setEnabled(Tuned.MATCH_LOADER);
         turretHood.setEnabled(Tuned.HOOD);
         shooter.setEnabled(Tuned.FLYWHEEL);
+        intake.setFullStop(Tuned.INTAKE_FULL_STOP);
     }
 
     /**

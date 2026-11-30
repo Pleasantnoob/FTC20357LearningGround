@@ -145,7 +145,7 @@ public abstract class GardenFlowersAuto extends LinearOpMode {
     private Command volley() {
         return sequential(
                 race(waitUntil(this::readyToFire), waitMs(READY_TIMEOUT_MS)),
-                instant(() -> { robot.turretGate.moveGateToOpenPos(); robot.intake.collect(); }),
+                instant(() -> { robot.turretGate.moveGateToOpenPos(); robot.intake.feed(); }),
                 waitMs(VOLLEY_MS),
                 instant(() -> { robot.turretGate.moveGateToClosePos(); robot.intake.stop(); })
         );
@@ -214,11 +214,13 @@ public abstract class GardenFlowersAuto extends LinearOpMode {
                 robot.turretHood.hold();
 
                 Scheduler.execute();
+                robot.intake.update(); // stops collecting at 4 balls if Tuned.INTAKE_FULL_STOP is on
                 DashboardField.send(x, y, h, robot.turret);
 
                 telemetry.addData("pose", "%.1f, %.1f, %.0f deg", x, y, Math.toDegrees(h));
                 telemetry.addData("aiming at", robot.turret.isOnHighSide() ? "high-y CELL" : "low-y CELL");
                 telemetry.addData("ready to fire", readyToFire());
+                telemetry.addData("intake full", robot.intake.isFull());
                 if (follower.currentPath() != null) telemetry.addData("path", follower.pathIndex());
                 telemetry.update();
             }
