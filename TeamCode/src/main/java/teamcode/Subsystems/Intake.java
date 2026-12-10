@@ -55,8 +55,9 @@ public class Intake {
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intake_motor");
         transferMotor = hardwareMap.get(DcMotorEx.class, "transfer_motor");
 
-        intakeMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        transferMotor.setDirection(DcMotorSimple.Direction.FORWARD);
+        // REVERSE: on FORWARD both rollers spun outward on collect (checked on the robot 2026-12-10)
+        intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        transferMotor.setDirection(DcMotorSimple.Direction.REVERSE);
 
         intakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         transferMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
