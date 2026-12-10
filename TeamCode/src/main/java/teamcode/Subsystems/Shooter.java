@@ -67,7 +67,8 @@ public class Shooter {
 
             shooterMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-            shooterMotor.setDirection(DcMotorSimple.Direction.FORWARD);
+            // REVERSE: on FORWARD the flywheel spun backwards and RPM read negative (checked 2026-12-10)
+            shooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
 
             shooterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
             shooterMotor.setPower(0);
