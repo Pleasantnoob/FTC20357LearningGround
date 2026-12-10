@@ -41,6 +41,9 @@ public class Intake {
     private double intakePower = 0;
     private double transferPower = 0;
 
+    // Power for collect / feed / eject, 0..1. MainDrive leaves these at 1; TuningStation sets them.
+    private double intakeScale = 1, transferScale = 1;
+
     private boolean fullStop = false;   // full detection on/off
     private boolean collecting = false; // collect() asked for the rollers this loop
     private boolean full = false;
@@ -79,24 +82,30 @@ public class Intake {
             overSinceNs = -1;
         }
         collecting = true;
-        setIntakePower(1);
-        setTransferPower(1);
+        setIntakePower(intakeScale);
+        setTransferPower(transferScale);
     }
 
     /** Both rollers in with the gate open, to feed the shooter. Ignores and clears "full". */
     public void feed() {
         full = false;
         collecting = false;
-        setIntakePower(1);
-        setTransferPower(1);
+        setIntakePower(intakeScale);
+        setTransferPower(transferScale);
     }
 
     /** Both rollers out, to spit balls back onto the field. Clears "full". */
     public void eject() {
         full = false;
         collecting = false;
-        setIntakePower(-1);
-        setTransferPower(-1);
+        setIntakePower(-intakeScale);
+        setTransferPower(-transferScale);
+    }
+
+    /** Power used by collect() / feed() / eject() (0..1). Takes effect on the next call. */
+    public void setPowerScale(double intake, double transfer) {
+        intakeScale = Math.max(0, Math.min(1, intake));
+        transferScale = Math.max(0, Math.min(1, transfer));
     }
 
     /** Rollers off. Doesn't clear "full": the balls are still in there. */

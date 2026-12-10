@@ -77,7 +77,7 @@ import teamcode.Utility.DashboardField;
  *   then set USE_REGRESSION = true to check them.
  *
  * GAMEPAD 1: sticks drive | LT shoot (flywheel + feed, gate opens if GATE_ON, no RPM check)
- *            RT collect | RB eject | LB toggle match loader (LOADER_MODE = GAMEPAD)
+ *            RT collect | RB eject (at INTAKE_POWER / TRANSFER_POWER) | LB toggle match loader (LOADER_MODE = GAMEPAD)
  * GAMEPAD 2: same turret / trim / alliance / pose-reset buttons as MainDrive (turret ones only
  *            in AUTO_AIM), right bumper toggles shoot-on-the-move
  *
@@ -120,6 +120,11 @@ public class TuningStation extends LinearOpMode {
     /** Raw servo position for LEFT_ONLY / RIGHT_ONLY / BOTH_RAW. */
     public static double TURRET_RAW_POS = 0.5;
     public static double TURRET_FIXED_DEG = 0;
+
+    // ---- Intake / transfer power (gamepad 1 RT collect, RB eject, LT feed) ----
+    /** 0..1. Start low while checking directions, 1 = match power. */
+    public static double INTAKE_POWER = 0.25;
+    public static double TRANSFER_POWER = 0.25;
 
     // ---- Intake full detection ----
     /**
@@ -282,6 +287,7 @@ public class TuningStation extends LinearOpMode {
                 if (HOOD_ON && !rawHood) robot.turretHood.setHoodAngle(hood);
 
                 // ---------- intake / gate / loader ----------
+                robot.intake.setPowerScale(INTAKE_POWER, TRANSFER_POWER);
                 if (shoot) {
                     if (GATE_ON && !rawGate) robot.turretGate.moveGateToOpenPos();
                     robot.intake.feed();
