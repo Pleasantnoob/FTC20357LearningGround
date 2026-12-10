@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.util.Range;
 
 
 /**
- * Flywheel (one 6000 rpm motor, config name "leftShooterMotor").
+ * Flywheel (one 6000 rpm motor, config name "shooter_motor").
  * Set a target with setBaseTargetRPM(), then call calculateShooterPID() every loop.
  * Control is feedforward (kS + kV * target, scaled for battery voltage) plus a P term.
  * Gains are live-tunable in FTC Dashboard under "Shooter".
@@ -63,7 +63,7 @@ public class Shooter {
         private long lastVoltageReadMs = 0;
 
     public Shooter(HardwareMap hardwareMap) {
-            shooterMotor = hardwareMap.get(DcMotorEx.class, "leftShooterMotor");
+            shooterMotor = hardwareMap.get(DcMotorEx.class, "shooter_motor");
 
             shooterMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 

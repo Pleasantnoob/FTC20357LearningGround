@@ -13,7 +13,7 @@ public class RPM_Calculator {
     DcMotorEx flywheelMotor;
     public RPM_Calculator() {
 
-        flywheelMotor = hardwareMap.get(DcMotorEx.class, "leftShooterMotor");
+        flywheelMotor = hardwareMap.get(DcMotorEx.class, "shooter_motor");
 
 
 

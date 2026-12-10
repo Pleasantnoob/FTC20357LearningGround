@@ -21,7 +21,7 @@ public class TurretGate {
     public boolean isEnabled() { return enabled; }
 
     public TurretGate(HardwareMap hardwareMap) {
-        turretGate = hardwareMap.get(Servo.class, "turretGate");
+        turretGate = hardwareMap.get(Servo.class, "gate_servo");
     }
 
     public void moveGateToOpenPos() { command(openGatePos); }

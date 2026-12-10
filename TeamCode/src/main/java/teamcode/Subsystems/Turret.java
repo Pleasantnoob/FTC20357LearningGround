@@ -34,8 +34,8 @@ public class Turret {
     public enum AimMode { IDLE, AUTO, MANUAL, HOLD_ZERO }
 
     // ---------------- Hardware names (must match the Driver Station config) ----------------
-    public static String LEFT_SERVO_NAME = "turretServoLeft";
-    public static String RIGHT_SERVO_NAME = "turretServoRight";
+    public static String LEFT_SERVO_NAME = "left_turret_servo";
+    public static String RIGHT_SERVO_NAME = "right_turret_servo";
     /** Optional Axon analog feedback wire into an analog port. If not configured, a timing model is used instead. */
     public static String ENCODER_NAME = "turretEncoder";
 

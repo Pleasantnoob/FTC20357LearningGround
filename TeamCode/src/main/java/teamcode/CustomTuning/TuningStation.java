@@ -139,7 +139,7 @@ public class TuningStation extends LinearOpMode {
 
     // ---- Raw servo tester ----
     public static boolean RAW_SERVO_ENABLE = false;
-    public static String RAW_SERVO_NAME = "turretGate";
+    public static String RAW_SERVO_NAME = "gate_servo";
     public static double RAW_SERVO_POS = 0.5;
 
     private final PoseStorage poseStorage = new PoseStorage();
@@ -226,8 +226,8 @@ public class TuningStation extends LinearOpMode {
                         raw = false;
                     }
                 }
-                boolean rawGate = raw && RAW_SERVO_NAME.equals("turretGate");
-                boolean rawHood = raw && RAW_SERVO_NAME.equals("turretHood");
+                boolean rawGate = raw && RAW_SERVO_NAME.equals("gate_servo");
+                boolean rawHood = raw && RAW_SERVO_NAME.equals("hood_servo");
 
                 // ---------- turret ----------
                 TurretMode mode = TURRET_MODE == null ? TurretMode.OFF : TURRET_MODE;

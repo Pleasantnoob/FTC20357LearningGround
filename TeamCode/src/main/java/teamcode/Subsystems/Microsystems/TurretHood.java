@@ -29,7 +29,7 @@ public class TurretHood {
     public boolean isEnabled() { return enabled; }
 
     public TurretHood(HardwareMap hardwareMap) {
-        turretHood = hardwareMap.get(Servo.class, "turretHood");
+        turretHood = hardwareMap.get(Servo.class, "hood_servo");
     }
 
     /** Call every loop. Writes base + offset (repeat values are skipped). */

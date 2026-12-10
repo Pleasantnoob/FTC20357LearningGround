@@ -13,8 +13,8 @@ Until a mechanism's switch in `RobotContainer/Tuned.java` is `true`, MainDrive a
 ## 0. Before powering on
 
 - [ ] **Driver Station config names** match exactly. A missing or misspelled name crashes init in every OpMode:
-  - Motors: `lf_motor`, `lb_motor`, `rf_motor`, `rb_motor`, `intakeMotor`, `transferMotor`, `leftShooterMotor`
-  - Servos: `turretServoLeft`, `turretServoRight`, `turretGate`, `turretHood`, `matchLoaderLeft`, `matchLoaderRight`
+  - Motors: `lf_motor`, `lb_motor`, `rf_motor`, `rb_motor`, `intake_motor`, `transfer_motor`, `shooter_motor`
+  - Servos: `left_turret_servo`, `right_turret_servo`, `gate_servo`, `hood_servo`, `left_matchLoader_servo`, `right_matchLoader_servo`
   - I2C: `pinpoint` (goBILDA Pinpoint)
   - Camera: `Webcam 1`
   - Optional analog input: `turretEncoder` (only if the Axon feedback wire is plugged in)
@@ -97,8 +97,8 @@ The turret aims from the robot's position, so this has to be right first.
 - [ ] **`READY_RPM_TOLERANCE` (40):** shots at the edge of the tolerance should still score. If they don't, tighten it.
 
 ## 6. Gate, hood, match loader
-- [ ] **Gate:** raw tester (`RAW_SERVO_NAME = turretGate`) → `TurretGate.closeGatePos` / `openGatePos`. Closed must hold a ball; open must not jam.
-- [ ] **Hood:** raw tester (`turretHood`) → `TurretHood.minPos` / `maxPos` / `defaultPos`. Find the hard stops and stay a little inside them. Note which direction is a higher arc.
+- [ ] **Gate:** raw tester (`RAW_SERVO_NAME = gate_servo`) → `TurretGate.closeGatePos` / `openGatePos`. Closed must hold a ball; open must not jam.
+- [ ] **Hood:** raw tester (`hood_servo`) → `TurretHood.minPos` / `maxPos` / `defaultPos`. Find the hard stops and stay a little inside them. Note which direction is a higher arc.
 - [ ] **Match loader:** `LOADER_MODE` LEFT_ONLY → RIGHT_ONLY → BOTH_RAW (`MatchLoader.rightOffsetPos`) → GAMEPAD. Set `stowedPos` / `deployedPos` and `reverseRight`. Stowed has to be inside the starting size limit.
 - [ ] **Intake full stop** (after the gate works, gate closed): TuningStation `SHOW_INTAKE_CURRENT = true`. Collect 1, 2, 3, then 4 balls and watch "intake A" / "transfer A". Set `Intake.INTAKE_STALL_AMPS` / `TRANSFER_STALL_AMPS` between the highest "balls still moving" value and the "4 jammed" value; turn off `WATCH_INTAKE` or `WATCH_TRANSFER` if that motor doesn't jump. Then `INTAKE_FULL_STOP = true` and check it stops at 4 every time, not at 3, and not while a ball is just squeezing through (raise `STALL_MS` if it does). Set `Tuned.INTAKE_FULL_STOP = true` once it's reliable.
 

@@ -17,8 +17,8 @@ import com.qualcomm.robotcore.util.Range;
 @Config
 public class MatchLoader {
 
-    public static String LEFT_SERVO_NAME = "matchLoaderLeft";
-    public static String RIGHT_SERVO_NAME = "matchLoaderRight";
+    public static String LEFT_SERVO_NAME = "left_matchLoader_servo";
+    public static String RIGHT_SERVO_NAME = "right_matchLoader_servo";
 
     // PLACEHOLDERS - tune on the robot (FTC Dashboard -> MatchLoader)
     public static double stowedPos = 0.0;

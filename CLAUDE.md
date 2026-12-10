@@ -70,11 +70,11 @@ Useful while debugging:
 | Device | Name |
 |---|---|
 | Drive motors | `lf_motor`, `lb_motor`, `rf_motor`, `rb_motor` (500 rpm, belted) |
-| Intake / transfer | `intakeMotor`, `transferMotor` (1620 rpm) |
-| Flywheel | `leftShooterMotor` (6000 rpm, 28 CPR) |
-| Turret | `turretServoLeft`, `turretServoRight` |
-| Gate / hood | `turretGate`, `turretHood` |
-| Match loader (flower ramp, 2 torque servos) | `matchLoaderLeft`, `matchLoaderRight` |
+| Intake / transfer | `intake_motor`, `transfer_motor` (1620 rpm) |
+| Flywheel | `shooter_motor` (6000 rpm, 28 CPR) |
+| Turret | `left_turret_servo`, `right_turret_servo` |
+| Gate / hood | `gate_servo`, `hood_servo` |
+| Match loader (flower ramp, 2 torque servos) | `left_matchLoader_servo`, `right_matchLoader_servo` |
 | Odometry / camera | `pinpoint`, `limelight` (Limelight 3A, USB) |
 
 The turret is two Axon MAX servos, 1:1. Both servo gears drive one center gear, so both servos spin the same way and `reverseRight = false`. Setting it to `true` makes them fight. Travel is ±175°. The turret pivot is 15.021 mm forward of the robot center (from CAD).
