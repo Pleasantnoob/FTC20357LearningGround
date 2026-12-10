@@ -167,6 +167,14 @@ public class Intake {
     public double readIntakeAmps() { return lastIntakeAmps = intakeMotor.getCurrent(CurrentUnit.AMPS); }
     public double readTransferAmps() { return lastTransferAmps = transferMotor.getCurrent(CurrentUnit.AMPS); }
 
+    /** Power last sent to each motor (what the code asked for). */
+    public double getIntakePower() { return intakePower; }
+    public double getTransferPower() { return transferPower; }
+
+    /** Encoder speed in ticks/s (bulk read, cheap). Stays 0 if the encoder cable isn't plugged in. */
+    public double getIntakeVelocity() { return intakeMotor.getVelocity(); }
+    public double getTransferVelocity() { return transferMotor.getVelocity(); }
+
     /** Last currents read by update() or the read methods (no hub call). */
     public double getLastIntakeAmps() { return lastIntakeAmps; }
     public double getLastTransferAmps() { return lastTransferAmps; }

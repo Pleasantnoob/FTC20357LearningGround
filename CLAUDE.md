@@ -38,6 +38,7 @@ ADB (Android Debug Bridge) is how the laptop talks to the Control Hub. It comes 
 4. Pick the OpMode on the Driver Station as usual.
 
 Useful while debugging:
+- TuningStation saves a CSV of every run (flywheel, intake power / amps / encoder speed, turret, battery, loop time) to `/sdcard/FIRST/data/`. Pull with `adb pull /sdcard/FIRST/data`, watch live with `adb logcat -s DATA`. `Utility/DataLog.java` adds the same to any OpMode.
 - Live log of the robot app: `adb logcat -s RobotCore`. Crashes show up as `FATAL EXCEPTION` or `AndroidRuntime`, so grep for those.
 - Pull the full log: `adb pull /sdcard/robotControllerLog.txt`
 - Web pages on the robot Wi-Fi: FTC Dashboard at `192.168.43.1:8080/dash`, Pedro tuner at `192.168.43.1:10158`, robot config / manage page at `192.168.43.1:8080`.
