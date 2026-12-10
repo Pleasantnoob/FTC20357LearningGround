@@ -87,6 +87,7 @@ public class Robot {
         drivetrain.stop();
         intake.forceStop();
         shooter.emergencyShooterStop();
+        vision.stop();
     }
 
     //figure out a way to either make the follower public in this file or make follower public in

@@ -14,6 +14,7 @@ import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.RobotContainer.DriveProcesses;
 import teamcode.RobotContainer.Robot;
 import teamcode.RobotContainer.Tuned;
+import teamcode.Subsystems.Vision;
 import teamcode.Utility.DashboardField;
 import teamcode.pedro.Constants;
 
@@ -66,6 +67,9 @@ public class MainDrive extends LinearOpMode {
             // graphs + field, so the field view doesn't flicker.
             FtcDashboard dashboard = FtcDashboard.getInstance();
 
+            // Limelight: aim at our CELL that's up (Vision.AIM_AT_UP_CELL, off until checked on the field)
+            boolean useVision = Vision.AIM_AT_UP_CELL && robot.vision.start();
+
             waitForStart();
             ElapsedTime loopTimer = new ElapsedTime();
             while (opModeIsActive()) {
@@ -92,6 +96,10 @@ public class MainDrive extends LinearOpMode {
                 poseStorage.savePoseToStorage(pose.x(), pose.y(), pose.heading());
 
                 // turret / shooter / intake / gate / hood
+                if (useVision) {
+                    robot.vision.update();
+                    robot.turret.setSideOverride(robot.vision.isRaisedCellOnHighY(poseStorage.getAlliance()));
+                }
                 driveProcesses.update(pose.x(), pose.y(), pose.heading(), dt);
                 robot.drivetrain.updateDriveMotorPowers(vertical, turn, strafe);
 
@@ -138,7 +146,9 @@ public class MainDrive extends LinearOpMode {
                 telemetry.addData("turret mode", robot.turret.getAimMode());
                 telemetry.addData("shoot on the move", robot.turret.isShootOnTheMove() ? "ON" : "off");
                 telemetry.addData("turret trim deg", robot.turret.getTrimDeg());
-                telemetry.addData("target side", robot.turret.isOnHighSide() ? "HIGH y" : "LOW y");
+                telemetry.addData("target side", "%s (%s)", robot.turret.isOnHighSide() ? "HIGH y" : "LOW y",
+                        robot.turret.isSideFromVision() ? "limelight" : "field side");
+                if (useVision) telemetry.addData("limelight", robot.vision.status());
                 telemetry.addData("hood pos", robot.turretHood.getTargetPos());
                 telemetry.addData("match loader", robot.matchLoader.isDeployed() ? "DEPLOYED" : "stowed");
                 telemetry.addData("turret actual / on target", "%.1f / %b",

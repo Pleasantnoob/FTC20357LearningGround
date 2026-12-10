@@ -394,7 +394,10 @@ public class Turret {
      * Switches when the robot crosses sideSwitchY (with hysteresis). No alliance -> RED.
      */
     public void updateTurretTarget(double y) {
-        if (!sideKnown) {
+        if (sideOverride != null) {
+            onHighSide = sideOverride;  // vision knows which CELL is up
+            sideKnown = true;
+        } else if (!sideKnown) {
             onHighSide = y >= sideSwitchY;
             sideKnown = true;
         } else if (onHighSide && y < sideSwitchY - sideSwitchHysteresisIn) {
@@ -416,6 +419,12 @@ public class Turret {
     public void resetTrim() { trimDeg = 0; }
     public double getTrimDeg() { return trimDeg; }
     public boolean isOnHighSide() { return onHighSide; }
+
+    // Set by MainDrive from the Limelight: true = aim at the high-y CELL, false = low-y,
+    // null = don't know, use the field-side rule above.
+    private Boolean sideOverride = null;
+    public void setSideOverride(Boolean highY) { sideOverride = highY; }
+    public boolean isSideFromVision() { return sideOverride != null; }
 
     // =====================================================================================
     // Servo output

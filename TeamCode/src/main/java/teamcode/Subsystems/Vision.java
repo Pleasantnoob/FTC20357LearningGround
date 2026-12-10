@@ -1,235 +1,223 @@
 package teamcode.Subsystems;
 
-import android.util.Size;
-
+import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
-import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Position;
-import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
-import org.firstinspires.ftc.vision.VisionPortal;
-import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
-import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
-import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
-
+import java.util.EnumMap;
 import java.util.List;
+import java.util.TreeSet;
 
+import teamcode.ComplexMath.Storage.PoseStorage;
 
 /**
- * AprilTag camera ("Webcam 1"). Nothing opens the camera unless initVisionPortal() is called,
- * so it costs nothing in OpModes that don't use it. Only ScanTest uses it right now.
- * BioBuzz tags (IDs 30-45) are on the BOTTOM of each cell facing down, so the camera
- * has to look up at the hive. Calibration is still the SDK default - see CAMERA CALIBRATION below.
+ * Limelight 3A (config name "limelight"): finds which CELL of each HIVE is up from the AprilTags.
+ *
+ * The tags are on the BOTTOM of each CELL, facing down. A CELL that is up shows its tags to a
+ * camera looking up at the hive; a CELL that is down has its tags low and turned away. So
+ * "we can see this CELL's tags" means "this CELL is up". Check that on the real field with
+ * LimelightTest before turning on Vision.AIM_AT_UP_CELL.
+ *
+ * Tag IDs (manual): 30-33 red far from audience, 34-37 red audience side,
+ *                   38-41 blue audience side, 42-45 blue far from audience.
+ *
+ * Limelight setup (web UI at http://172.29.0.1:5801 with the Limelight plugged into the hub):
+ * pipeline PIPELINE = AprilTag (fiducial), family 36h11, tag size 82.55 mm (3.25 in).
+ *
+ * Use:
+ *   robot.vision.start()                    init: false if there's no Limelight in the config
+ *   robot.vision.update()                   every loop
+ *   robot.vision.isRaisedCellOnHighY(all.)  true / false / null (don't know yet)
+ * Nothing talks to the Limelight until start(), so OpModes that don't use it pay nothing.
  */
+@Config
 public class Vision {
 
-    //UPDATE OUTLINE AFTER EVERY COMMIT
+    /** The four CELLS and their tag IDs. */
+    public enum Cell {
+        RED_FAR(PoseStorage.Alliance.RED, 30),
+        RED_AUDIENCE(PoseStorage.Alliance.RED, 34),
+        BLUE_AUDIENCE(PoseStorage.Alliance.BLUE, 38),
+        BLUE_FAR(PoseStorage.Alliance.BLUE, 42);
 
-    // -------------------------------------------------------------------------------------
-    // -------------------------------------------------------------------------------------
-    // File Outline
-    // -------------------------------------------------------------------------------------
-    // - Global Definitions [Lines 30-60]
-    // - Building The Processors (AprilTag, Colors) [Lines 65 - 160]
-    // - Building VisionPortal [Lines 165 - 200]
-    // - Enabling and Disabling Processors and VisionPortal Streaming [Lines 205 - 250]
-    // -------------------------------------------------------------------------------------
-    // -------------------------------------------------------------------------------------
+        public final PoseStorage.Alliance alliance;
+        public final int firstTagId;
 
+        Cell(PoseStorage.Alliance alliance, int firstTagId) {
+            this.alliance = alliance;
+            this.firstTagId = firstTagId;
+        }
+
+        public boolean isFarSide() { return this == RED_FAR || this == BLUE_FAR; }
+
+        /** The CELL a tag ID belongs to, or null if it isn't a CELL tag. */
+        public static Cell forTag(int id) {
+            for (Cell c : values()) {
+                if (id >= c.firstTagId && id < c.firstTagId + 4) return c;
+            }
+            return null;
+        }
+    }
+
+    // ---------------- Limelight ----------------
+    public static String LIMELIGHT_NAME = "limelight";
+    /** Pipeline slot set up as AprilTag 36h11 in the Limelight web UI. */
+    public static int PIPELINE = 0;
+    public static int POLL_RATE_HZ = 100;
+
+    /**
+     * When true, MainDrive starts the Limelight and the turret aims at our CELL that is up
+     * (instead of the one on the robot's half of the field). Falls back to the field-side rule
+     * while it doesn't know yet. OFF until checked on the field.
+     */
+    public static boolean AIM_AT_UP_CELL = false;
+
+    // ---------------- Deciding which CELL is up ----------------
+    /** A CELL counts as seen recently for this long. Bridges dropped frames. */
+    public static double SEEN_TIMEOUT_MS = 500;
+    /** Frames in a row a CELL must be seen before we believe it flipped up. Stops one bad frame. */
+    public static int CONFIRM_FRAMES = 3;
+    /**
+     * Which field half each CELL is on, for the turret targets (Turret.redHighX etc. split at
+     * y = 70.75). PLACEHOLDER: true = the far-from-audience CELL is the high-y one. Check it on
+     * the field with LimelightTest.
+     */
+    public static boolean FAR_CELL_IS_HIGH_Y = true;
 
     private final HardwareMap hardwareMap;
-    public Vision(HardwareMap hardwareMap){
+    private Limelight3A limelight;
+
+    private final EnumMap<Cell, Long> lastSeenNanos = new EnumMap<>(Cell.class);
+    private final EnumMap<Cell, Integer> framesInARow = new EnumMap<>(Cell.class);
+    private Cell redUp = null, blueUp = null;
+    private long lastResultStamp = -1;
+    private int framesProcessed = 0;
+    private final TreeSet<Integer> idsThisFrame = new TreeSet<>();
+
+    public Vision(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
+        reset();
     }
 
-    //may make this static so it can be changed; would have be changed to not final if changed to static
-    public final boolean USE_WEBCAM = true;
-    public final int RESOLUTION_WIDTH = 640;
-    public final int RESOLUTION_HEIGHT = 480;
+    // ---------------- Start / stop ----------------
 
-    /*
-    //find a height greater than the lowered cell but lower than the higher cell
-    double RAISED_CELL_HEIGHT_THRESHOLD = 0;
-    //adjust this based on the direction of the camera on the robot, will probably be useless and should
-    //double check how this works if the Webcam fails, but rememember to double check.
-
-     */
-    public final BuiltinCameraDirection CAMERA_DIRECTION = BuiltinCameraDirection.FRONT;
-
-    private AprilTagProcessor aprilTagProcessor;
-    private VisionPortal visionPortal;
-
-    List<AprilTagDetection> currentDetections;
-    AprilTagClusterDetection clusterDet;
-
-
-
-    private final double cameraXOffset = 0; // put X offset value
-    private final double cameraYOffset = 0; // put Y Offset value
-    private final double cameraZOffset = 0; // put Z Offset value
-    private final double cameraYaw = 0; // put yaw of camera in degrees
-    private final double cameraPitch = 0; // put pitch of camera in degrees
-    private final double cameraRoll = 0; // put roll of camera in degrees
-
-    //choose best distanceUnit
-    private final Position cameraPosition = new Position(DistanceUnit.INCH,cameraXOffset, cameraYOffset, cameraZOffset, 0);
-    private final YawPitchRollAngles cameraOrientation = new YawPitchRollAngles(AngleUnit.DEGREES, cameraYaw, cameraPitch, cameraRoll, 0);
-
-
-
-
-
-
-    public void initAprilTag(){
-        aprilTagProcessor = new AprilTagProcessor.Builder()
-
-                // The following default settings are available to un-comment and edit as needed.
-                .setDrawAxes(true)
-                .setDrawCubeProjection(true)
-                .setDrawTagOutline(true)
-                .setTagFamily(AprilTagProcessor.TagFamily.TAG_36h11)
-                //.setTagLibrary(AprilTagGameDatabase.getCenterStageTagLibrary())
-                //.setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
-                //.setCameraPose(cameraPosition, cameraOrientation)
-
-                // == CAMERA CALIBRATION ==
-                // If you do not manually specify calibration parameters, the SDK will attempt
-                // to load a predefined calibration for your camera.
-                //.setLensIntrinsics(578.272, 578.272, 402.145, 221.506)
-                // ... these parameters are fx, fy, cx, cy.
-
-                .build();
+    /** Starts the Limelight on PIPELINE. Returns false if it isn't in the config. */
+    public boolean start() {
+        if (limelight != null) return true;
+        limelight = hardwareMap.tryGet(Limelight3A.class, LIMELIGHT_NAME);
+        if (limelight == null) return false;
+        limelight.setPollRateHz(POLL_RATE_HZ);
+        limelight.pipelineSwitch(PIPELINE);
+        limelight.start();
+        return true;
     }
 
-    public void initVisionPortal(){
-        // ---------------
-        // BUILD PROCESSORS
-        // ---------------
-        //initColorProcessors();
-        initAprilTag();
-        // ------------------
-        // BUILD VISION PORTAL
-        // ------------------
+    public boolean isStarted() { return limelight != null; }
 
-        VisionPortal.Builder builder = new VisionPortal.Builder();
+    public boolean isConnected() { return limelight != null && limelight.isConnected(); }
 
-        if(USE_WEBCAM){
-            //put whatever configuration name we end up using for the camera here
-            builder.setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"));
-        } else {
-            //may not work because we dont have a camera phone, check if this is still valid
-            builder.setCamera(BuiltinCameraDirection.BACK);
+    public void stop() {
+        if (limelight != null) limelight.stop();
+        limelight = null;
+    }
+
+    /** Forget everything seen so far. */
+    public void reset() {
+        for (Cell c : Cell.values()) {
+            lastSeenNanos.put(c, 0L);
+            framesInARow.put(c, 0);
         }
-
-        //check resolution in case something needs to be changed or if the previous resolution was wrong
-        builder.setCameraResolution(new Size(RESOLUTION_WIDTH, RESOLUTION_HEIGHT));
-        builder.addProcessors(aprilTagProcessor);
-        builder.setStreamFormat(VisionPortal.StreamFormat.MJPEG);
-
-        //builder.addProcessors(aprilTagProcessor, redNectarLocator, blueNectarLocator, pollenLocator);
-
-
-        visionPortal = builder.build();
-
-        visionPortal.setProcessorEnabled(aprilTagProcessor, true);
-        //visionPortal.setProcessorEnabled(redNectarLocator, false);
-        //visionPortal.setProcessorEnabled(blueNectarLocator, false);
-        //visionPortal.setProcessorEnabled(pollenLocator, false);
-
-
-
-
-
-
+        redUp = null;
+        blueUp = null;
+        framesProcessed = 0;
+        idsThisFrame.clear();
     }
 
+    // ---------------- Every loop ----------------
 
-    public void resetScanner(){
-        clusterDet = null;
-    }
+    /** Reads the newest Limelight result (if it's new) and updates which CELLS are up. */
+    public void update() {
+        if (limelight == null) return;
+        LLResult result = limelight.getLatestResult();
+        if (result == null) return;
+        // the Limelight sends faster or slower than our loop; only count each frame once
+        long stamp = result.getControlHubTimeStampNanos();
+        if (stamp == lastResultStamp) return;
+        lastResultStamp = stamp;
+        framesProcessed++;
 
-    public void scanForClusters(){
-        currentDetections = aprilTagProcessor.getDetections();
-        for(AprilTagDetection detection : currentDetections){
-            if(detection instanceof AprilTagClusterDetection){
-                clusterDet = (AprilTagClusterDetection) detection;
+        idsThisFrame.clear();
+        EnumMap<Cell, Boolean> seen = new EnumMap<>(Cell.class);
+        if (result.isValid()) {
+            List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
+            if (tags != null) {
+                for (LLResultTypes.FiducialResult t : tags) {
+                    idsThisFrame.add(t.getFiducialId());
+                    Cell c = Cell.forTag(t.getFiducialId());
+                    if (c != null) seen.put(c, true);
+                }
             }
         }
+
+        long now = System.nanoTime();
+        for (Cell c : Cell.values()) {
+            if (seen.containsKey(c)) {
+                lastSeenNanos.put(c, now);
+                framesInARow.put(c, framesInARow.get(c) + 1);
+            } else {
+                framesInARow.put(c, 0);
+            }
+        }
+        redUp = decide(redUp, Cell.RED_FAR, Cell.RED_AUDIENCE);
+        blueUp = decide(blueUp, Cell.BLUE_FAR, Cell.BLUE_AUDIENCE);
     }
 
-
-
-    public boolean checkIfStartingClusterRaised(){
-        //if clusterDet != null, returns true; if clusterDet == null, returns false
-        return clusterDet != null;
-
-
+    /**
+     * Switch to a CELL only once it's been seen CONFIRM_FRAMES in a row and the other one hasn't
+     * been seen lately. Both seen at once (shouldn't happen) keeps the current answer.
+     */
+    private Cell decide(Cell current, Cell a, Cell b) {
+        boolean aOk = framesInARow.get(a) >= CONFIRM_FRAMES;
+        boolean bOk = framesInARow.get(b) >= CONFIRM_FRAMES;
+        if (aOk && !bOk && current != a && !isRecent(b)) return a;
+        if (bOk && !aOk && current != b && !isRecent(a)) return b;
+        return current;
     }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    public AprilTagClusterDetection getCurrentCluster(){
-        return clusterDet;
+    private boolean isRecent(Cell c) {
+        long t = lastSeenNanos.get(c);
+        return t != 0 && (System.nanoTime() - t) / 1e6 <= SEEN_TIMEOUT_MS;
     }
 
+    // ---------------- Answers ----------------
 
-
-
-    //EVERYTHING AFTER SEEMS FINE, MAY NEED TO UPDATE PROCESSORS
-
-
-    public void enableAprilTag(){
-        visionPortal.setProcessorEnabled(aprilTagProcessor, true);
-    }
-    public void disableAprilTag(){
-        visionPortal.setProcessorEnabled(aprilTagProcessor, false);
+    /** Our HIVE's CELL that is up, or null if we haven't seen either yet. */
+    public Cell getRaisedCell(PoseStorage.Alliance alliance) {
+        return alliance == PoseStorage.Alliance.BLUE ? blueUp : redUp;
     }
 
-
-
-
-
-
-
-
-
-    //REMINDER: DO NOT CLOSE VISION PORTAL IN THE MIDDLE OF OPMODE UNLESS PERMANENTLY
-    //FINISHED WITH IT. IT WILL CAUSE CPU STRAIN TO CLOSE AND BUILD IT AGAIN.
-
-    public void restVisionPortal(){
-        visionPortal.stopStreaming();
+    /** true = the up CELL is the high-y one, false = low-y, null = don't know yet. */
+    public Boolean isRaisedCellOnHighY(PoseStorage.Alliance alliance) {
+        Cell up = getRaisedCell(alliance);
+        if (up == null) return null;
+        return up.isFarSide() == FAR_CELL_IS_HIGH_Y;
     }
 
-    public void reactivateVisionPortal(){
-        visionPortal.resumeStreaming();
+    public boolean canSee(Cell c) { return isRecent(c); }
+
+    public int getFramesProcessed() { return framesProcessed; }
+
+    /** Tag IDs in the newest frame, e.g. "[30, 31]". */
+    public String getIdsThisFrame() { return idsThisFrame.toString(); }
+
+    public Limelight3A getLimelight() { return limelight; }
+
+    /** One line for telemetry. */
+    public String status() {
+        return "red up: " + (redUp == null ? "?" : redUp.name())
+                + "  blue up: " + (blueUp == null ? "?" : blueUp.name())
+                + "  frames: " + framesProcessed;
     }
-
-
-    public void closeVisionPortal(){
-        visionPortal.close();
-    }
-
-    public VisionPortal getVisionPortal() {
-        return visionPortal;
-    }
-
 }

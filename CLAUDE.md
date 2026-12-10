@@ -64,7 +64,7 @@ Useful while debugging:
 | `OpModes/Auto/` | Autos (the base autos drive and park; shooting isn't written yet) |
 | `CustomTuning/TuningStation.java` | One dashboard OpMode for flywheel PID, servo positions, RPM/hood testing |
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (still from the old robot, needs retuning) |
-| `Tests/` | Old test OpModes, all `@Disabled` |
+| `Tests/` | Limelight Test, plus old test OpModes (`@Disabled`) |
 
 ## Hardware config names (must match the Driver Station config)
 | Device | Name |
@@ -75,7 +75,7 @@ Useful while debugging:
 | Turret | `turretServoLeft`, `turretServoRight` |
 | Gate / hood | `turretGate`, `turretHood` |
 | Match loader (flower ramp, 2 torque servos) | `matchLoaderLeft`, `matchLoaderRight` |
-| Odometry / camera | `pinpoint`, `Webcam 1` (Arducam) |
+| Odometry / camera | `pinpoint`, `limelight` (Limelight 3A, USB) |
 
 The turret is two Axon MAX servos, 1:1. Both servo gears drive one center gear, so both servos spin the same way and `reverseRight = false`. Setting it to `true` makes them fight. Travel is ±175°. The turret pivot is 15.021 mm forward of the robot center (from CAD).
 
@@ -87,7 +87,7 @@ The turret is two Axon MAX servos, 1:1. Both servo gears drive one center gear, 
 - **Shoot on the move:** aims at a "virtual goal" shifted by robot velocity × (feed time + flight time). Toggle with `Turret.SHOOT_ON_THE_MOVE` or gamepad 2 right bumper. `FEED_TIME_SEC` and `TOF_A`/`TOF_B` are placeholders.
 - **Shooter:** feedforward (kS + kV·rpm, scaled by battery voltage) plus a P term. The gate opens only when RPM and turret are both ready, then stays open for the volley.
 - **Intake full stop:** with the gate closed, 4 balls jam the rollers and the motor current jumps. `Intake.update()` reads the current while collecting; over `*_STALL_AMPS` for `STALL_MS` = full, and `collect()` stays off until `feed()` (gate open, shooting) or `eject()`. Use `feed()`, not `collect()`, when the gate is open. Current reads aren't in the bulk read, so they only happen while collecting.
-- **Targets:** right now the turret picks our alliance's cell on the robot's side of the field (y = 72 split). The plan is to switch to "aim at our cell that's up", using AprilTags.
+- **Targets:** by default the turret picks our alliance's cell on the robot's half of the field (y = 70.75 split). With `Vision.AIM_AT_UP_CELL` on, MainDrive runs the Limelight and aims at our cell that's up instead (a cell whose tags the Limelight can see counts as up), falling back to the field-side rule while it doesn't know. Off until checked with the Limelight Test OpMode. `Vision.FAR_CELL_IS_HIGH_Y` is a placeholder.
 
 ## Axon servo setup (turret)
 Set with the Axon programmer (MAX MK2 needs the Programmer MK2 + Axon Software MK2; the old programmer doesn't work with MK2):
@@ -125,7 +125,7 @@ To make the other alliance's version of an auto, rotate it 180° about the cente
 - Gate, match loader and hood positions (placeholders).
 - The ShotRegression Desmos coefficients.
 - Shoot-on-the-move feed time and flight time.
-- Camera mount pose and Arducam calibration. Last season: fx=fy=909.96, cx=634.50, cy=347.54 at 1280×720.
+- Limelight: AprilTag 36h11 pipeline (tag size 82.55 mm) in slot `Vision.PIPELINE`, then `FAR_CELL_IS_HIGH_Y` and whether "visible = up" holds on the field.
 - The reset poses in MainDrive.
 
 ## Conventions

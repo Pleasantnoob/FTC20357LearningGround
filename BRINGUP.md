@@ -102,6 +102,12 @@ The turret aims from the robot's position, so this has to be right first.
 - [ ] **Match loader:** `LOADER_MODE` LEFT_ONLY → RIGHT_ONLY → BOTH_RAW (`MatchLoader.rightOffsetPos`) → GAMEPAD. Set `stowedPos` / `deployedPos` and `reverseRight`. Stowed has to be inside the starting size limit.
 - [ ] **Intake full stop** (after the gate works, gate closed): TuningStation `SHOW_INTAKE_CURRENT = true`. Collect 1, 2, 3, then 4 balls and watch "intake A" / "transfer A". Set `Intake.INTAKE_STALL_AMPS` / `TRANSFER_STALL_AMPS` between the highest "balls still moving" value and the "4 jammed" value; turn off `WATCH_INTAKE` or `WATCH_TRANSFER` if that motor doesn't jump. Then `INTAKE_FULL_STOP = true` and check it stops at 4 every time, not at 3, and not while a ball is just squeezing through (raise `STALL_MS` if it does). Set `Tuned.INTAKE_FULL_STOP = true` once it's reliable.
 
+## 6b. Limelight
+- [ ] Config: add the Limelight 3A as `limelight`. In its web UI (`http://172.29.0.1:5801`, laptop on the Limelight's USB) set pipeline 0 to AprilTag, family 36h11, tag size 82.55 mm.
+- [ ] Run **Limelight Test**: "connected" true, "frames" counting.
+- [ ] From the shooting spots, it should see only the UP cell's tags. Tip the hive and check the answer flips. If the down cell's tags show up too, "visible = up" doesn't hold and the logic needs changing.
+- [ ] Set `Vision.FAR_CELL_IS_HIGH_Y` so "up cell high-y?" matches the real field, then turn on `Vision.AIM_AT_UP_CELL` and check MainDrive says "(limelight)" next to target side.
+
 ## 7. Shot table (Desmos)
 - [ ] **Collect points:** at 5–6 distances across where you'll shoot from (about 40–100 in):
   - Turret on `AUTO_AIM`, `USE_REGRESSION = false`.
