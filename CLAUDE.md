@@ -62,7 +62,8 @@ Useful while debugging:
 | `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
 | `OpModes/Auto/` | Autos (the base autos drive and park; shooting isn't written yet) |
-| `CustomTuning/TuningStation.java` | One dashboard OpMode for flywheel PID, servo positions, RPM/hood testing |
+| `CustomTuning/TuningStation.java` | Simple dashboard tuner: flywheel PID, intake / transfer power, turret servos |
+| `CustomTuning/FullTuningStation.java` | Hidden (`@Disabled`) old all-in-one tuner: hood, gate, match loader, raw servo tester, shot table, intake current |
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (still from the old robot, needs retuning) |
 | `Tests/` | Limelight Test, plus old test OpModes (`@Disabled`) |
 
@@ -99,7 +100,7 @@ Set with the Axon programmer (MAX MK2 needs the Programmer MK2 + Axon Software M
 - Leave damping and overload protection at default.
 - Programmer power: USB-C 5 V or XT60 up to 9 V. Never the 12 V robot battery (the programmer alarms and shuts off above 9 V).
 
-Analog feedback (MAX MK2 4th wire): config it as an Analog Input named `turretEncoder`. Axon hasn't published the voltage range, so check it with a multimeter stays at or under 3.3 V before plugging into the hub. Calibrate in TuningStation from the "turret encoder V" graph: volts at center -> `encoderVoltsAtCenter`, change over a known angle -> `encoderServoDegPerVolt`.
+Analog feedback (MAX MK2 4th wire): config it as an Analog Input named `turretEncoder`. Axon hasn't published the voltage range, so check it with a multimeter stays at or under 3.3 V before plugging into the hub. Calibrate in FullTuningStation from the "turret encoder V" graph: volts at center -> `encoderVoltsAtCenter`, change over a known angle -> `encoderServoDegPerVolt`.
 
 ## Field coordinates
 Use the Pedro visualizer's frame (visualizer.pedropathing.com). Its BioBuzz field is **141.5 in** wall to wall (not 144), so the center is (70.75, 70.75). (0, 0) is the corner by the RED garden. `Utility/Field.java` holds these numbers; use it instead of typing 144 or 72.

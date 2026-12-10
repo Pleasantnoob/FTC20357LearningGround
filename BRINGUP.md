@@ -2,7 +2,7 @@
 
 Everything to test and tune to get from "it compiles" to "it works", in order. Each step depends on the ones before it, so don't skip ahead (the turret can't aim until odometry is right, and the shot table means nothing until the turret aims).
 
-Tools: TuningStation OpMode + FTC Dashboard (`192.168.43.1:8080/dash`), Pedro tuner (`192.168.43.1:10158`), tape measure, protractor or phone level app, multimeter, phone slow-mo video.
+Tools: TuningStation OpMode (simple: flywheel, intake speed, turret) and FullTuningStation (hidden; delete its `@Disabled` line for steps 6-8: hood, gate, match loader, intake current, shot table, encoder volts) + FTC Dashboard (`192.168.43.1:8080/dash`), Pedro tuner (`192.168.43.1:10158`), tape measure, protractor or phone level app, multimeter, phone slow-mo video.
 
 **Dashboard edits are lost when the robot restarts.** Write every final number down (or send it to whoever is updating the code) so it gets typed into the code.
 
@@ -68,14 +68,14 @@ The turret aims from the robot's position, so this has to be right first.
   - Check a higher position turns the turret **left** (counter-clockwise from above). If not, set `invertDirection = true`.
   - Check nothing hits at the ends. If something does, lower `travelLimitDeg`.
 - [ ] **`RIGHT_ONLY`:** the same numbers should give the same spots. If the turret turns the opposite way, flip `reverseRight`.
-- [ ] **`BOTH_RAW` at `centerPos`:** nudge `Turret.rightOffsetPos` until "hub current A" is lowest and the buzzing stops. Feel both servos after a minute; they shouldn't be hot.
-- [ ] **`FIXED_DEG`:** 0, +90 and −90 should point forward, left and right. If 90 comes out as 80 or 100, `servoRangeDeg` is off.
+- [ ] **`BOTH` at `centerPos`:** nudge `TURRET_RIGHT_OFFSET` until the buzzing stops, then copy it to `Turret.rightOffsetPos`. Feel both servos after a minute; they shouldn't be hot.
+- [ ] **`ANGLE`** (`TURRET_DEG`): 0, +90 and −90 should point forward, left and right. If 90 comes out as 80 or 100, `servoRangeDeg` is off.
 - [ ] **Encoder (if wired):**
   - At center, read "turret encoder V". That's `encoderVoltsAtCenter`.
   - Go to +90 and take the voltage change. `encoderServoDegPerVolt` = 90 ÷ that change.
   - Check "turret encoder deg" follows "turret cmd deg".
 - [ ] **`turretDegPerSec`** (no encoder): time a 180° swing with slow-mo video. `turretDegPerSec` = 180 ÷ seconds. Too high and the gate opens early; too low and every shot waits.
-- [ ] **`AUTO_AIM`:**
+- [ ] **`AUTO_AIM`** (FullTuningStation):
   - Set the robot's pose (gamepad 2 Back at a reset spot, or run from an auto).
   - The thin dashboard line and the real turret both point at the middle of our up cell.
   - Drive across y = 70.75 and check it switches cells.
@@ -89,18 +89,18 @@ The turret aims from the robot's position, so this has to be right first.
 - [ ] **Direction and sign:** spin at a low `TARGET_RPM` (1000).
   - The wheel must spin the shooting direction, and "rpm" must read **positive**.
   - If rpm is negative, the PID runs away to full power. Fix with the motor direction in `Shooter.java`.
-- [ ] **kS / kV / kP** (TuningStation header has the steps):
+- [ ] **`KS` / `KV` / `KP`** in the TuningStation group (the header has the steps; copy the final numbers into `Shooter.kS/kV/kP`):
   1. kP = 0. Raise kS until the wheel just turns.
   2. Raise kV until "rpm" settles on "target rpm".
   3. Raise kP for fast recovery after a shot without wobble.
 - [ ] **Top speed:** check the highest RPM the wheel actually reaches on a normal battery. Keep `ShotRegression.MAX_RPM` under it.
 - [ ] **`READY_RPM_TOLERANCE` (40):** shots at the edge of the tolerance should still score. If they don't, tighten it.
 
-## 6. Gate, hood, match loader
+## 6. Gate, hood, match loader (FullTuningStation)
 - [ ] **Gate:** raw tester (`RAW_SERVO_NAME = gate_servo`) → `TurretGate.closeGatePos` / `openGatePos`. Closed must hold a ball; open must not jam.
 - [ ] **Hood:** raw tester (`hood_servo`) → `TurretHood.minPos` / `maxPos` / `defaultPos`. Find the hard stops and stay a little inside them. Note which direction is a higher arc.
 - [ ] **Match loader:** `LOADER_MODE` LEFT_ONLY → RIGHT_ONLY → BOTH_RAW (`MatchLoader.rightOffsetPos`) → GAMEPAD. Set `stowedPos` / `deployedPos` and `reverseRight`. Stowed has to be inside the starting size limit.
-- [ ] **Intake full stop** (after the gate works, gate closed): TuningStation `SHOW_INTAKE_CURRENT = true`. Collect 1, 2, 3, then 4 balls and watch "intake A" / "transfer A". Set `Intake.INTAKE_STALL_AMPS` / `TRANSFER_STALL_AMPS` between the highest "balls still moving" value and the "4 jammed" value; turn off `WATCH_INTAKE` or `WATCH_TRANSFER` if that motor doesn't jump. Then `INTAKE_FULL_STOP = true` and check it stops at 4 every time, not at 3, and not while a ball is just squeezing through (raise `STALL_MS` if it does). Set `Tuned.INTAKE_FULL_STOP = true` once it's reliable.
+- [ ] **Intake full stop** (after the gate works, gate closed): FullTuningStation `SHOW_INTAKE_CURRENT = true`. Collect 1, 2, 3, then 4 balls and watch "intake A" / "transfer A". Set `Intake.INTAKE_STALL_AMPS` / `TRANSFER_STALL_AMPS` between the highest "balls still moving" value and the "4 jammed" value; turn off `WATCH_INTAKE` or `WATCH_TRANSFER` if that motor doesn't jump. Then `INTAKE_FULL_STOP = true` and check it stops at 4 every time, not at 3, and not while a ball is just squeezing through (raise `STALL_MS` if it does). Set `Tuned.INTAKE_FULL_STOP = true` once it's reliable.
 
 ## 6b. Limelight
 - [ ] Config: add the Limelight 3A as `limelight`. In its web UI (`http://172.29.0.1:5801`, laptop on the Limelight's USB) set pipeline 0 to AprilTag, family 36h11, tag size 82.55 mm.
