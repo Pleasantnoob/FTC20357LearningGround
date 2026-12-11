@@ -64,8 +64,10 @@ public class TuningStation extends LinearOpMode {
     public static class Flower {
         public enum Mode { OFF, LEFT_ONLY, RIGHT_ONLY, BOTH }
         public static Mode MODE = Mode.OFF;
-        public static double LEFT_POS = 0.0;
-        public static double RIGHT_POS = 0.0;
+        public static double LEFT_POS = 0.5;   // starts mid-travel so turning a servo on doesn't slam an end
+        public static double RIGHT_POS = 0.5;
+        /** How much one dpad up/down press moves the servo(s) that are on. */
+        public static double NUDGE = 0.01;
     }
 
     @Override
@@ -81,11 +83,12 @@ public class TuningStation extends LinearOpMode {
                 "hood_on", "hood_pos", "gate_on", "gate_pos",
                 "flower_mode", "flower_left", "flower_right");
         Flower.Mode flowerApplied = null;
+        boolean lastDpadUp = false, lastDpadDown = false;
         String lastIntake = "";
         boolean lastFlywheel = false;
         long lastNs = System.nanoTime();
 
-        telemetry.addLine("Ready. Settings are in FTC Dashboard: 1 Flywheel, 2 Turret, 3 Flower mech.");
+        telemetry.addLine("Ready. Settings are in FTC Dashboard: 1 Flywheel, 2 Hood + gate, 3 Flower mech.");
         telemetry.update();
         waitForStart();
 
@@ -123,6 +126,16 @@ public class TuningStation extends LinearOpMode {
                             fMode == Flower.Mode.RIGHT_ONLY || fMode == Flower.Mode.BOTH);
                     flowerApplied = fMode;
                     log.event("flower " + fMode);
+                }
+                // gamepad 1 dpad up/down nudges whichever flower servo(s) are on
+                int nudge = (gamepad1.dpad_up && !lastDpadUp ? 1 : 0) - (gamepad1.dpad_down && !lastDpadDown ? 1 : 0);
+                lastDpadUp = gamepad1.dpad_up;
+                lastDpadDown = gamepad1.dpad_down;
+                if (nudge != 0) {
+                    if (fMode == Flower.Mode.LEFT_ONLY || fMode == Flower.Mode.BOTH)
+                        Flower.LEFT_POS = Math.max(0, Math.min(1, Flower.LEFT_POS + nudge * Flower.NUDGE));
+                    if (fMode == Flower.Mode.RIGHT_ONLY || fMode == Flower.Mode.BOTH)
+                        Flower.RIGHT_POS = Math.max(0, Math.min(1, Flower.RIGHT_POS + nudge * Flower.NUDGE));
                 }
                 if (fMode != Flower.Mode.OFF) robot.matchLoader.writeRaw(Flower.LEFT_POS, Flower.RIGHT_POS);
 
@@ -163,7 +176,8 @@ public class TuningStation extends LinearOpMode {
                 telemetry.addData("flywheel power", "%.2f", robot.shooter.getLastPower());
                 telemetry.addData("hood", HoodGate.HOOD_ON ? String.format("%.3f", HoodGate.HOOD_POS) : "off");
                 telemetry.addData("gate", HoodGate.GATE_ON ? String.format("%.3f", HoodGate.GATE_POS) : "off");
-                telemetry.addData("flower mech", fMode);
+                telemetry.addData("flower mech", "%s   left %.2f   right %.2f   (dpad up/down)",
+                        fMode, Flower.LEFT_POS, Flower.RIGHT_POS);
                 telemetry.addData("intake", intake);
                 telemetry.update();
             }
