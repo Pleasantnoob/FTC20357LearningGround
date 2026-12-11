@@ -40,7 +40,7 @@ public class ShooterTuning extends LinearOpMode {
     public void runOpMode(){
         shooter = new Shooter(hardwareMap);
         robot = new Robot(hardwareMap);
-        driveProcesses = new DriveProcesses(robot, gamepad1, gamepad2);
+        driveProcesses = new DriveProcesses(robot, gamepad1);
 
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         waitForStart();
@@ -63,7 +63,7 @@ public class ShooterTuning extends LinearOpMode {
             double feedBack = error * kP;
             double power = feedForward + feedBack;
 
-            driveProcesses.update(0, 0, 0, dt);
+            robot.aim.update(0, 0, 0); driveProcesses.update();
             shooter.setShooterMotorPowers(power);
 
 

@@ -21,7 +21,7 @@ import teamcode.pedro.Constants;
 /**
  * Far Red base auto: drives from the start pose to the shooting spot, then parks.
  * Shooting isn't written yet (see the "add shoot" spots below).
- * The turret auto-aims the whole time and the position is saved for TeleOp.
+ * The aim (HeadingAim) tracks our CELL the whole time and the position is saved for TeleOp.
  * Start pose: (34.5, 131.5, 270) (Pedro field inches/degrees). Sets alliance = RED.
  */
 @Autonomous
@@ -111,9 +111,8 @@ public class FarRedBaseAuto extends LinearOpMode {
             while (opModeIsActive()) {
                 follower.update();
                 poseStorage.savePoseToStorage(follower.pose().x(), follower.pose().y(), follower.pose().heading());
-                robot.turret.setMeasuredVelocity(follower.velocity().vx, follower.velocity().vy, follower.velocity().omega);
-                robot.turret.autoAim(follower.pose().x(), follower.pose().y(), follower.pose().heading());
-                DashboardField.send(follower.pose().x(), follower.pose().y(), follower.pose().heading(), robot.turret);
+                robot.aim.update(follower.pose().x(), follower.pose().y(), follower.pose().heading());
+                DashboardField.send(follower.pose().x(), follower.pose().y(), follower.pose().heading(), robot.aim);
                 Scheduler.execute();
 
                 telemetry.update();

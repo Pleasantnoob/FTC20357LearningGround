@@ -8,12 +8,11 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import teamcode.RobotContainer.Robot;
 import teamcode.Subsystems.Shooter;
-import teamcode.Subsystems.Turret;
 import teamcode.Utility.DataLog;
 
 /**
  * Simple tuner. Open FTC Dashboard (http://192.168.43.1:8080/dash). The settings are in three
- * groups at the top of the list: "1 Flywheel", "2 Turret", "3 Flower mech". Nothing moves
+ * groups at the top of the list: "1 Flywheel", "2 Hood + gate", "3 Flower mech". Nothing moves
  * until you turn it on there.
  *
  * Gamepad 1: right trigger = intake in, right bumper = intake out (full power). Sticks drive.
@@ -44,21 +43,18 @@ public class TuningStation extends LinearOpMode {
     }
 
     /**
-     * MODE:
-     *   OFF ......... both servos limp
-     *   ANGLE ....... turret to ANGLE_DEG (0 = forward, + = left). Check 0 and +90.
-     *   POSITION .... both servos at POSITION (right gets + RIGHT_OFFSET). Find the
-     *                 position that points straight forward -> Turret.centerPos. Nudge
-     *                 RIGHT_OFFSET until the servos stop buzzing -> Turret.rightOffsetPos.
-     *   LEFT_ONLY / RIGHT_ONLY ... one servo at POSITION, the other limp.
+     * Hood: HOOD_ON, slide HOOD_POS. Find the lowest and highest positions that don't hit
+     * anything -> TurretHood.minPos / maxPos, and a good middle shot -> defaultPos.
+     * Gate: GATE_ON, slide GATE_POS. Closed (holds balls) -> TurretGate.closeGatePos,
+     * open (balls pass freely) -> openGatePos.
+     * Turned-off servos are limp.
      */
-    @Config("2 Turret")
-    public static class TurretTune {
-        public enum Mode { OFF, ANGLE, POSITION, LEFT_ONLY, RIGHT_ONLY }
-        public static Mode MODE = Mode.OFF;
-        public static double ANGLE_DEG = 0;
-        public static double POSITION = 0.5;
-        public static double RIGHT_OFFSET = Turret.rightOffsetPos;
+    @Config("2 Hood + gate")
+    public static class HoodGate {
+        public static boolean HOOD_ON = false;
+        public static double HOOD_POS = 0.5;
+        public static boolean GATE_ON = false;
+        public static double GATE_POS = 0.0;
     }
 
     /**
@@ -75,7 +71,7 @@ public class TuningStation extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        Robot robot = new Robot(hardwareMap, false); // false = turret servos limp at init
+        Robot robot = new Robot(hardwareMap, false);
         robot.matchLoader.setPowered(false, false);
         robot.intake.setPowerScale(1, 1);
         FtcDashboard dashboard = FtcDashboard.getInstance();
@@ -83,9 +79,8 @@ public class TuningStation extends LinearOpMode {
                 "loop_ms", "battery_v",
                 "flywheel_on", "raw_power", "target_rpm", "rpm", "flywheel_power", "kS", "kV", "kP",
                 "intake_btn", "intake_amps", "transfer_amps",
-                "turret_mode", "turret_deg", "turret_pos",
+                "hood_on", "hood_pos", "gate_on", "gate_pos",
                 "flower_mode", "flower_left", "flower_right");
-        TurretTune.Mode turretApplied = null;
         Flower.Mode flowerApplied = null;
         String lastIntake = "";
         boolean lastFlywheel = false;
@@ -118,23 +113,9 @@ public class TuningStation extends LinearOpMode {
                 else if (gamepad1.right_trigger > 0.1) { robot.intake.collect(); intake = "in"; }
                 else { robot.intake.stop(); intake = "off"; }
 
-                // ---------- turret ----------
-                TurretTune.Mode tMode = TurretTune.MODE == null ? TurretTune.Mode.OFF : TurretTune.MODE;
-                if (tMode != turretApplied) {
-                    robot.turret.setPowered(tMode != TurretTune.Mode.OFF && tMode != TurretTune.Mode.RIGHT_ONLY,
-                            tMode != TurretTune.Mode.OFF && tMode != TurretTune.Mode.LEFT_ONLY);
-                    turretApplied = tMode;
-                    log.event("turret " + tMode);
-                }
-                Turret.rightOffsetPos = TurretTune.RIGHT_OFFSET; // ANGLE mode uses it too
-                double p = TurretTune.POSITION;
-                switch (tMode) {
-                    case ANGLE: robot.turret.setAngleDegrees(TurretTune.ANGLE_DEG); break;
-                    case POSITION: robot.turret.writeRaw(p, p + TurretTune.RIGHT_OFFSET); break;
-                    case LEFT_ONLY:
-                    case RIGHT_ONLY: robot.turret.writeRaw(p, p); break; // the limp one is skipped
-                    default: break;
-                }
+                // ---------- hood + gate ----------
+                if (HoodGate.HOOD_ON) robot.turretHood.setRaw(HoodGate.HOOD_POS);
+                if (HoodGate.GATE_ON) robot.turretGate.setRaw(HoodGate.GATE_POS);
 
                 // ---------- flower mech ----------
                 Flower.Mode fMode = Flower.MODE == null ? Flower.Mode.OFF : Flower.MODE;
@@ -165,7 +146,7 @@ public class TuningStation extends LinearOpMode {
                         .add(intake)
                         .add(intakeRunning ? robot.intake.readIntakeAmps() : 0)
                         .add(intakeRunning ? robot.intake.readTransferAmps() : 0)
-                        .add(tMode.name()).add(TurretTune.ANGLE_DEG).add(TurretTune.POSITION)
+                        .add(HoodGate.HOOD_ON).add(HoodGate.HOOD_POS).add(HoodGate.GATE_ON).add(HoodGate.GATE_POS)
                         .add(fMode.name()).add(Flower.LEFT_POS).add(Flower.RIGHT_POS)
                         .end();
 
@@ -181,7 +162,8 @@ public class TuningStation extends LinearOpMode {
                         : Flywheel.FLYWHEEL_ON ? "ON" : "off");
                 telemetry.addData("rpm / target", "%.0f / %d", rpm, robot.shooter.getTargetRPM());
                 telemetry.addData("flywheel power", "%.2f", robot.shooter.getLastPower());
-                telemetry.addData("turret", tMode);
+                telemetry.addData("hood", HoodGate.HOOD_ON ? String.format("%.3f", HoodGate.HOOD_POS) : "off");
+                telemetry.addData("gate", HoodGate.GATE_ON ? String.format("%.3f", HoodGate.GATE_POS) : "off");
                 telemetry.addData("flower mech", fMode);
                 telemetry.addData("intake", intake);
                 telemetry.update();

@@ -52,6 +52,12 @@ public class TurretHood {
         return Range.clip(base + offset, minPos, maxPos);
     }
 
+    /** Tuning only: any position 0-1, ignoring minPos / maxPos (to find them). */
+    public void setRaw(double position) {
+        turretHood.setPosition(Range.clip(position, 0, 1));
+        lastCommand = Double.NaN;
+    }
+
     /** Direct set (clears the offset). */
     public void setHoodAngle(double position) {
         basePos = position;

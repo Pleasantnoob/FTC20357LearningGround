@@ -61,7 +61,14 @@ The turret aims from the robot's position, so this has to be right first.
 ## 3. Dashboard field view
 - [ ] Drive forward and watch the robot icon on the dashboard field. If the picture is rotated or flipped, change `DashboardField.ROTATION_DEG` (0/90/180/270) or `MIRROR_X`.
 
-## 4. Turret (TuningStation, group "2 Turret", `MODE`)
+## 4a. Heading aim (branch `meet-fixed-shooter`, no turret)
+- [ ] Pinpoint and position first (section 3): the aim is only as good as the heading.
+- [ ] MainDrive, hold LB with the robot away from the hive. It should turn so the front (shooter) faces our CELL. Watch "aim error deg" and the field drawing in FTC Dashboard.
+- [ ] Group "HeadingAim": raise `KP` until it turns quickly; if it overshoots or wobbles, raise `KD` or lower `KP`. If it stops a few degrees short, raise `KS`.
+- [ ] Check the rumble comes once when it locks. `TOLERANCE_DEG` sets how close counts.
+- [ ] Shoot a few. If they all miss the same way, set `SHOOTER_ANGLE_DEG` (shooter not quite straight) or use dpad left/right trim during the match.
+
+## 4. Turret (turret robot only; TuningStation group "2 Turret" on BIOBUZZ2627)
 - [ ] **`LEFT_ONLY`:**
   - Slide `POSITION` until the turret points straight forward. That's `Turret.centerPos`.
   - Set it to 0 and to 1, and measure the angle between the two spots. That's `Turret.servoRangeDeg`.

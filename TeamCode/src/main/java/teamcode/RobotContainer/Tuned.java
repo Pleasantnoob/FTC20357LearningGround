@@ -15,6 +15,11 @@ import com.acmerobotics.dashboard.config.Config;
  */
 @Config
 public class Tuned {
+    /**
+     * false = this meet's fixed shooter: the turret is never built or updated (robot.turret is
+     * null) and the whole robot turns to aim (HeadingAim). The turret code stays for later.
+     */
+    public static final boolean HAS_TURRET = false;
     /** Turret.centerPos, servoRangeDeg, reverseRight, invertDirection, rightOffsetPos. */
     public static boolean TURRET = false;
     /** TurretHood minPos / maxPos / defaultPos. */

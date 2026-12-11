@@ -1,6 +1,13 @@
 # FTC 20357 BioBuzz robot (2026-27)
 
-Robot code for the BioBuzz season. Branch `BIOBUZZ2627`. Everything we write lives in `TeamCode/src/main/java/teamcode/`; `FtcRobotController/` is the stock FTC SDK, so don't edit it.
+Robot code for the BioBuzz season. Branch `BIOBUZZ2627` is the turret robot.
+
+**Branch `meet-fixed-shooter`** is this meet's robot: the shooter is fixed, pointing out the front, and there's no turret. `Tuned.HAS_TURRET = false`, so the turret is never built or updated (`robot.turret` is null) and its code stays for later. To aim, the whole robot turns (`Subsystems/HeadingAim.java`):
+- TeleOp: hold LB and the robot turns to face our CELL using the Pinpoint heading (Pedro pose). You can still drive with the left stick. The controller rumbles once when it's locked on. LT shoots. Everything is on gamepad 1; the button list is at the top of `RobotContainer/DriveProcesses.java`.
+- Autos: before each volley the robot turns in place to the aim heading with Pedro's `follower.hold()` (`SubsystemCommands.faceTarget`, `GardenFlowersAuto.volley`).
+- Target: our alliance's CELL on the robot's half of the field (cell positions are still `Turret.redHighX` etc.). Alliance is picked during init with X (blue) / B (red).
+- `HeadingAim` KP / KD / KS / TOLERANCE_DEG are placeholders. Tune them in MainDrive holding LB (dashboard group "HeadingAim").
+- TuningStation groups on this branch: "1 Flywheel", "2 Hood + gate", "3 Flower mech". Everything we write lives in `TeamCode/src/main/java/teamcode/`; `FtcRobotController/` is the stock FTC SDK, so don't edit it.
 
 `BRINGUP.md` is the step-by-step list for testing and tuning the real robot.
 

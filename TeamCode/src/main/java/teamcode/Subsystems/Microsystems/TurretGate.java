@@ -32,6 +32,12 @@ public class TurretGate {
     public double getCloseGatePos() { return closeGatePos; }
     public boolean isOpen() { return lastCommand == openGatePos; }
 
+    /** Tuning only: any position 0-1. */
+    public void setRaw(double position) {
+        turretGate.setPosition(Math.max(0, Math.min(1, position)));
+        lastCommand = Double.NaN;
+    }
+
     private void command(double position) {
         if (!enabled || position == lastCommand) return;
         turretGate.setPosition(position);

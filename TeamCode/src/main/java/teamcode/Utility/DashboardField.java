@@ -5,6 +5,7 @@ import com.acmerobotics.dashboard.canvas.Canvas;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 
+import teamcode.Subsystems.HeadingAim;
 import teamcode.Subsystems.Turret;
 
 /**
@@ -22,7 +23,64 @@ public class DashboardField {
 
     private DashboardField() {}
 
-    /** One-liner for autos: draws the field plus a few graphs and sends them. */
+    /** One-liner for autos (fixed shooter): draws the field plus a few graphs and sends them. */
+    public static void send(double x, double y, double headingRad, HeadingAim aim) {
+        TelemetryPacket packet = new TelemetryPacket();
+        draw(packet.fieldOverlay(), x, y, headingRad, aim);
+        packet.put("x", x);
+        packet.put("y", y);
+        packet.put("heading deg", Math.toDegrees(headingRad));
+        packet.put("aim error deg", aim.getErrorDeg());
+        packet.put("distance to target", aim.getDistanceToTarget());
+        FtcDashboard.getInstance().sendTelemetryPacket(packet);
+    }
+
+    /**
+     * Fixed shooter: robot, the four CELLs (ours filled), a thin line to the target and a thick
+     * line where the shooter points (green when locked on, orange when not).
+     */
+    public static void draw(Canvas c, double x, double y, double headingRad, HeadingAim aim) {
+        drawBorder(c);
+        drawTarget(c, Turret.redHighX, Turret.redHighY, "#ff4444", aim.getTargetX(), aim.getTargetY());
+        drawTarget(c, Turret.redLowX, Turret.redLowY, "#ff4444", aim.getTargetX(), aim.getTargetY());
+        drawTarget(c, Turret.blueHighX, Turret.blueHighY, "#4488ff", aim.getTargetX(), aim.getTargetY());
+        drawTarget(c, Turret.blueLowX, Turret.blueLowY, "#4488ff", aim.getTargetX(), aim.getTargetY());
+        drawRobot(c, x, y, headingRad);
+
+        double[] r = p(x, y);
+        double len = Math.max(12, aim.getDistanceToTarget());
+        double shot = headingRad + Math.toRadians(HeadingAim.SHOOTER_ANGLE_DEG);
+        double[] t = p(aim.getTargetX(), aim.getTargetY());
+        double[] sEnd = p(x + Math.cos(shot) * len, y + Math.sin(shot) * len);
+        c.setStroke("#00C853").setStrokeWidth(1);
+        c.strokeLine(r[0], r[1], t[0], t[1]);
+        c.setStroke(aim.isOnTarget() ? "#00C853" : "#FF9100").setStrokeWidth(2);
+        c.strokeLine(r[0], r[1], sEnd[0], sEnd[1]);
+    }
+
+    private static void drawBorder(Canvas c) {
+        c.setStroke("#888888").setStrokeWidth(1);
+        double[] a = p(0, 0), b = p(Field.SIZE, 0), d = p(Field.SIZE, Field.SIZE), e = p(0, Field.SIZE);
+        c.strokePolygon(new double[]{a[0], b[0], d[0], e[0]}, new double[]{a[1], b[1], d[1], e[1]});
+    }
+
+    private static void drawRobot(Canvas c, double x, double y, double headingRad) {
+        double[] r = p(x, y);
+        c.setStroke("#3F51B5").setStrokeWidth(2);
+        c.strokeCircle(r[0], r[1], ROBOT_RADIUS_IN);
+        double[] hEnd = p(x + Math.cos(headingRad) * ROBOT_RADIUS_IN, y + Math.sin(headingRad) * ROBOT_RADIUS_IN);
+        c.strokeLine(r[0], r[1], hEnd[0], hEnd[1]);
+    }
+
+    private static void drawTarget(Canvas c, double tx, double ty, String color, double activeX, double activeY) {
+        double[] t = p(tx, ty);
+        boolean active = Math.abs(tx - activeX) < 1e-6 && Math.abs(ty - activeY) < 1e-6;
+        c.setStroke(color).setFill(color).setStrokeWidth(1);
+        if (active) c.fillCircle(t[0], t[1], 3);
+        else c.strokeCircle(t[0], t[1], 3);
+    }
+
+    /** One-liner for autos (turret robot): draws the field plus a few graphs and sends them. */
     public static void send(double x, double y, double headingRad, Turret turret) {
         TelemetryPacket packet = new TelemetryPacket();
         draw(packet.fieldOverlay(), x, y, headingRad, turret);

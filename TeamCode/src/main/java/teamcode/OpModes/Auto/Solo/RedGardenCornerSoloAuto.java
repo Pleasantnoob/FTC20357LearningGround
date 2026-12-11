@@ -27,7 +27,7 @@ import teamcode.pedro.Constants;
  * Red solo auto from the garden corner, start (7.6, 34.4, 0).
  * Drives to the first shooting spot and shoots the preloads, collects from the garden,
  * then drives to the park-side spot and shoots again. Parking isn't written yet.
- * The flywheel PID and turret aim run the whole time; position is saved for TeleOp.
+ * The flywheel PID and aim tracking run the whole time; position is saved for TeleOp.
  */
 @Autonomous
 public class RedGardenCornerSoloAuto extends LinearOpMode {
@@ -145,6 +145,7 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
                                 sequential(
                                         //move to first shoot with preloaded 4 balls
                                         goToFirstShoot(),
+                                        subsystemCommands.faceTarget(follower),
                                         subsystemCommands.openGate(),
                                         //so the intake and gate don't collide
                                         waitMs(200),
@@ -181,6 +182,7 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
                                         goToParkShoot(),
                                         //must be run after park shoot
                                         //open gate for shoot
+                                        subsystemCommands.faceTarget(follower),
                                         subsystemCommands.openGate(),
                                         waitMs(200),
                                         subsystemCommands.fullIntakeCommand(),
@@ -259,9 +261,8 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
             Scheduler.execute();
             follower.update();
             poseStorage.savePoseToStorage(follower.pose().x(), follower.pose().y(), follower.pose().heading());
-            robot.turret.setMeasuredVelocity(follower.velocity().vx, follower.velocity().vy, follower.velocity().omega);
-            robot.turret.autoAim(follower.pose().x(), follower.pose().y(), follower.pose().heading());
-            DashboardField.send(follower.pose().x(), follower.pose().y(), follower.pose().heading(), robot.turret);
+            robot.aim.update(follower.pose().x(), follower.pose().y(), follower.pose().heading());
+            DashboardField.send(follower.pose().x(), follower.pose().y(), follower.pose().heading(), robot.aim);
             //add concurrent PID methods
 
 

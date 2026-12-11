@@ -10,6 +10,7 @@ import teamcode.Subsystems.Microsystems.TurretHood;
 import teamcode.Subsystems.Shooter;
 import teamcode.Subsystems.Turret;
 import teamcode.Subsystems.Drivetrain;
+import teamcode.Subsystems.HeadingAim;
 import teamcode.Subsystems.Vision;
 
 /**
@@ -27,14 +28,17 @@ public class Robot {
     public Vision vision;
     public Intake intake;
     public Shooter shooter;
+    /** null while Tuned.HAS_TURRET is false (fixed shooter). */
     public Turret turret;
+    /** Turns the whole robot to face our CELL (fixed shooter). */
+    public HeadingAim aim = new HeadingAim();
     public TurretGate turretGate;
     public MatchLoader matchLoader;
 
     public TurretHood turretHood;
 
 
-    // Gamepad 1 drives, collects, and shoots. Gamepad 2 only overrides the turret.
+    // One controller (gamepad 1) does everything. See DriveProcesses for the button list.
 
 
 
@@ -69,7 +73,7 @@ public class Robot {
         vision = new Vision(hardwareMap);
         intake = new Intake(hardwareMap);
         shooter = new Shooter(hardwareMap);
-        turret = new Turret(hardwareMap, turretHoldsCenter);
+        turret = Tuned.HAS_TURRET ? new Turret(hardwareMap, turretHoldsCenter) : null;
 
         /*
         Eventually create discrete Subsystems and Microsystems 'hub' classes to keep the objects more organized. I

@@ -32,7 +32,7 @@ import teamcode.pedro.Constants;
  * Near Red base auto: drives from the start pose to the far-cell shooting spot, then parks.
  * Shooting isn't written yet (see the "add shoot" spots below).
  * Spins the flywheel the whole auto (RPM from ShotRegression).
- * The turret auto-aims the whole time and the position is saved for TeleOp.
+ * The aim (HeadingAim) tracks our CELL the whole time and the position is saved for TeleOp.
  * Start pose: (8.5, 33.5, 0) (Pedro field inches/degrees). Sets alliance = RED.
  */
 @Config
@@ -123,10 +123,9 @@ public class NearRedBaseAuto extends LinearOpMode {
             while (opModeIsActive()) {
                 follower.update();
                 poseStorage.savePoseToStorage(follower.pose().x(), follower.pose().y(), follower.pose().heading());
-                robot.turret.setMeasuredVelocity(follower.velocity().vx, follower.velocity().vy, follower.velocity().omega);
-                robot.turret.autoAim(follower.pose().x(), follower.pose().y(), follower.pose().heading());
-                DashboardField.send(follower.pose().x(), follower.pose().y(), follower.pose().heading(), robot.turret);
-                robot.shooter.setBaseTargetRPM((int) Math.round(ShotRegression.rpmFor(robot.turret.getDistanceToTarget())));
+                robot.aim.update(follower.pose().x(), follower.pose().y(), follower.pose().heading());
+                DashboardField.send(follower.pose().x(), follower.pose().y(), follower.pose().heading(), robot.aim);
+                robot.shooter.setBaseTargetRPM((int) Math.round(ShotRegression.rpmFor(robot.aim.getDistanceToTarget())));
                 robot.shooter.calculateShooterPID();
                 Scheduler.execute();
 

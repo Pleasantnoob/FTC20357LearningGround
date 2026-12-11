@@ -159,6 +159,8 @@ public class FullTuningStation extends LinearOpMode {
     public void runOpMode() {
         // false = turret servos stay limp at init instead of jumping to center
         Robot robot = new Robot(hardwareMap, false);
+        // turret robot only: needs left/right_turret_servo in the config
+        if (robot.turret == null) robot.turret = new Turret(hardwareMap, false);
         List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
         TurretMode appliedMode = null;
         LoaderMode appliedLoader = null;

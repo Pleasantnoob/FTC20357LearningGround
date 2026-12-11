@@ -34,9 +34,10 @@ import teamcode.pedro.Constants;
  * rotation doesn't mirror the robot, so the same robot works on both sides.
  * Don't mirror across one axis: that flips the robot left-right and lands on a corner with no garden.
  *
- * The turret aims the whole time with the same rule as TeleOp: our CELL on the half of
- * the field the robot is on. So shots from the start / path 6 go into the low-y CELL and
- * shots from the far wall (after paths 2 and 3) go into the high-y CELL.
+ * Fixed shooter (no turret): before each volley the robot turns in place to face our CELL
+ * (Pedro holds the spot at the aim heading), then fires once it's on the angle and at speed.
+ * Same CELL rule as TeleOp: our CELL on the half of the field the robot is on. So shots from
+ * the start / path 6 go into the low-y CELL and shots from the far wall go into the high-y CELL.
  *
  *   (red version; blue is the same with high/low swapped by the rotation)
  *   start ... shoot 4 preloads (low CELL: 3 NECTAR + 4 = tips)
@@ -57,7 +58,7 @@ public abstract class GardenFlowersAuto extends LinearOpMode {
     protected abstract PoseStorage.Alliance alliance();
 
     // ---- Timing (ms), tune on the field ----
-    /** Longest wait for flywheel + turret to be ready before firing anyway. */
+    /** Longest wait for the turn + flywheel to be ready before firing anyway. */
     public static double READY_TIMEOUT_MS = 1500;
     /** How long the gate stays open for a volley of 4. */
     public static double VOLLEY_MS = 1200;
@@ -133,17 +134,24 @@ public abstract class GardenFlowersAuto extends LinearOpMode {
 
     // ---- Building blocks ----
 
-    /** True when the flywheel is at speed and the turret has arrived. */
+    /** True when the flywheel is at speed and the robot is facing the CELL. */
     private boolean readyToFire() {
         int target = robot.shooter.getTargetRPM();
         return target > 0
                 && Math.abs(target - robot.shooter.getRPM()) < RPM_TOLERANCE
-                && robot.turret.isOnTarget();
+                && robot.aim.isOnTarget();
     }
 
-    /** Wait until ready (or the timeout), open the gate and feed for VOLLEY_MS, then close. */
+    /**
+     * Turn in place to face the CELL, wait until ready (or the timeout), open the gate and feed
+     * for VOLLEY_MS, then close. The next follow() takes the robot off the hold.
+     */
     private Command volley() {
         return sequential(
+                instant(() -> {
+                    Pose here = follower.pose();
+                    follower.hold(new Pose(here.x(), here.y(), robot.aim.getAimHeading()));
+                }),
                 race(waitUntil(this::readyToFire), waitMs(READY_TIMEOUT_MS)),
                 instant(() -> { robot.turretGate.moveGateToOpenPos(); robot.intake.feed(); }),
                 waitMs(VOLLEY_MS),
@@ -205,20 +213,20 @@ public abstract class GardenFlowersAuto extends LinearOpMode {
                 double x = pose.x(), y = pose.y(), h = pose.heading();
                 poseStorage.savePoseToStorage(x, y, h);
 
-                // turret aims every loop; flywheel spins the whole auto at the RPM for this distance
-                robot.turret.setMeasuredVelocity(follower.velocity().vx, follower.velocity().vy, follower.velocity().omega);
-                robot.turret.autoAim(x, y, h);
-                robot.shooter.setBaseTargetRPM((int) Math.round(ShotRegression.rpmFor(robot.turret.getDistanceToTarget())));
+                // aim tracks the CELL every loop; flywheel spins the whole auto at the RPM for this distance
+                robot.aim.update(x, y, h);
+                robot.shooter.setBaseTargetRPM((int) Math.round(ShotRegression.rpmFor(robot.aim.getDistanceToTarget())));
                 robot.shooter.calculateShooterPID();
-                robot.turretHood.setBase(ShotRegression.hoodFor(robot.turret.getDistanceToTarget()));
+                robot.turretHood.setBase(ShotRegression.hoodFor(robot.aim.getDistanceToTarget()));
                 robot.turretHood.hold();
 
                 Scheduler.execute();
                 robot.intake.update(); // stops collecting at 4 balls if Tuned.INTAKE_FULL_STOP is on
-                DashboardField.send(x, y, h, robot.turret);
+                DashboardField.send(x, y, h, robot.aim);
 
                 telemetry.addData("pose", "%.1f, %.1f, %.0f deg", x, y, Math.toDegrees(h));
-                telemetry.addData("aiming at", robot.turret.isOnHighSide() ? "high-y CELL" : "low-y CELL");
+                telemetry.addData("aiming at", "%s CELL, error %.1f deg",
+                        robot.aim.isOnHighSide() ? "high-y" : "low-y", robot.aim.getErrorDeg());
                 telemetry.addData("ready to fire", readyToFire());
                 telemetry.addData("intake full", robot.intake.isFull());
                 if (follower.currentPath() != null) telemetry.addData("path", follower.pathIndex());
