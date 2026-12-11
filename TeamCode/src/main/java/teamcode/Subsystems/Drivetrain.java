@@ -46,7 +46,7 @@ public class Drivetrain {
         lf_motor.setDirection(DcMotorSimple.Direction.REVERSE);
         lb_motor.setDirection(DcMotorSimple.Direction.REVERSE);
         rf_motor.setDirection(DcMotorSimple.Direction.FORWARD);
-        rb_motor.setDirection(DcMotorSimple.Direction.REVERSE); // found reversed on the robot (Dennis, Meet-3.1)
+        rb_motor.setDirection(DcMotorSimple.Direction.FORWARD); // checked on the robot 2026-12-10 (REVERSE was wrong)
 
 
 

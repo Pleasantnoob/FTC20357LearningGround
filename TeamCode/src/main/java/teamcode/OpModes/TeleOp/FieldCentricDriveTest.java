@@ -47,7 +47,7 @@ public class FieldCentricDriveTest extends LinearOpMode {
         lf.setDirection(DcMotorSimple.Direction.REVERSE);
         lb.setDirection(DcMotorSimple.Direction.REVERSE);
         rf.setDirection(DcMotorSimple.Direction.FORWARD);
-        rb.setDirection(DcMotorSimple.Direction.REVERSE);
+        rb.setDirection(DcMotorSimple.Direction.FORWARD);
 
         for (DcMotor m : new DcMotor[]{lf, lb, rf, rb}) {
             m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
