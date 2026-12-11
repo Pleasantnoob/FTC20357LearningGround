@@ -38,7 +38,7 @@ ADB (Android Debug Bridge) is how the laptop talks to the Control Hub. It comes 
 4. Pick the OpMode on the Driver Station as usual.
 
 Useful while debugging:
-- TuningStation saves a CSV of every run (flywheel, intake power / amps / encoder speed, turret, battery, loop time) to `/sdcard/FIRST/data/`. Pull with `adb pull /sdcard/FIRST/data`, watch live with `adb logcat -s DATA`. `Utility/DataLog.java` adds the same to any OpMode.
+- TuningStation saves a CSV of every run (flywheel, intake amps, turret, flower mech, battery, loop time) to `/sdcard/FIRST/data/`. Pull with `adb pull /sdcard/FIRST/data`, watch live with `adb logcat -s DATA`. `Utility/DataLog.java` adds the same to any OpMode.
 - Live log of the robot app: `adb logcat -s RobotCore`. Crashes show up as `FATAL EXCEPTION` or `AndroidRuntime`, so grep for those.
 - Pull the full log: `adb pull /sdcard/robotControllerLog.txt`
 - Web pages on the robot Wi-Fi: FTC Dashboard at `192.168.43.1:8080/dash`, Pedro tuner at `192.168.43.1:10158`, robot config / manage page at `192.168.43.1:8080`.
@@ -63,7 +63,7 @@ Useful while debugging:
 | `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
 | `OpModes/Auto/` | Autos (the base autos drive and park; shooting isn't written yet) |
-| `CustomTuning/TuningStation.java` | Simple dashboard tuner: flywheel PID, intake / transfer power, turret servos |
+| `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Turret", "3 Flower mech". Intake runs full power on gamepad 1 |
 | `CustomTuning/FullTuningStation.java` | Hidden (`@Disabled`) old all-in-one tuner: hood, gate, match loader, raw servo tester, shot table, intake current |
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (still from the old robot, needs retuning) |
 | `Tests/` | Limelight Test, plus old test OpModes (`@Disabled`) |
@@ -82,7 +82,7 @@ Useful while debugging:
 The turret is two Axon MAX servos, 1:1. Both servo gears drive one center gear, so both servos spin the same way and `reverseRight = false`. Setting it to `true` makes them fight. Travel is ±175°. The turret pivot is 15.021 mm forward of the robot center (from CAD).
 
 ## Tuned switches (`RobotContainer/Tuned.java`)
-`TURRET`, `HOOD`, `GATE`, `MATCH_LOADER`, `FLYWHEEL`, `INTAKE_FULL_STOP` are all `false` until the real values are in the code. While one is false, MainDrive and the autos leave that mechanism off: its servos stay limp, the flywheel gets 0 power. TuningStation ignores them and has its own on/off switches (everything starts off there too; the turret has `TURRET_MODE` with LEFT_ONLY / RIGHT_ONLY so one servo can be tuned while the other is limp). Only flip a switch after the user gives the tuned values.
+`TURRET`, `HOOD`, `GATE`, `MATCH_LOADER`, `FLYWHEEL`, `INTAKE_FULL_STOP` are all `false` until the real values are in the code. While one is false, MainDrive and the autos leave that mechanism off: its servos stay limp, the flywheel gets 0 power. TuningStation ignores them and has its own on/off switches (everything starts off there too; the turret and flower mech have a `MODE` with LEFT_ONLY / RIGHT_ONLY so one servo can be tuned while the other is limp). Only flip a switch after the user gives the tuned values.
 
 ## How the main pieces work
 - **Turret:** jumps straight to the target, leads the target by `latencySec`, and aims from the pivot point. There's no aim dead zone. `isOnTarget()` gates shooting.
