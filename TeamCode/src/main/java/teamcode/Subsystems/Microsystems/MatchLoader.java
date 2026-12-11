@@ -84,8 +84,9 @@ public class MatchLoader {
     }
 
     private static void setPwm(Servo servo, boolean on) {
-        if (!(servo instanceof ServoImplEx)) return;
-        if (on) ((ServoImplEx) servo).setPwmEnable();
-        else ((ServoImplEx) servo).setPwmDisable();
+        // Only turn the signal OFF here. Turning it on is left to the next setPosition(), which
+        // sends the position and then enables the port. Enabling first gets refused by the hub
+        // (SERVO_NOT_CONFIG_BEFORE_ENABLED) and the SDK then wrongly thinks the port is on.
+        if (!on && servo instanceof ServoImplEx) ((ServoImplEx) servo).setPwmDisable();
     }
 }
