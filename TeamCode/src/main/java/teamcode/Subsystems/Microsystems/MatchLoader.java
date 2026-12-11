@@ -16,7 +16,6 @@ import com.qualcomm.robotcore.util.Range;
  */
 @Config
 public class MatchLoader {
-
     public static String LEFT_SERVO_NAME = "left_matchLoader_servo";
     public static String RIGHT_SERVO_NAME = "right_matchLoader_servo";
 

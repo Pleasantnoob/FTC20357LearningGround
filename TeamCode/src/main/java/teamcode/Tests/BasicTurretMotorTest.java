@@ -13,7 +13,6 @@ import teamcode.Subsystems.Turret;
 @Disabled
 @TeleOp
 public class BasicTurretMotorTest extends LinearOpMode {
-
     public void runOpMode() {
         Turret turret = new Turret(hardwareMap);
 

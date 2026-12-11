@@ -24,7 +24,6 @@ import teamcode.ComplexMath.ShotRegression;
  * shooter, gate, intake, hood and flower mech.
  */
 public class DriveProcesses {
-
     /** Used until the ShotRegression RPM equation is filled in. */
     private static final int TARGET_RPM = 2240;
     private static final double RPM_TOLERANCE = 40; // 28-CPR velocity is noisy; 15 almost never settled

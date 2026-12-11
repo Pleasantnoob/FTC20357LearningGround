@@ -53,7 +53,6 @@ import teamcode.pedro.Constants;
  */
 @Config
 public abstract class GardenFlowersAuto extends LinearOpMode {
-
     /** RED or BLUE. Subclasses (RedGardenFlowersAuto / BlueGardenFlowersAuto) pick it. */
     protected abstract PoseStorage.Alliance alliance();
 

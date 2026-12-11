@@ -23,43 +23,19 @@ import teamcode.ComplexMath.ShotRegression;
  */
 @Config
 public class SubsystemCommands {
-
-
     Robot robot;
 
     public SubsystemCommands(HardwareMap hardwareMap, Robot robot){
         this.robot = robot;
-
-
-
-
     }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     public Command activateMatchLoader(){
-
         return instant(() -> robot.matchLoader.lowerMatchLoader());
     }
 
     public Command restMatchLoader(){
         return instant(() -> robot.matchLoader.raiseMatchLoader());
     }
-
-
-
 
     public Command openGate(){
         return instant(() -> robot.turretGate.moveGateToOpenPos());
@@ -86,9 +62,6 @@ public class SubsystemCommands {
         return instant(() -> robot.turretGate.moveGateToClosePos());
     }
 
-
-
-
     public Command updateShooterRPM(){
         // add the autoRPM algorithm in the setBaseTargetRPM algorithm
         // Distance -> RPM + hood from the ShotRegression equations (2240 + hood default until filled in).
@@ -109,21 +82,16 @@ public class SubsystemCommands {
         return infinite(() -> robot.shooter.calculateShooterPID());
     }
 
-
-
     public Command fullIntakeCommand(){
-
         return instant(() -> robot.intake.fullIntake());
     }
+    /** Stops both the intake and the transfer. */
     public Command zeroIntakeCommand(){
-        return instant(() -> robot.intake.zeroIntake());
+        return instant(() -> robot.intake.stop());
     }
 
-
-
-
-
-
-
-
+    /** Runs intake + transfer to push balls into the flywheel. Use while the gate is open. */
+    public Command feedCommand(){
+        return instant(() -> robot.intake.feed());
+    }
 }

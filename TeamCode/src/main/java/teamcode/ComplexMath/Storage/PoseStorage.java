@@ -7,7 +7,6 @@ package teamcode.ComplexMath.Storage;
  * Auto saves here every loop; TeleOp reads it at init to know where the robot is.
  */
 public class PoseStorage {
-
     // volatile saves across threads, static keeps it constant across all classes
     private static volatile double PosX = 0;
     private static volatile double PosY = 0;
@@ -18,9 +17,6 @@ public class PoseStorage {
     public enum Alliance {RED, BLUE, NONE}
     private static volatile Alliance alliance = Alliance.NONE;
 
-
-
-
     public void savePoseToStorage(double updatedX, double updatedY, double updatedHeading){
         PosX = updatedX;
         PosY = updatedY;
@@ -28,35 +24,21 @@ public class PoseStorage {
     }
 
     public double getPosX(){
-
         return PosX;
     }
 
     public double getPosY(){
         return PosY;
-
     }
 
     public double getRobotHeading(){
         return robotHeading;
-
     }
 
-
     public void setAlliance(Alliance newAlliance){
-
         alliance = newAlliance;
     }
     public Alliance getAlliance(){
         return alliance;
     }
-
-
-
-
-
-
-
-
-
 }

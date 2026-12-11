@@ -18,7 +18,6 @@ import java.util.Locale;
  * Each run makes a new file, so nothing gets overwritten.
  */
 public class DataLog {
-
     public static final String DIR = "/sdcard/FIRST/data";
     private static final String TAG = "DATA";
     private static final long LOGCAT_EVERY_MS = 250;

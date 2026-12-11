@@ -7,7 +7,6 @@ import com.qualcomm.robotcore.hardware.Servo;
 /** goBILDA torque servo that moves out of the way to let balls into the flywheel. */
 @Config
 public class TurretGate {
-
     // PLACEHOLDERS - tune on the robot (FTC Dashboard -> TurretGate)
     public static double closeGatePos = 0.0;
     public static double openGatePos = 0.3;

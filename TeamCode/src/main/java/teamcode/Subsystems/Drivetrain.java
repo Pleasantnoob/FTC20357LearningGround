@@ -14,7 +14,6 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  */
 @Config
 public class Drivetrain {
-
     // Field-centric: the field direction (degrees, our visualizer frame) each alliance's drivers
     // look toward, i.e. where "stick up" sends the robot. PLACEHOLDERS: red drives from the
     // low-x side, blue from the high-x side. If the stick feels rotated on the field, fix these.
@@ -48,13 +47,10 @@ public class Drivetrain {
         rf_motor.setDirection(DcMotorSimple.Direction.FORWARD);
         rb_motor.setDirection(DcMotorSimple.Direction.FORWARD); // checked on the robot 2026-12-10 (REVERSE was wrong)
 
-
-
         lf_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         lb_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         rf_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         rb_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-
 
         // BRAKE so the robot stops when the sticks are let go instead of coasting.
         lf_motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -64,7 +60,6 @@ public class Drivetrain {
 
         cutPower();
     }
-
 
     /**
      * Standard mecanum mix.
@@ -91,7 +86,6 @@ public class Drivetrain {
             lb_motor.setPower(lb_motor_power);
             rf_motor.setPower(rf_motor_power);
             rb_motor.setPower(rb_motor_power);
-
         } else if (!stopped) {
             cutPower();
         }
@@ -134,14 +128,6 @@ public class Drivetrain {
         stopped = true;
     }
 
-
-
-
-
-
-
-
-
     // Last powers sent, for telemetry.
     public double getLFMotorPower(){
         return lf_motor_power;
@@ -155,21 +141,4 @@ public class Drivetrain {
     public double getRBMotorPower(){
         return rb_motor_power;
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

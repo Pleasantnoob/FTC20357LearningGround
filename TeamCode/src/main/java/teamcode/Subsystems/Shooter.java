@@ -8,8 +8,6 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.Range;
 
-
-
 /**
  * Flywheel (one 6000 rpm motor, config name "shooter_motor").
  * Set a target with setBaseTargetRPM(), then call calculateShooterPID() every loop.
@@ -18,21 +16,6 @@ import com.qualcomm.robotcore.util.Range;
  */
 @Config
 public class Shooter {
-
-    //CONSTANTS
-        //put in actual shooterAngle when designers tells me
-        private final double shooterAngle = 25;
-
-
-        //fill in with actual height relative to camera unless I find a way to do it from shooter
-        //believe I put a heightThreshold variable in the vision class. can use that to define h.
-
-        //
-        // plugging in 43 for now. It is the number I measured from the ground to a midpoint between
-        // the displacement of the top and bottom cell; need to measure the distance from the camera to the ground and subtract it from this
-        // because the camera measures the apriltag's height from the camera, not the ground
-        private final double h = 43;
-
     //PID Tuning Values
 
         // Feedforward was tuned when the reported RPM was 4x too small, then the
@@ -55,7 +38,6 @@ public class Shooter {
     //Objects
         //put tuning constants in class parameters when I make the PIDController class
         private DcMotorEx shooterMotor;
-        //private DcMotorEx rightShooterMotor;
         public int baseTargetRPM = 0;
         private double lastPower = 0;
         private final VoltageSensor batterySensor;
@@ -88,13 +70,9 @@ public class Shooter {
             return batteryVolts;
         }
 
-
-
-
         public double getTicksPerSec(){
             //Check if this is the right Vel
             return shooterMotor.getVelocity();
-
         }
 
         // false = flywheel always gets 0 power (see RobotContainer/Tuned)
@@ -117,7 +95,6 @@ public class Shooter {
             shooterMotor.setPower(0);
         }
 
-
         private double lastRpm = 0;
         /** RPM measured by the last calculateShooterPID() call. For telemetry, so it doesn't read the motor again. */
         public double getLastRPM() { return lastRpm; }
@@ -134,7 +111,6 @@ public class Shooter {
 
             double TICKS_PER_FLYWHEEL_REVOLUTION = ticksPerRev * gearRatio;
             return (getTicksPerSec()/ TICKS_PER_FLYWHEEL_REVOLUTION) * 60;
-
         }
 
         public void calculateShooterPID(){
@@ -154,34 +130,15 @@ public class Shooter {
             setShooterMotorPowers(Range.clip(feedForward + feedBack, -1, 1));
         }
 
-
-
     // --------------
     // Basic Shooting
     // --------------
-
 
     public void setBaseTargetRPM(int targRPMBase){
         baseTargetRPM = targRPMBase;
     }
 
-
-
     public int getTargetRPM(){
         return baseTargetRPM;
-
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

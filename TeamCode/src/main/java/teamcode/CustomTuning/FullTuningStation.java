@@ -93,7 +93,6 @@ import teamcode.Utility.DashboardField;
 @Config
 @TeleOp(name = "TuningStation (full)", group = "Tuning")
 public class FullTuningStation extends LinearOpMode {
-
     // ---- Flywheel ----
     public static boolean FLYWHEEL_ON = false;
     public static double TARGET_RPM = 2240;

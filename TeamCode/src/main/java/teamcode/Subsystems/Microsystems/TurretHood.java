@@ -11,7 +11,6 @@ import com.qualcomm.robotcore.util.Range;
  */
 @Config
 public class TurretHood {
-
     // PLACEHOLDERS - keep min/max inside the real travel so the torque servo never stalls on a hard stop
     public static double minPos = 0.3;
     public static double maxPos = 0.7;

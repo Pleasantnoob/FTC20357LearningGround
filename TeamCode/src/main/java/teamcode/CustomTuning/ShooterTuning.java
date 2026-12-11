@@ -12,7 +12,6 @@ import teamcode.RobotContainer.DriveProcesses;
 import teamcode.RobotContainer.Robot;
 import teamcode.Subsystems.Shooter;
 
-
 /**
  * (Hidden) Old flywheel PID tuner. Use TuningStation instead.
  */
@@ -57,7 +56,6 @@ public class ShooterTuning extends LinearOpMode {
             //          - minimizes the work kP needs to do, allowing for it to be more accurate
             //      3. tune kP until this is narrowed even further
 
-
             double feedForward = (kV * goalRPM) + kS;
             double error = goalRPM - shooter.getRPM();
             double feedBack = error * kP;
@@ -66,13 +64,11 @@ public class ShooterTuning extends LinearOpMode {
             robot.aim.update(0, 0, 0); driveProcesses.update();
             shooter.setShooterMotorPowers(power);
 
-
             telemetry.addData("kP: ", "%.6f", kP);
             telemetry.addData("currentRPM:", shooter.getRPM());
             telemetry.addData("targetRPM:", goalRPM);
             telemetry.addData("ticksPerSec", shooter.getTicksPerSec());
             telemetry.update();
-
         }
         } finally {
             robot.stop();

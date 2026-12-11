@@ -9,17 +9,10 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
  * (Its hardwareMap import is the Blocks one, so it wouldn't work if called.)
  */
 public class RPM_Calculator {
-
     DcMotorEx flywheelMotor;
     public RPM_Calculator() {
-
         flywheelMotor = hardwareMap.get(DcMotorEx.class, "shooter_motor");
-
-
-
     }
-
-
 
     public double IdealRPMRegression(){
         //put rpm regression formula here (use distance(in) and RPM for desmos)
@@ -28,7 +21,6 @@ public class RPM_Calculator {
             the max is 6000RPM for the shooter motor, but should keep
          */
         return 0;
-
     }
 
     public double idealHoodAngleRegression(){
@@ -36,8 +28,4 @@ public class RPM_Calculator {
         // will probably use Range.clip for this one for if the regression tries to get the position to go beyond 1.0
         return 0;
     }
-
-
-
-
 }

@@ -21,7 +21,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
  */
 @Config
 public class Intake {
-
     // ---- Full detection (PLACEHOLDERS, not tuned) ----
     /** Watch the front intake motor's current. */
     public static boolean WATCH_INTAKE = true;

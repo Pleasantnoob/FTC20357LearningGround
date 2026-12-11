@@ -16,7 +16,6 @@ import teamcode.Utility.Field;
  */
 @Config
 public class HeadingAim {
-
     /** Which way the shooter points on the robot. 0 = straight out the front. */
     public static double SHOOTER_ANGLE_DEG = 0;
 

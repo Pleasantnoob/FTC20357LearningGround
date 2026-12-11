@@ -18,12 +18,6 @@ import teamcode.Subsystems.Vision;
  * and use robot.turret, robot.shooter, etc. If any config name is wrong, init crashes here.
  */
 public class Robot {
-
-
-
-    //public Follower follower;
-
-
     public Drivetrain drivetrain;
     public Vision vision;
     public Intake intake;
@@ -37,10 +31,7 @@ public class Robot {
 
     public TurretHood turretHood;
 
-
     // One controller (gamepad 1) does everything. See DriveProcesses for the button list.
-
-
 
     /**
      * Match / auto robot. Anything not marked tuned in Tuned stays switched off: its servos
@@ -61,7 +52,6 @@ public class Robot {
      *                          until setPowered() turns them on.
      */
     public Robot(HardwareMap hardwareMap, boolean turretHoldsCenter) {
-
         // Bulk reads: one hub call returns every encoder, velocity and analog value at once,
         // instead of one call per read. AUTO refreshes by itself the second time a value is
         // read, so nothing has to clear the cache each loop.
@@ -75,15 +65,9 @@ public class Robot {
         shooter = new Shooter(hardwareMap);
         turret = Tuned.HAS_TURRET ? new Turret(hardwareMap, turretHoldsCenter) : null;
 
-        /*
-        Eventually create discrete Subsystems and Microsystems 'hub' classes to keep the objects more organized. I
-        am not doing that for meet 2 because it will take time I don't have.
-        */
-
         turretGate = new TurretGate(hardwareMap);
         matchLoader = new MatchLoader(hardwareMap);
         turretHood = new TurretHood(hardwareMap);
-
     }
 
     /** Kills drive, intake and flywheel. Every OpMode calls this in its finally block. */
@@ -93,21 +77,4 @@ public class Robot {
         shooter.emergencyShooterStop();
         vision.stop();
     }
-
-    //figure out a way to either make the follower public in this file or make follower public in
-    // the op mode files and allow the advanced shoot formula methods to access the robot position
-
-
-
-
-
-
-
-
-    //public void initRobotFollower(HardwareMap hardwareMap, Pose startPos){
-    //    follower = Constants.create(hardwareMap);
-    //    follower.setPose(startPos);
-    //}
-
-
 }

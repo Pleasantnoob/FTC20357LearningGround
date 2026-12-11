@@ -30,7 +30,6 @@ import teamcode.Utility.Field;
  */
 @Config
 public class Turret {
-
     public enum AimMode { IDLE, AUTO, MANUAL, HOLD_ZERO }
 
     // ---------------- Hardware names (must match the Driver Station config) ----------------

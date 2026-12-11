@@ -17,7 +17,6 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class Constants {
-
     // Pedro Pathing setup. Pedro uses these for autos and for tracking position in TeleOp.
 
     // Drive motor names and directions. Must match Drivetrain.java.
@@ -32,11 +31,7 @@ public class Constants {
         c.backRightDirection.set(DcMotorSimple.Direction.FORWARD); // matches Drivetrain
     });
 
-
-
     // MECANUM CONFIG IS DONE, BUT PINPOINT CONFIG AND FORESIGHT CONFIG STILL NEED TO BE COMPLETED
-
-
 
 // Pinpoint odometry. Pod offsets are inches from the robot's center of rotation; that center
 // is what Pedro calls "the robot's position". These are from the OLD robot - rerun the Pinpoint
@@ -51,11 +46,6 @@ public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
     c.globalDistanceUnit.set(DistanceUnit.INCH);
     c.offsetUnits.set(DistanceUnit.INCH);
 });
-
-
-
-
-
 
     // Path-following gains, max speeds and braking. All of this comes from the Foresight tuner.
     // Old drivetrain numbers - rerun the tuner after the Pinpoint tuner on the new 500 rpm drive.

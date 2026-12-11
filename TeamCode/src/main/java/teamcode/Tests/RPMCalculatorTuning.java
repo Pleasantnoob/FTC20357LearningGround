@@ -35,7 +35,6 @@ public class RPMCalculatorTuning extends LinearOpMode {
     double targetY = 0;
 
     private double calculateDistance(){
-
             double distance = Math.sqrt(Math.pow(targetX - follower.pose().x(), 2) + Math.pow(targetY - follower.pose().y(), 2));
 
             if(targetX == 0 & targetY == 0) {
@@ -43,9 +42,7 @@ public class RPMCalculatorTuning extends LinearOpMode {
             } else {
                 return distance;
             }
-
     }
-
 
     public void runOpMode(){
         robot = new Robot(hardwareMap);
@@ -62,10 +59,7 @@ public class RPMCalculatorTuning extends LinearOpMode {
 
         double vertical, horizontal, strafe;
 
-
-
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-
 
         waitForStart();
         ElapsedTime loopTimer = new ElapsedTime();
@@ -113,7 +107,4 @@ public class RPMCalculatorTuning extends LinearOpMode {
             robot.stop();
         }
     }
-
-
-
 }

@@ -34,7 +34,6 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  */
 @Config
 public class Vision {
-
     /** The four CELLS and their tag IDs. */
     public enum Cell {
         RED_FAR(PoseStorage.Alliance.RED, 30),

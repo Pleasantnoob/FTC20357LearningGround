@@ -18,7 +18,6 @@ import teamcode.Subsystems.Vision;
 import teamcode.Utility.DashboardField;
 import teamcode.pedro.Constants;
 
-
 /**
  * Match TeleOp. Controls are listed at the top of RobotContainer/DriveProcesses.java.
  *
@@ -36,7 +35,6 @@ import teamcode.pedro.Constants;
 @Config
 @TeleOp
 public class MainDrive extends LinearOpMode {
-
     // Back/Share resets the robot's position to this spot. Put the robot there first.
     // PLACEHOLDERS: the Near Red / Near Blue auto start poses (inches, degrees).
     /**

@@ -14,7 +14,6 @@ import teamcode.RobotContainer.Robot;
 @Disabled
 @TeleOp
 public class MotorConfigTest extends LinearOpMode {
-
     DcMotor lf_motor;
     DcMotor lb_motor;
     DcMotor rf_motor;
@@ -32,13 +31,10 @@ public class MotorConfigTest extends LinearOpMode {
         rf_motor.setDirection(DcMotorSimple.Direction.FORWARD);
         rb_motor.setDirection(DcMotorSimple.Direction.FORWARD);
 
-
-
         lf_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         lb_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         rf_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         rb_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-
 
         lf_motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         lb_motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -46,7 +42,6 @@ public class MotorConfigTest extends LinearOpMode {
         rb_motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         waitForStart();
-
 
         while(opModeIsActive()){
             if(gamepad1.dpad_left){
@@ -59,13 +54,11 @@ public class MotorConfigTest extends LinearOpMode {
                 lb_motor.setPower(0.3);
                 rf_motor.setPower(0);
                 rb_motor.setPower(0);
-
             } else if(gamepad1.dpad_down){
                 lf_motor.setPower(0);
                 lb_motor.setPower(0);
                 rf_motor.setPower(0.3);
                 rb_motor.setPower(0);
-
             } else if(gamepad1.dpad_up){
                 lf_motor.setPower(0);
                 lb_motor.setPower(0);
@@ -78,10 +71,5 @@ public class MotorConfigTest extends LinearOpMode {
                 rb_motor.setPower(0);
             }
         }
-
     }
-
-
-
-
 }

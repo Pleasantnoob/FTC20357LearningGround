@@ -30,7 +30,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  */
 @TeleOp(name = "Field Centric Drive Test", group = "Test")
 public class FieldCentricDriveTest extends LinearOpMode {
-
     /** Power multiplier while slow mode is held. */
     private static final double SLOW_SCALE = 0.4;
     /** Mecanum rollers strafe a little weaker than they drive; this evens it out. 1.0 = off. */

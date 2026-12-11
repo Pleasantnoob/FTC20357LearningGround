@@ -31,14 +31,10 @@ import teamcode.pedro.Constants;
  */
 @Autonomous
 public class RedGardenCornerSoloAuto extends LinearOpMode {
-
-
     Follower follower;
     Robot robot;
     PoseStorage poseStorage;
     SubsystemCommands subsystemCommands;
-
-
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
@@ -113,19 +109,7 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
         return follow(follower, flowerShootToParkPath());
     }
 
-
-
-
-
-
-
-
-
-
-
-
     public Command autoRoutine() {
-
         return parallel(
 
                 subsystemCommands.updateShooterPID(),
@@ -149,7 +133,7 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
                                         subsystemCommands.openGate(),
                                         //so the intake and gate don't collide
                                         waitMs(200),
-                                        subsystemCommands.fullIntakeCommand(),
+                                        subsystemCommands.feedCommand(),
                                         // pause so all balls can be shot
                                         waitMs(2000)
                                 ),
@@ -185,7 +169,7 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
                                         subsystemCommands.faceTarget(follower),
                                         subsystemCommands.openGate(),
                                         waitMs(200),
-                                        subsystemCommands.fullIntakeCommand(),
+                                        subsystemCommands.feedCommand(),
                                         waitMs(2000)
                                         //finished shooting
                                 ),
@@ -198,21 +182,11 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
                         subsystemCommands.zeroShooterRPM(),
                         sequential(
 
-
-
                         )
 
-
-
                         )
-
 
                 );
-
-
-
-
-
 
         //Pseudocode:
                 //run the flywheel with an infinite command the entire
@@ -221,22 +195,7 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
                 //turn trans on, wait a time (roughly a second), then turn full intake on
                 //after a certain amount of time that it takes to shoot all 4 balls, turn off full intake
                 //move to midPos where we could collect from the garden or flower
-
-
-
-
-
-
-
     }
-
-
-
-
-
-
-
-
 
     public void runOpMode(){
         Scheduler.reset();
@@ -255,9 +214,7 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
 
         waitForStart();
 
-
         while(opModeIsActive()){
-
             Scheduler.execute();
             follower.update();
             poseStorage.savePoseToStorage(follower.pose().x(), follower.pose().y(), follower.pose().heading());
@@ -265,32 +222,10 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
             DashboardField.send(follower.pose().x(), follower.pose().y(), follower.pose().heading(), robot.aim);
             //add concurrent PID methods
 
-
-
-
-
             telemetry.update();
-
-
         }
         } finally {
             robot.stop();
         }
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

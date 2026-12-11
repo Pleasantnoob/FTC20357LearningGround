@@ -16,7 +16,6 @@ import teamcode.Subsystems.Turret;
  */
 @Config
 public class DashboardField {
-
     public static double ROTATION_DEG = 0;
     public static boolean MIRROR_X = false;
     public static double ROBOT_RADIUS_IN = 9;

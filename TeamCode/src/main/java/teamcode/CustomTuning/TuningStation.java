@@ -20,7 +20,6 @@ import teamcode.Utility.DataLog;
  */
 @TeleOp(name = "TuningStation", group = "Tuning")
 public class TuningStation extends LinearOpMode {
-
     /**
      * Graph "rpm" against "target rpm".
      * First: RAW_POWER = 0.3. "rpm" should be positive and around 1500. If it's much lower,

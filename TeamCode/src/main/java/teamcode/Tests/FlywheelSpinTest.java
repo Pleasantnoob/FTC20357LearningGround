@@ -13,12 +13,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 @Disabled
 @TeleOp
 public class FlywheelSpinTest extends LinearOpMode {
-
     private DcMotor flywheel;
-
-
-
-
 
     @Override
     public void runOpMode(){
@@ -29,10 +24,8 @@ public class FlywheelSpinTest extends LinearOpMode {
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         double adjustablePower = 0;
 
-
         waitForStart();
         while(opModeIsActive()){
-
             if(gamepad1.left_trigger > 0.1 && gamepad1.right_trigger > 0.1) {
                 if(gamepad1.yWasPressed()){
                     adjustablePower += 0.05;
@@ -44,16 +37,8 @@ public class FlywheelSpinTest extends LinearOpMode {
                 flywheel.setPower(0);
             }
 
-
             telemetry.addData("Power", adjustablePower);
             telemetry.update();
-
-
         }
-
     }
-
-
-
-
 }
