@@ -37,8 +37,11 @@ public class MainDrive extends LinearOpMode {
 
     // Gamepad 2 Back/Share resets the robot's position to this spot. Put the robot there first.
     // PLACEHOLDERS: the Near Red / Near Blue auto start poses (inches, degrees).
-    /** Start in field-centric drive (gamepad 1 Y switches). Needs a correct pose heading. */
-    public static boolean FIELD_CENTRIC = true;
+    /**
+     * Start in field-centric drive (gamepad 1 Y switches). Off until the robot drives straight
+     * robot-centric and Drivetrain.RED/BLUE_DRIVER_HEADING_DEG are checked on the field.
+     */
+    public static boolean FIELD_CENTRIC = false;
 
     public static double RED_RESET_X = 8.5, RED_RESET_Y = 33.5, RED_RESET_HEADING_DEG = 0;
     public static double BLUE_RESET_X = 126.5, BLUE_RESET_Y = 6.5, BLUE_RESET_HEADING_DEG = 90;

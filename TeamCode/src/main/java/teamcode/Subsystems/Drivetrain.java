@@ -77,19 +77,20 @@ public class Drivetrain {
         // keeps driving in the direction you pushed instead of clipping one wheel.
 
         absTotalPower = Math.max((Math.abs(vertical) + Math.abs(horizontal) + Math.abs(strafe)), 1);
-        lf_motor_power = -vertical + horizontal + strafe;
-        lb_motor_power = -vertical + horizontal - strafe;
-        rf_motor_power = -vertical - horizontal - strafe;
-        rb_motor_power = -vertical - horizontal + strafe;
+        // divided here (not only in setPower) so the telemetry shows what the motors really get
+        lf_motor_power = (-vertical + horizontal + strafe) / absTotalPower;
+        lb_motor_power = (-vertical + horizontal - strafe) / absTotalPower;
+        rf_motor_power = (-vertical - horizontal - strafe) / absTotalPower;
+        rb_motor_power = (-vertical - horizontal + strafe) / absTotalPower;
 
         // Only send new powers while the sticks are moving; once they're centered, zero the
         // motors one time and then stop writing (saves hub calls every loop).
         if((Math.abs(vertical) + Math.abs(horizontal) + Math.abs(strafe)) != 0) {
             stopped = false;
-            lf_motor.setPower(lf_motor_power / absTotalPower);
-            lb_motor.setPower(lb_motor_power / absTotalPower);
-            rf_motor.setPower(rf_motor_power / absTotalPower);
-            rb_motor.setPower(rb_motor_power / absTotalPower);
+            lf_motor.setPower(lf_motor_power);
+            lb_motor.setPower(lb_motor_power);
+            rf_motor.setPower(rf_motor_power);
+            rb_motor.setPower(rb_motor_power);
 
         } else if (!stopped) {
             cutPower();
