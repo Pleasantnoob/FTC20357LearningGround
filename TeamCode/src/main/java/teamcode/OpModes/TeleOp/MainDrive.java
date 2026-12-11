@@ -37,6 +37,9 @@ public class MainDrive extends LinearOpMode {
 
     // Gamepad 2 Back/Share resets the robot's position to this spot. Put the robot there first.
     // PLACEHOLDERS: the Near Red / Near Blue auto start poses (inches, degrees).
+    /** Start in field-centric drive (gamepad 1 Y switches). Needs a correct pose heading. */
+    public static boolean FIELD_CENTRIC = true;
+
     public static double RED_RESET_X = 8.5, RED_RESET_Y = 33.5, RED_RESET_HEADING_DEG = 0;
     public static double BLUE_RESET_X = 126.5, BLUE_RESET_Y = 6.5, BLUE_RESET_HEADING_DEG = 90;
 
@@ -62,6 +65,7 @@ public class MainDrive extends LinearOpMode {
                 poseStorage.setAlliance(PoseStorage.Alliance.RED);
             }
             boolean lastBack = false;
+            boolean fieldCentric = FIELD_CENTRIC, lastY = false;
 
             // Driver Station gets plain telemetry. The dashboard gets one packet per loop with
             // graphs + field, so the field view doesn't flicker.
@@ -101,7 +105,13 @@ public class MainDrive extends LinearOpMode {
                     robot.turret.setSideOverride(robot.vision.isRaisedCellOnHighY(poseStorage.getAlliance()));
                 }
                 driveProcesses.update(pose.x(), pose.y(), pose.heading(), dt);
-                robot.drivetrain.updateDriveMotorPowers(vertical, turn, strafe);
+                if (gamepad1.y && !lastY) fieldCentric = !fieldCentric;
+                lastY = gamepad1.y;
+                if (fieldCentric) {
+                    robot.drivetrain.fieldDriveUpdate(vertical, turn, strafe, pose.heading(), poseStorage.getAlliance());
+                } else {
+                    robot.drivetrain.updateDriveMotorPowers(vertical, turn, strafe);
+                }
 
                 // FTC Dashboard: field view + graphs (one packet per loop so the field doesn't flicker)
                 TelemetryPacket packet = new TelemetryPacket();
@@ -136,6 +146,7 @@ public class MainDrive extends LinearOpMode {
                 telemetry.addData("rb_motor_power", robot.drivetrain.getRBMotorPower());
                 telemetry.addData("ShooterRPM", robot.shooter.getLastRPM());
                 telemetry.addData("Target RPM", robot.shooter.getTargetRPM());
+                telemetry.addData("drive", fieldCentric ? "FIELD-centric (gp1 Y)" : "robot-centric (gp1 Y)");
                 telemetry.addData("Position", "%.1f, %.1f, %.1f deg",
                         pose.x(), pose.y(), Math.toDegrees(pose.heading()));
                 telemetry.addData("alliance", poseStorage.getAlliance());

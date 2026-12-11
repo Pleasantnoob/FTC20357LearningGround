@@ -1,15 +1,25 @@
 package teamcode.Subsystems;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import teamcode.ComplexMath.Storage.PoseStorage;
 
 /**
  * Mecanum drive for TeleOp. Plain open-loop power from the sticks, no PID.
  * Autos don't use this class; Pedro drives the same four motors directly.
  * Motor names must match the Driver Station config: lf_motor, lb_motor, rf_motor, rb_motor.
  */
+@Config
 public class Drivetrain {
+
+    // Field-centric: the field direction (degrees, our visualizer frame) each alliance's drivers
+    // look toward, i.e. where "stick up" sends the robot. PLACEHOLDERS: red drives from the
+    // low-x side, blue from the high-x side. If the stick feels rotated on the field, fix these.
+    public static double RED_DRIVER_HEADING_DEG = 0;
+    public static double BLUE_DRIVER_HEADING_DEG = 180;
 
     // Teleop is open-loop power. Belted output is about 500 RPM, which does not
     // change this mix. Pedro's max velocity still needs a retune on the new drive.
@@ -36,7 +46,7 @@ public class Drivetrain {
         lf_motor.setDirection(DcMotorSimple.Direction.REVERSE);
         lb_motor.setDirection(DcMotorSimple.Direction.REVERSE);
         rf_motor.setDirection(DcMotorSimple.Direction.FORWARD);
-        rb_motor.setDirection(DcMotorSimple.Direction.FORWARD);
+        rb_motor.setDirection(DcMotorSimple.Direction.REVERSE); // found reversed on the robot (Dennis, Meet-3.1)
 
 
 
@@ -84,6 +94,27 @@ public class Drivetrain {
         } else if (!stopped) {
             cutPower();
         }
+    }
+
+    /**
+     * Field-centric mecanum: stick up always drives away from our drivers, whichever way the
+     * robot faces. Turning is unchanged. (From Dennis's Meet-3.1 code.)
+     * @param headingRad robot heading in radians, CCW positive (follower.pose().heading())
+     * @param alliance   which side we drive from; NONE counts as RED
+     */
+    public void fieldDriveUpdate(double vertical, double horizontal, double strafe,
+                                 double headingRad, PoseStorage.Alliance alliance) {
+        // stick in the driver's view: x = away from the driver, y = driver's left
+        double driverX = -vertical;
+        double driverY = -strafe;
+        double driverHeading = Math.toRadians(alliance == PoseStorage.Alliance.BLUE
+                ? BLUE_DRIVER_HEADING_DEG : RED_DRIVER_HEADING_DEG);
+        double rel = headingRad - driverHeading;
+        // turn the stick into robot directions
+        double cos = Math.cos(rel), sin = Math.sin(rel);
+        double robotX = driverX * cos + driverY * sin;   // robot forward
+        double robotY = -driverX * sin + driverY * cos;  // robot left
+        updateDriveMotorPowers(-robotX, horizontal, -robotY);
     }
 
     public void stop() {

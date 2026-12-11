@@ -13,6 +13,7 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  *                       (with Tuned.INTAKE_FULL_STOP on, collect stops by itself at 4 balls and
  *                        the controller rumbles; shooting or ejecting clears it)
  *   Left bumper ....... toggle match loader (flower ramp) deploy / stow
+ *   Y ................. field-centric <-> robot-centric drive (handled in MainDrive)
  *
  * GAMEPAD 2 - clean-up and fine adjust
  *   Right stick X ..... manual turret (auto-aim resumes on release)
