@@ -20,6 +20,10 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  *   Back / Share ..... reset heading (point the robot away from you first, then press)
  *   A ................ switch field-centric <-> robot-centric
  *   Right bumper ..... hold for slow mode
+ *   Hold X + dpad .... spin ONE motor at 0.3 power to check ports and directions:
+ *                      up = lf_motor, right = rf_motor, down = rb_motor, left = lb_motor.
+ *                      Each one should spin its wheel FORWARD (robot on a box). If the wrong
+ *                      wheel moves, the ports are swapped; if it spins backwards, flip its direction.
  *
  * Motor names and directions match Drivetrain.java. If the Pinpoint isn't in the config,
  * it falls back to robot-centric and says so on the Driver Station.
@@ -80,6 +84,20 @@ public class FieldCentricDriveTest extends LinearOpMode {
             lastBack = gamepad1.back;
             if (gamepad1.a && !lastA && pinpoint != null) fieldCentric = !fieldCentric;
             lastA = gamepad1.a;
+
+            // ---- one-motor test: hold X and press a dpad direction ----
+            if (gamepad1.x) {
+                double p = 0.3;
+                lf.setPower(gamepad1.dpad_up ? p : 0);
+                rf.setPower(gamepad1.dpad_right ? p : 0);
+                rb.setPower(gamepad1.dpad_down ? p : 0);
+                lb.setPower(gamepad1.dpad_left ? p : 0);
+                telemetry.addLine("MOTOR TEST (X held): up=lf  right=rf  down=rb  left=lb, each should spin FORWARD");
+                telemetry.addData("running", gamepad1.dpad_up ? "lf_motor" : gamepad1.dpad_right ? "rf_motor"
+                        : gamepad1.dpad_down ? "rb_motor" : gamepad1.dpad_left ? "lb_motor" : "none");
+                telemetry.update();
+                continue;
+            }
 
             // ---- sticks (up on a stick is negative, so flip y) ----
             double forward = -gamepad1.left_stick_y;
