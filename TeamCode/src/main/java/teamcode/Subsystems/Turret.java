@@ -91,11 +91,12 @@ public class Turret {
     //    ((0,0) = corner by the red garden) the red HIVE is the LOW-x one.
     //  - CELL centers are 30.9 in apart (18.84 gap + 12.04 cell); tipped 30 deg, the up CELL's
     //    opening sits about 15 in from center -> y = 70.75 +/- 15
-    // Check on a real field: in TuningStation the aim line should hit the middle of each CELL.
-    public static double redHighX = 58, redHighY = 85.75;
-    public static double redLowX = 58, redLowY = 55.75;
-    public static double blueHighX = 83.5, blueHighY = 85.75;
-    public static double blueLowX = 83.5, blueLowY = 55.75;
+    // x is now from the Pedro visualizer's BioBuzz field (checked by the team 2026-12-12): red HIVE
+    // drawn at x 46-48.6, blue at 93.9-96.5, both y 50-91.4. y is still the +/- 15 from the manual.
+    public static double redHighX = 47.3, redHighY = 85.75;
+    public static double redLowX = 47.3, redLowY = 55.75;
+    public static double blueHighX = 95.2, blueHighY = 85.75;
+    public static double blueLowX = 95.2, blueLowY = 55.75;
     public static double sideSwitchY = Field.CENTER;
     /** The robot must cross this far past the line before the target switches, so it doesn't flicker on the line. */
     public static double sideSwitchHysteresisIn = 3;
