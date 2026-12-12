@@ -17,6 +17,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
  * yaw column is wrong, but the three turn-rate columns still show which axis is turning.
  */
 public class HeadingCheck {
+    /** Also read the Control Hub IMU (slower loop). Off: the Pinpoint's IMU is the one we trust. */
+    public static boolean USE_HUB_IMU = false;
     private final IMU imu;
     private final GoBildaPinpointDriver pinpoint;
     private final DataLog log;
@@ -25,7 +27,7 @@ public class HeadingCheck {
 
     public HeadingCheck(HardwareMap hardwareMap) {
         pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
-        IMU found = hardwareMap.tryGet(IMU.class, "imu");
+        IMU found = USE_HUB_IMU ? hardwareMap.tryGet(IMU.class, "imu") : null;
         if (found != null) {
             found.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(
                     RevHubOrientationOnRobot.LogoFacingDirection.UP,

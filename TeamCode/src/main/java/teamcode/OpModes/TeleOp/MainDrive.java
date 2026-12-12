@@ -17,6 +17,7 @@ import teamcode.RobotContainer.Tuned;
 import teamcode.Subsystems.Vision;
 import teamcode.Utility.DashboardField;
 import teamcode.Utility.HeadingCheck;
+import teamcode.Utility.PinpointGuard;
 import teamcode.pedro.Constants;
 
 /**
@@ -42,7 +43,7 @@ public class MainDrive extends LinearOpMode {
      * robot-centric and Drivetrain.RED/BLUE_DRIVER_HEADING_DEG are checked on the field.
      */
     public static boolean FIELD_CENTRIC = true;
-    /** Log Pinpoint heading vs the Control Hub IMU every loop (HeadingCheck). For finding drift. */
+    /** Log the Pinpoint pose and status every loop (HeadingCheck). For finding drift. */
     public static boolean HEADING_CHECK = true;
 
     // Default start spot when no auto ran: the "Park by Gardens" auto start. Heading 0 (red) /
@@ -144,6 +145,7 @@ public class MainDrive extends LinearOpMode {
             // auto starts at the default spot instead of wherever this run ends.
             poseStorage.savePoseToStorage(0, 0, 0);
             if (HEADING_CHECK) headingCheck = new HeadingCheck(hardwareMap);
+            PinpointGuard pinpointGuard = new PinpointGuard();
             ElapsedTime loopTimer = new ElapsedTime();
             while (opModeIsActive()) {
                 double dt = loopTimer.seconds();
@@ -160,7 +162,7 @@ public class MainDrive extends LinearOpMode {
 
                 // where are we on the field
                 driveFollower.update();
-                Pose pose = driveFollower.pose();
+                Pose pose = pinpointGuard.check(driveFollower); // undoes a Pinpoint restart
                 if (headingCheck != null) headingCheck.update(pose.x(), pose.y(), pose.heading());
 
                 // aim: which CELL, which heading to face it
@@ -222,7 +224,8 @@ public class MainDrive extends LinearOpMode {
                         robot.aim.isSideFromVision() ? "limelight" : "field side",
                         Math.toDegrees(robot.aim.getAimHeading()), robot.aim.getDistanceToTarget());
                 if (useVision) telemetry.addData("limelight", robot.vision.status());
-                if (headingCheck != null) telemetry.addData("turned since START", headingCheck.summary());
+                if (pinpointGuard.getRestarts() > 0) telemetry.addData("PINPOINT RESTARTED",
+                        "%d time(s), position put back. If the heading drifts: corner + Back", pinpointGuard.getRestarts());
                 telemetry.addData("shot speed", driveProcesses.isCornerSpeed()
                         ? "CORNER 3300 (dpad down = normal)" : "NORMAL 3000 (dpad up = corner)");
                 telemetry.addData("rpm / target", "%.0f / %d", robot.shooter.getLastRPM(), robot.shooter.getTargetRPM());
