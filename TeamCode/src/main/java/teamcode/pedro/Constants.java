@@ -34,12 +34,13 @@ public class Constants {
     // Mecanum, Pinpoint and Foresight configs are all from the tuners on this robot.
 
 // Pinpoint odometry. Pod offsets are inches from the robot's center of rotation; that center
-// is what Pedro calls "the robot's position". From the Pinpoint tuner on this robot (2026-12-12).
+// is what Pedro calls "the robot's position". Directions from the Pinpoint tuner; offsets from
+// Pinpoint Spin Tune (3 spins, 2026-12-12: drift circle was 2.2 in with the tuner's -2.636 / 6.459).
 public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
     c.name.set("pinpoint");
     c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-    c.xPodOffset.set(-2.6362808107391116);
-    c.yPodOffset.set(6.4594268798828125);
+    c.xPodOffset.set(-0.889);
+    c.yPodOffset.set(5.185);
     c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
     c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
     c.globalDistanceUnit.set(DistanceUnit.INCH);
