@@ -70,10 +70,11 @@ Useful while debugging:
 | `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
 | `OpModes/Auto/FixedShooter/` | Fixed-shooter autos. `Base/`: four "shoot + park" autos (`ShootParkAuto` + one small class per start spot). `Solo/`: Garden + Flowers (red/blue) and the older red corner auto |
+| `OpModes/Auto/Park/` | Short Pedro park autos (red + blue, by flowers / by gardens). `PathParkAuto` holds the red poses; blue rotates them 180°. `TimedParkAuto` (in `OpModes/Auto/`) is the no-path timed version |
 | `OpModes/Auto/` (rest) | Meet-3.1 autos: `EMERGENCY/`, `Partials/`, `Solo/`, `UniversalAutos` |
 | `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Hood + gate", "3 Flower mech". Intake runs full power on gamepad 1 |
 | `CustomTuning/FullTuningStation.java` | Hidden (`@Disabled`) old all-in-one tuner: hood, gate, match loader, raw servo tester, shot table, intake current |
-| `pedro/Constants.java` | Drive, Pinpoint and Foresight config (still from the old robot, needs retuning) |
+| `pedro/Constants.java` | Drive, Pinpoint and Foresight config (tuned on this robot 2026-12-12) |
 | `Tests/` | Limelight Test, plus old test OpModes (`@Disabled`) |
 
 ## Hardware config names (must match the Driver Station config)
@@ -130,7 +131,6 @@ To make the other alliance's version of an auto, rotate it 180° about the cente
 - `AprilTagGameDatabase.getBioBuzzTagLibrary()` has these clusters but no field positions.
 
 ## Values still to measure or tune
-- Pinpoint pod offsets and directions, then Foresight (Pedro web tuner).
 - Flywheel kS/kV/kP (TuningStation).
 - Gate and hood positions (placeholders). Match loader is tuned.
 - The ShotRegression Desmos coefficients.
