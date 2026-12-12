@@ -20,6 +20,11 @@ public class Tuned {
      * null) and the whole robot turns to aim (HeadingAim). The turret code stays for later.
      */
     public static final boolean HAS_TURRET = false;
+    /**
+     * With no turret, the left turret Axon holds this to keep the turret pointing straight
+     * forward (found in TuningStation "4 Axon pair", 2026-12-11). The right Axon stays limp.
+     */
+    public static double TURRET_LOCK_LEFT_POS = 0.85;
     /** Turret.centerPos, servoRangeDeg, reverseRight, invertDirection, rightOffsetPos. */
     public static boolean TURRET = false;
     /** TurretHood minPos / maxPos / defaultPos. */

@@ -2,6 +2,9 @@ package teamcode.RobotContainer;
 
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PwmControl;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
 
 import teamcode.Subsystems.Intake;
 import teamcode.Subsystems.Microsystems.MatchLoader;
@@ -44,6 +47,18 @@ public class Robot {
         turretHood.setEnabled(Tuned.HOOD);
         shooter.setEnabled(Tuned.FLYWHEEL);
         intake.setFullStop(Tuned.INTAKE_FULL_STOP);
+        if (!Tuned.HAS_TURRET) lockTurretStraight(hardwareMap);
+    }
+
+    /**
+     * Fixed shooter: the turret is still on the robot, so hold it pointing straight forward
+     * with the left Axon only. The right one gets no signal and stays limp, so the two can't
+     * fight. Same PWM range as TuningStation's "4 Axon pair", so the number means the same.
+     */
+    private static void lockTurretStraight(HardwareMap hardwareMap) {
+        ServoImplEx left = (ServoImplEx) hardwareMap.get(Servo.class, Turret.LEFT_SERVO_NAME);
+        left.setPwmRange(new PwmControl.PwmRange(Turret.pwmLowUs, Turret.pwmHighUs));
+        left.setPosition(Tuned.TURRET_LOCK_LEFT_POS);
     }
 
     /**

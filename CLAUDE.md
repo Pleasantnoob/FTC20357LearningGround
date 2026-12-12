@@ -2,7 +2,7 @@
 
 Robot code for the BioBuzz season. Branch `BIOBUZZ2627` is the turret robot.
 
-**Branch `meet-fixed-shooter`** is this meet's robot: the shooter is fixed, pointing out the front, and there's no turret. `Tuned.HAS_TURRET = false`, so the turret is never built or updated (`robot.turret` is null) and its code stays for later. To aim, the whole robot turns (`Subsystems/HeadingAim.java`):
+**Branch `meet-fixed-shooter`** is this meet's robot: the shooter is fixed, pointing out the front, and there's no turret. `Tuned.HAS_TURRET = false`, so the turret is never built or updated (`robot.turret` is null) and its code stays for later. The turret is still on the robot: MainDrive and the autos lock the left turret Axon at `Tuned.TURRET_LOCK_LEFT_POS` (0.85, straight forward) from init, and leave the right one limp. To aim, the whole robot turns (`Subsystems/HeadingAim.java`):
 - TeleOp: hold LB and the robot turns to face our CELL using the Pinpoint heading (Pedro pose). You can still drive with the left stick. The controller rumbles once when it's locked on. LT shoots. Everything is on gamepad 1; the button list is at the top of `RobotContainer/DriveProcesses.java`.
 - Autos: before each volley the robot turns in place to the aim heading with Pedro's `follower.hold()` (`SubsystemCommands.faceTarget`, `GardenFlowersAuto.volley`).
 - Target: our alliance's CELL on the robot's half of the field (cell positions are still `Turret.redHighX` etc.). Alliance is picked during init with X (blue) / B (red).
