@@ -5,8 +5,10 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.util.RobotLog;
 
 import teamcode.Subsystems.Drivetrain;
+import teamcode.Utility.DataLog;
 import teamcode.pedro.Constants;
 
 /**
@@ -21,6 +23,9 @@ import teamcode.pedro.Constants;
  * Put the robot in open space (it spins in place). START spins it, A spins it again.
  * While it isn't spinning, push the robot by hand to check directions: forward should raise
  * "forward", pushing it to its left should raise "left".
+ *
+ * Each spin is saved to /sdcard/FIRST/data/PinpointSpin_*.csv (x, y, heading) and the result goes
+ * to the robot log (tag PinpointSpin), so it can be checked from the laptop too.
  */
 @Config
 @TeleOp(name = "Pinpoint Spin Tune", group = "Tuning")
@@ -63,6 +68,7 @@ public class PinpointSpinTune extends LinearOpMode {
         follower.setPose(new Pose(0, 0, 0));
         sumAx = sumAy = sumW = 0;
         double turned = 0, last = 0;
+        DataLog log = new DataLog("PinpointSpin", "x", "y", "heading_deg", "turned_deg");
         drive.updateDriveMotorPowers(0, SPIN_POWER, 0);
         while (opModeIsActive() && Math.abs(turned) < SPIN_TURNS * 2 * Math.PI) {
             follower.localizer.update();
@@ -75,6 +81,7 @@ public class PinpointSpinTune extends LinearOpMode {
             sumAx += (c - 1) * p.x() + s * p.y();
             sumAy += -s * p.x() + (c - 1) * p.y();
             sumW += 2 - 2 * c;
+            log.start().add(p.x()).add(p.y()).add(Math.toDegrees(h)).add(Math.toDegrees(turned)).end();
             telemetry.addData("spinning", "%.1f of %.1f turns", Math.abs(turned) / (2 * Math.PI), SPIN_TURNS);
             telemetry.addData("position", "%.2f, %.2f", p.x(), p.y());
             telemetry.update();
@@ -84,7 +91,15 @@ public class PinpointSpinTune extends LinearOpMode {
             resultDx = sumAx / sumW;
             resultDy = sumAy / sumW;
             circleRadius = Math.hypot(resultDx, resultDy);
+            double x = Constants.localizerConfig.xPodOffset.get();
+            double y = Constants.localizerConfig.yPodOffset.get();
+            RobotLog.ii("PinpointSpin", String.format(java.util.Locale.US,
+                    "turned %.0f deg, drift circle %.3f in, d=(%.3f fwd, %.3f left), xPodOffset %.3f -> %.3f, yPodOffset %.3f -> %.3f",
+                    Math.toDegrees(turned), circleRadius, resultDx, resultDy, x, x + resultDy, y, y + resultDx));
+        } else {
+            RobotLog.ii("PinpointSpin", String.format(java.util.Locale.US, "didn't turn: %.0f deg", Math.toDegrees(turned)));
         }
+        log.close();
         sleep(300); // let it stop before the hand checks
         follower.setPose(new Pose(0, 0, 0));
     }
