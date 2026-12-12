@@ -258,6 +258,7 @@ public class BlueGardenSoloAuto {
         Scheduler.schedule();
 
         waitForStart();
+        robot.start(); // turret lock: nothing moves before START
 
 
         while(opModeIsActive()){

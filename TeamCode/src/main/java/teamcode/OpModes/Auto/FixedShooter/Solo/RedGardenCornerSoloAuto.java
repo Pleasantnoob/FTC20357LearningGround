@@ -213,6 +213,7 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
         Scheduler.schedule(autoRoutine());
 
         waitForStart();
+        robot.start(); // turret lock: nothing moves before START
 
         while(opModeIsActive()){
             Scheduler.execute();

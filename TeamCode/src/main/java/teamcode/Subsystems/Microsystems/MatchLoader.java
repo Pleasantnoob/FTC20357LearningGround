@@ -22,8 +22,8 @@ public class MatchLoader {
     // Tuned on the robot 2026-12-11 in TuningStation (with reverseRight = true)
     public static double leftStowedPos = 0.58;
     public static double leftDeployedPos = 0.82;
-    public static double rightStowedPos = 0.70;
-    public static double rightDeployedPos = 0.92;
+    public static double rightStowedPos = 0.05;
+    public static double rightDeployedPos = 0.3;
     /** The servos face each other across the ramp, so the right one spins the other way. */
     public static boolean reverseRight = true;
 

@@ -42,7 +42,6 @@ public class RedundantRedParkAuto extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        Turret turret = new Turret(hardwareMap, true);
 
         follower = Constants.create(hardwareMap);
         Scheduler.reset();
@@ -50,6 +49,7 @@ public class RedundantRedParkAuto extends LinearOpMode {
         poseStorage.setAlliance(PoseStorage.Alliance.RED);
 
         waitForStart();
+        Turret turret = new Turret(hardwareMap, true); // holds center: only after START
 
         while (opModeIsActive()) {
 

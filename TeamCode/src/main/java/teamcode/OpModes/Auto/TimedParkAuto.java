@@ -40,7 +40,7 @@ public class TimedParkAuto extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        Robot robot = new Robot(hardwareMap); // also locks the turret straight
+        Robot robot = new Robot(hardwareMap); // turret locks at START
         try {
             Follower follower = Constants.create(hardwareMap);
             poseStorage.setAlliance(PoseStorage.Alliance.RED);
@@ -65,6 +65,7 @@ public class TimedParkAuto extends LinearOpMode {
                 sleep(20);
             }
 
+            robot.start(); // turret lock: nothing moves before START
             ElapsedTime timer = new ElapsedTime();
             while (opModeIsActive() && timer.seconds() < START_DELAY_SEC) {
                 track(follower, robot);

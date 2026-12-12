@@ -103,6 +103,7 @@ public abstract class ShootParkAuto extends LinearOpMode {
             telemetry.addLine(alliance() + " shoot + park ready");
             telemetry.update();
             waitForStart();
+            robot.start(); // turret lock: nothing moves before START
 
             while (opModeIsActive()) {
                 follower.update();

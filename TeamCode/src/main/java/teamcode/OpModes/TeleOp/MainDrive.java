@@ -45,6 +45,12 @@ public class MainDrive extends LinearOpMode {
     public static boolean FIELD_CENTRIC = true;
     /** Log the Pinpoint pose and status every loop (HeadingCheck). For finding drift. */
     public static boolean HEADING_CHECK = true;
+    /**
+     * Heading hold: when the right stick is let go (and not aiming), keep the heading the robot had
+     * then, so it drives straight instead of veering. HOLD_KP = turn power per degree off.
+     */
+    public static boolean HEADING_HOLD = true;
+    public static double HOLD_KP = 0.015, HOLD_MAX = 0.3, HOLD_SETTLE_SEC = 0.25, STICK_DEADBAND = 0.05;
 
     // Default start spot when no auto ran: the "Park by Gardens" auto start. Heading 0 (red) /
     // 180 (blue) = intake facing the hives, the same orientation as the Park autos.
@@ -94,6 +100,8 @@ public class MainDrive extends LinearOpMode {
                 poseStorage.setAlliance(PoseStorage.Alliance.RED);
             }
             boolean lastBack = false;
+            double holdHeading = Double.NaN;
+            ElapsedTime turnTimer = new ElapsedTime();
             boolean fieldCentric = FIELD_CENTRIC, lastY = false;
 
             // Driver Station gets plain telemetry. The dashboard gets one packet per loop with
@@ -140,6 +148,7 @@ public class MainDrive extends LinearOpMode {
                 sleep(20);
             }
 
+            robot.start(); // turret lock: nothing moves before START
             robot.matchLoader.stow(); // hold the flower ramp up from the start
             // The auto pose (if any) is used up now. Clear it so the next MainDrive run without an
             // auto starts at the default spot instead of wherever this run ends.
@@ -153,6 +162,7 @@ public class MainDrive extends LinearOpMode {
 
                 // reset position: robot sitting in our park/flower corner, intake facing the hives
                 if (gamepad1.back && !lastBack) {
+                    holdHeading = Double.NaN;
                     boolean blue = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE;
                     driveFollower.setPose(blue
                             ? new Pose(BLUE_CORNER_X, BLUE_CORNER_Y, Math.toRadians(BLUE_CORNER_HEADING_DEG))
@@ -181,7 +191,25 @@ public class MainDrive extends LinearOpMode {
                 // drive: holding aim replaces the right stick with the aim turn
                 double vertical = gamepad1.left_stick_y;
                 double strafe = gamepad1.left_stick_x;
-                double turn = driveProcesses.isAiming() ? robot.aim.getTurnPower() : gamepad1.right_stick_x;
+                double turn;
+                boolean moving = Math.abs(vertical) > STICK_DEADBAND || Math.abs(strafe) > STICK_DEADBAND;
+                if (driveProcesses.isAiming()) {
+                    turn = robot.aim.getTurnPower();
+                    holdHeading = Double.NaN;
+                } else if (Math.abs(gamepad1.right_stick_x) > STICK_DEADBAND) {
+                    turn = gamepad1.right_stick_x;
+                    holdHeading = Double.NaN;
+                    turnTimer.reset();
+                } else if (!HEADING_HOLD || turnTimer.seconds() < HOLD_SETTLE_SEC) {
+                    turn = 0; // let the robot stop turning before locking the heading
+                    holdHeading = Double.NaN;
+                } else {
+                    if (Double.isNaN(holdHeading)) holdHeading = pose.heading();
+                    double errDeg = Math.toDegrees(Math.atan2(Math.sin(holdHeading - pose.heading()),
+                            Math.cos(holdHeading - pose.heading())));
+                    // + turn = clockwise, + error = needs counterclockwise
+                    turn = moving ? -Math.max(-HOLD_MAX, Math.min(HOLD_MAX, HOLD_KP * errDeg)) : 0;
+                }
                 if (gamepad1.y && !lastY) fieldCentric = !fieldCentric;
                 lastY = gamepad1.y;
                 if (fieldCentric) {

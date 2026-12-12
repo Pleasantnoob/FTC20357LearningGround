@@ -204,6 +204,7 @@ public abstract class GardenFlowersAuto extends LinearOpMode {
             telemetry.addLine(alliance() + " Garden + Flowers ready");
             telemetry.update();
             waitForStart();
+            robot.start(); // turret lock: nothing moves before START
             Scheduler.schedule(autoRoutine());
 
             while (opModeIsActive()) {

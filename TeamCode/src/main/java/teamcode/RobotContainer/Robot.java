@@ -47,7 +47,17 @@ public class Robot {
         turretHood.setEnabled(Tuned.HOOD);
         shooter.setEnabled(Tuned.FLYWHEEL);
         intake.setFullStop(Tuned.INTAKE_FULL_STOP);
-        if (!Tuned.HAS_TURRET) lockTurretStraight(hardwareMap);
+        this.hardwareMap = hardwareMap;
+    }
+
+    private HardwareMap hardwareMap;
+
+    /**
+     * Call once right after START. Nothing moves before this: the turret lock is the only
+     * servo the constructor used to set, and a robot must not move during INIT.
+     */
+    public void start() {
+        if (!Tuned.HAS_TURRET && hardwareMap != null) lockTurretStraight(hardwareMap);
     }
 
     /**

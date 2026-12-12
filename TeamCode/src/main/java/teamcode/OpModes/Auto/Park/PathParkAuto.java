@@ -49,7 +49,7 @@ public abstract class PathParkAuto extends LinearOpMode {
     @Override
     public void runOpMode() {
         Scheduler.reset();
-        Robot robot = new Robot(hardwareMap); // also locks the turret straight
+        Robot robot = new Robot(hardwareMap); // turret locks at START
         try {
             Follower follower = Constants.create(hardwareMap);
             PoseStorage poseStorage = new PoseStorage();
@@ -75,6 +75,7 @@ public abstract class PathParkAuto extends LinearOpMode {
             }
 
             if (!opModeIsActive()) return;
+            robot.start(); // turret lock: nothing moves before START
             DataLog log = new DataLog("PathPark_" + getClass().getSimpleName(),
                     "x", "y", "heading_deg", "mode", "driving");
             Scheduler.schedule(follow(follower, Paths.line(start, park).constant(start)));
