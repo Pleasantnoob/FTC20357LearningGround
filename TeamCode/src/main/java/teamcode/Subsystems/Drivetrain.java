@@ -15,8 +15,9 @@ import teamcode.ComplexMath.Storage.PoseStorage;
 @Config
 public class Drivetrain {
     // Field-centric: the field direction (degrees, our visualizer frame) each alliance's drivers
-    // look toward, i.e. where "stick up" sends the robot. PLACEHOLDERS: red drives from the
-    // low-x side, blue from the high-x side. If the stick feels rotated on the field, fix these.
+    // look toward, i.e. where "stick up" sends the robot. Red drives from the low-x side, blue
+    // from the high-x side: the same as the Park autos, which start at 0 (red) / 180 (blue) with
+    // the intake facing the hives. If the stick feels rotated on the field, fix these.
     public static double RED_DRIVER_HEADING_DEG = 0;
     public static double BLUE_DRIVER_HEADING_DEG = 180;
 

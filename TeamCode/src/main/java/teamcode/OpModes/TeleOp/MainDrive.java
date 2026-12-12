@@ -43,8 +43,10 @@ public class MainDrive extends LinearOpMode {
      */
     public static boolean FIELD_CENTRIC = false;
 
-    public static double RED_RESET_X = 8.5, RED_RESET_Y = 33.5, RED_RESET_HEADING_DEG = 0;
-    public static double BLUE_RESET_X = 126.5, BLUE_RESET_Y = 6.5, BLUE_RESET_HEADING_DEG = 90;
+    // Default start spot when no auto ran: the "Park by Gardens" auto start. Heading 0 (red) /
+    // 180 (blue) = intake facing the hives, the same orientation as the Park autos.
+    public static double RED_RESET_X = 7.75, RED_RESET_Y = 85.75, RED_RESET_HEADING_DEG = 0;
+    public static double BLUE_RESET_X = 133.75, BLUE_RESET_Y = 55.75, BLUE_RESET_HEADING_DEG = 180;
 
     private final PoseStorage poseStorage = new PoseStorage();
     private Robot robot;
