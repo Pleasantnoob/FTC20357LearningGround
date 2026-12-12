@@ -5,18 +5,24 @@ import com.acmerobotics.dashboard.canvas.Canvas;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 
+import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.Subsystems.HeadingAim;
 import teamcode.Subsystems.Turret;
 
 /**
  * Draws the robot, turret aim and targets on the FTC Dashboard field view.
  * Pedro coordinates (0-141.5, corner origin, see Field) are shifted to the dashboard's center origin.
- * The dashboard draws its own +x pointing up the screen and +y pointing left, so ROTATION_DEG = 270
- * turns it to match the Pedro visualizer: (0, 0) bottom-left, +x right, +y up.
- * If it still looks turned, change ROTATION_DEG (0/90/180/270) or MIRROR_X in the dashboard.
+ * The dashboard draws its own +x pointing up the screen and +y pointing left.
+ * VIEW = DRIVER (default): the field as our drivers see it from their wall. Away from the drivers
+ * is up, the drivers' right is right. Red drivers face +x and blue face -x, so the picture turns
+ * with the alliance picked in INIT.
+ * VIEW = PEDRO: the Pedro visualizer's layout ((0, 0) bottom-left, +x right, +y up), using ROTATION_DEG.
  */
 @Config
 public class DashboardField {
+    public enum View { DRIVER, PEDRO }
+    public static View VIEW = View.DRIVER;
+    /** Only for VIEW = PEDRO. 270 = Pedro visualizer layout. */
     public static double ROTATION_DEG = 270;
     public static boolean MIRROR_X = false;
     public static double ROBOT_RADIUS_IN = 9;
@@ -169,7 +175,9 @@ public class DashboardField {
     private static double[] p(double x, double y) {
         double dx = x - Field.CENTER, dy = y - Field.CENTER;
         if (MIRROR_X) dx = -dx;
-        double rot = Math.toRadians(ROTATION_DEG);
+        double deg = VIEW == View.PEDRO ? ROTATION_DEG
+                : (new PoseStorage().getAlliance() == PoseStorage.Alliance.BLUE ? 180 : 0);
+        double rot = Math.toRadians(deg);
         double cr = Math.cos(rot), sr = Math.sin(rot);
         return new double[]{dx * cr - dy * sr, dx * sr + dy * cr};
     }
