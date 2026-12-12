@@ -13,37 +13,10 @@ import teamcode.pedro.Constants;
  * OpModes call Constants.create(hardwareMap) + setPose() directly instead.
  */
 public class CustomFollower {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     public Follower initCustomFollower(HardwareMap hardwareMap, Pose startPos){
-
         Follower follower = Constants.create(hardwareMap);
         follower.setPose(startPos);
 
-
         return follower;
-
-
     }
-
-
-
-
-
-
 }

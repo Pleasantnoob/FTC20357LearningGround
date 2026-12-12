@@ -63,7 +63,6 @@ public class OTOSTuner extends Procedure {
                 "    c.linearUnit.set(DistanceUnit.INCH);\n" +
                 "});");
     }
-
 }
 
 class OTOSLinearScalar extends TuningOpMode<Double> {
@@ -98,8 +97,6 @@ class OTOSLinearScalar extends TuningOpMode<Double> {
         while (!isStopRequested()) {
             localizer.update();
             position = localizer.pose();
-
-
         }
 
         if (position == null || Math.abs(position.x()) <= 1e-9) {
@@ -151,8 +148,6 @@ class OTOSAngularScalar extends TuningOpMode<Double> {
             double currentHeading = position.heading();
             totalHeading += Angle.normalizeSigned(currentHeading - prevHeading);
             prevHeading = currentHeading;
-
-
         }
 
         if (Math.abs(totalHeading) <= 1e-9) {

@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.Range;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
+import teamcode.Utility.Field;
 
 /**
  * Two Axon MAX servos driving the turret (merged V2-robot + Meet-2.1).
@@ -29,7 +30,6 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  */
 @Config
 public class Turret {
-
     public enum AimMode { IDLE, AUTO, MANUAL, HOLD_ZERO }
 
     // ---------------- Hardware names (must match the Driver Station config) ----------------
@@ -78,8 +78,6 @@ public class Turret {
     /** Velocity filter, 0..1. Higher = reacts faster but noisier. */
     public static double velocityAlpha = 0.5;
     public static double onTargetTolDeg = 1.5; // only gates the shot; aim itself has no dead zone
-    /** Write deadband in servo units. 0 = send every change (no aim dead zone); only exact repeats are skipped. */
-    public static double writeDeadbandPos = 0;
 
     // ---------------- Optional analog feedback (Axon: 0-3.3V over 360 deg of servo) ----------------
     public static double encoderVoltsAtCenter = 1.65;
@@ -87,12 +85,18 @@ public class Turret {
     public static boolean encoderInverted = false;
 
     // ---------------- Targets (field inches). "High" = the half of the field with y above sideSwitchY ----------------
-    // ---- DO NOT USE GAME CONSTANTS SO THEY CAN BE ADJUSTED (MAY CHANGE THIS LATER ---
-    public static double redHighX = 84.79, redHighY = 87.32;
-    public static double redLowX = 83.84, redLowY = 50.27;
-    public static double blueHighX = 58.05, blueHighY = 86.41;
-    public static double blueLowX = 57.82, blueLowY = 53.41;
-    public static double sideSwitchY = 72;
+    // From the manual (TU09 fig 9-9 / 9-10), HIVE pivots at field center:
+    //  - field center is 70.75 (visualizer field = 141.5 in, see Utility/Field)
+    //  - red and blue HIVE centers are 25.5 in apart -> x = 70.75 +/- 12.75. In the Pedro visualizer frame
+    //    ((0,0) = corner by the red garden) the red HIVE is the LOW-x one.
+    //  - CELL centers are 30.9 in apart (18.84 gap + 12.04 cell); tipped 30 deg, the up CELL's
+    //    opening sits about 15 in from center -> y = 70.75 +/- 15
+    // Check on a real field: in TuningStation the aim line should hit the middle of each CELL.
+    public static double redHighX = 58, redHighY = 85.75;
+    public static double redLowX = 58, redLowY = 55.75;
+    public static double blueHighX = 83.5, blueHighY = 85.75;
+    public static double blueLowX = 83.5, blueLowY = 55.75;
+    public static double sideSwitchY = Field.CENTER;
     /** The robot must cross this far past the line before the target switches, so it doesn't flicker on the line. */
     public static double sideSwitchHysteresisIn = 3;
 
@@ -126,10 +130,11 @@ public class Turret {
     private final AnalogInput encoder; // may be null
     private final PoseStorage poseStorage = new PoseStorage();
 
-    private double turretTargetX = 72;
-    private double turretTargetY = 72;
+    private double turretTargetX = Field.CENTER;
+    private double turretTargetY = Field.CENTER;
     private double commandedDeg = 0;
     private double estimatedDeg = 0;
+    private long modelNanos = 0; // last time the timing model was advanced
     private boolean reachable = true;
     private double lastWrittenPos = Double.NaN;
     private boolean zeroHeld = false;
@@ -148,7 +153,7 @@ public class Turret {
     private double vx = 0, vy = 0, omega = 0;          // from pose differences
     private double measVx, measVy, measOmega;           // from the Pinpoint
     private boolean haveMeasured = false;
-    private double virtualX = 72, virtualY = 72;
+    private double virtualX = Field.CENTER, virtualY = Field.CENTER;
 
     public Turret(HardwareMap hardwareMap) {
         this(hardwareMap, true);
@@ -197,9 +202,10 @@ public class Turret {
     }
 
     private static void setPwm(Servo servo, boolean on) {
-        if (!(servo instanceof ServoImplEx)) return;
-        if (on) ((ServoImplEx) servo).setPwmEnable();
-        else ((ServoImplEx) servo).setPwmDisable();
+        // Only turn the signal OFF here. Turning it on is left to the next setPosition(), which
+        // sends the position and then enables the port. Enabling first gets refused by the hub
+        // (SERVO_NOT_CONFIG_BEFORE_ENABLED) and the SDK then wrongly thinks the port is on.
+        if (!on && servo instanceof ServoImplEx) ((ServoImplEx) servo).setPwmDisable();
     }
 
     public boolean isLeftPowered() { return leftPowered; }
@@ -329,23 +335,6 @@ public class Turret {
         aimMode = AimMode.AUTO;
     }
 
-    /** Robot-relative turret angle to the target, clipped to travel. Kept for compatibility. */
-    public double robotRelativeDegrees(double posX, double posY, double robotHeadingRad) {
-        double limit = Math.abs(travelLimitDeg);
-        return Range.clip(robotRelativeDegreesRaw(posX, posY, robotHeadingRad), -limit, limit);
-    }
-
-    private double robotRelativeDegreesRaw(double posX, double posY, double headingRad) {
-        double cos = Math.cos(headingRad);
-        double sin = Math.sin(headingRad);
-        // turret pivot in field coordinates
-        double pivotX = posX + cos * pivotForwardIn - sin * pivotLeftIn;
-        double pivotY = posY + sin * pivotForwardIn + cos * pivotLeftIn;
-
-        double bearingRad = Math.atan2(turretTargetY - pivotY, turretTargetX - pivotX);
-        return Math.toDegrees(normalizeRad(bearingRad - headingRad));
-    }
-
     /** Pinpoint velocity from follower.velocity(): field inches/s and rad/s. Call every loop before aiming. */
     public void setMeasuredVelocity(double vxField, double vyField, double omegaRadPerSec) {
         measVx = vxField;
@@ -389,11 +378,6 @@ public class Turret {
                 vy = a * ((y - lastY) / dt) + (1 - a) * vy;
                 omega = a * (normalizeRad(h - lastH) / dt) + (1 - a) * omega;
             }
-            // advance the timing model of where the turret actually is
-            if (dt > 0 && dt < 0.25) {
-                double step = turretDegPerSec * dt;
-                estimatedDeg += Range.clip(commandedDeg - estimatedDeg, -step, step);
-            }
         }
         lastNanos = now;
         lastX = x;
@@ -410,7 +394,10 @@ public class Turret {
      * Switches when the robot crosses sideSwitchY (with hysteresis). No alliance -> RED.
      */
     public void updateTurretTarget(double y) {
-        if (!sideKnown) {
+        if (sideOverride != null) {
+            onHighSide = sideOverride;  // vision knows which CELL is up
+            sideKnown = true;
+        } else if (!sideKnown) {
             onHighSide = y >= sideSwitchY;
             sideKnown = true;
         } else if (onHighSide && y < sideSwitchY - sideSwitchHysteresisIn) {
@@ -428,16 +415,36 @@ public class Turret {
         }
     }
 
-    public void addTrimDeg(double deg) { trimDeg += deg; }
     public void nudgeTrim(int direction) { trimDeg += direction * trimStepDeg; }
     public void resetTrim() { trimDeg = 0; }
     public double getTrimDeg() { return trimDeg; }
     public boolean isOnHighSide() { return onHighSide; }
 
+    // Set by MainDrive from the Limelight: true = aim at the high-y CELL, false = low-y,
+    // null = don't know, use the field-side rule above.
+    private Boolean sideOverride = null;
+    public void setSideOverride(Boolean highY) { sideOverride = highY; }
+    public boolean isSideFromVision() { return sideOverride != null; }
+
     // =====================================================================================
     // Servo output
     // =====================================================================================
+    /**
+     * Timing model of where the turret actually is (used when there's no encoder): it moves
+     * toward the last command at turretDegPerSec. Runs on every command, so it works in every
+     * mode (auto aim, manual, fixed angle), not only when the pose is updated.
+     */
+    private void advanceModel() {
+        long now = System.nanoTime();
+        if (modelNanos != 0) {
+            double step = turretDegPerSec * (now - modelNanos) / 1e9;
+            estimatedDeg += Range.clip(commandedDeg - estimatedDeg, -step, step);
+        }
+        modelNanos = now;
+    }
+
     private void commandDegrees(double degrees) {
+        advanceModel(); // move the estimate toward the OLD command for the time that passed
         double limit = Math.abs(travelLimitDeg);
         commandedDeg = Range.clip(degrees, -limit, limit);
         writeServos();
@@ -445,7 +452,8 @@ public class Turret {
 
     private void writeServos() {
         double pos = servoPosition(commandedDeg);
-        if (Double.isNaN(lastWrittenPos) || Math.abs(pos - lastWrittenPos) > writeDeadbandPos) {
+        // no dead zone: any change is sent, only exact repeats are skipped
+        if (pos != lastWrittenPos) { // NaN != anything, so the first write always goes out
             // Direction.REVERSE on the right servo does the mirroring, so both get the same number
             // (plus the small offset that lines the two servos up).
             if (leftPowered) leftServo.setPosition(pos);
@@ -481,6 +489,8 @@ public class Turret {
 
     public boolean isTargetReachable() { return reachable; }
     public boolean hasEncoder() { return encoder != null; }
+    /** Raw analog voltage from the Axon feedback wire (NaN if not wired). For calibrating encoderVoltsAtCenter. */
+    public double getEncoderVolts() { return encoder == null ? Double.NaN : encoder.getVoltage(); }
     public double getTurretTargetX() { return turretTargetX; }
     public double getTurretTargetY() { return turretTargetY; }
     public double getTurretHeading() { return commandedDeg; }

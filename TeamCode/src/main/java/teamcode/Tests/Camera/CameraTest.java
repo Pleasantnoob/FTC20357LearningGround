@@ -8,18 +8,18 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 
 import teamcode.RobotContainer.Robot;
-import teamcode.Subsystems.Vision;
+import teamcode.Subsystems.WebcamVision;
 
 @TeleOp
 public class CameraTest extends LinearOpMode {
 
 
-    private Vision vision;
+    private WebcamVision vision;
 
 
 
     public void runOpMode(){
-        vision = new Vision(hardwareMap);
+        vision = new WebcamVision(hardwareMap);
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
 

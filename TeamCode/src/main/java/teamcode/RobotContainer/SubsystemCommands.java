@@ -101,8 +101,8 @@ public class SubsystemCommands {
         return instant(() -> robot.intake.zeroIntake());
     }
 
-    public Command readyShoot(double targetRPM, double currentRPM) {
-        if ((targetRPM - currentRPM) < ACCEPTABLE_RPM_SHOOTING_ERROR) {
+    public Command readyShoot(double currentRPM) {
+        if (currentRPM > ACCEPTABLE_RPM_SHOOTING_ERROR) {
             return sequential(
 
                     openGate(),
@@ -115,17 +115,13 @@ public class SubsystemCommands {
         }
     }
 
-    public Command shoot(double targetRPM, double currentRPM){
+    public Command shoot(double currentRPM){
         //external methods will calculate PID and target outputs of shooter and hood
         return deadline(
                 waitMs(SHOOT_LENGTH_MS),
-                readyShoot(targetRPM, currentRPM)
+                readyShoot(currentRPM)
         );
 
     }
 
-    public Command onlyFrontIntakeCollect(){
-        return instant(() -> robot.intake.justFrontIntake());
-    }
-    }
 }

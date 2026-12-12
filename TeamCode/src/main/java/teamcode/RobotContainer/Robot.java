@@ -1,6 +1,10 @@
 package teamcode.RobotContainer;
 
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PwmControl;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
 
 import teamcode.Subsystems.Intake;
 import teamcode.Subsystems.Microsystems.MatchLoader;
@@ -9,6 +13,7 @@ import teamcode.Subsystems.Microsystems.TurretHood;
 import teamcode.Subsystems.Shooter;
 import teamcode.Subsystems.Turret;
 import teamcode.Subsystems.Drivetrain;
+import teamcode.Subsystems.HeadingAim;
 import teamcode.Subsystems.Vision;
 
 /**
@@ -16,26 +21,20 @@ import teamcode.Subsystems.Vision;
  * and use robot.turret, robot.shooter, etc. If any config name is wrong, init crashes here.
  */
 public class Robot {
-
-
-
-    //public Follower follower;
-
-
     public Drivetrain drivetrain;
     public Vision vision;
     public Intake intake;
     public Shooter shooter;
+    /** null while Tuned.HAS_TURRET is false (fixed shooter). */
     public Turret turret;
+    /** Turns the whole robot to face our CELL (fixed shooter). */
+    public HeadingAim aim = new HeadingAim();
     public TurretGate turretGate;
     public MatchLoader matchLoader;
 
     public TurretHood turretHood;
 
-
-    // Gamepad 1 drives, collects, and shoots. Gamepad 2 only overrides the turret.
-
-
+    // One controller (gamepad 1) does everything. See DriveProcesses for the button list.
 
     /**
      * Match / auto robot. Anything not marked tuned in Tuned stays switched off: its servos
@@ -47,6 +46,19 @@ public class Robot {
         matchLoader.setEnabled(Tuned.MATCH_LOADER);
         turretHood.setEnabled(Tuned.HOOD);
         shooter.setEnabled(Tuned.FLYWHEEL);
+        intake.setFullStop(Tuned.INTAKE_FULL_STOP);
+        if (!Tuned.HAS_TURRET) lockTurretStraight(hardwareMap);
+    }
+
+    /**
+     * Fixed shooter: the turret is still on the robot, so hold it pointing straight forward
+     * with the left Axon only. The right one gets no signal and stays limp, so the two can't
+     * fight. Same PWM range as TuningStation's "4 Axon pair", so the number means the same.
+     */
+    private static void lockTurretStraight(HardwareMap hardwareMap) {
+        ServoImplEx left = (ServoImplEx) hardwareMap.get(Servo.class, Turret.LEFT_SERVO_NAME);
+        left.setPwmRange(new PwmControl.PwmRange(Turret.pwmLowUs, Turret.pwmHighUs));
+        left.setPosition(Tuned.TURRET_LOCK_LEFT_POS);
     }
 
     /**
@@ -55,22 +67,22 @@ public class Robot {
      *                          until setPowered() turns them on.
      */
     public Robot(HardwareMap hardwareMap, boolean turretHoldsCenter) {
+        // Bulk reads: one hub call returns every encoder, velocity and analog value at once,
+        // instead of one call per read. AUTO refreshes by itself the second time a value is
+        // read, so nothing has to clear the cache each loop.
+        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
+            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        }
 
         drivetrain = new Drivetrain(hardwareMap);
         vision = new Vision(hardwareMap);
         intake = new Intake(hardwareMap);
         shooter = new Shooter(hardwareMap);
-        turret = new Turret(hardwareMap, turretHoldsCenter);
-
-        /*
-        Eventually create discrete Subsystems and Microsystems 'hub' classes to keep the objects more organized. I
-        am not doing that for meet 2 because it will take time I don't have.
-        */
+        turret = Tuned.HAS_TURRET ? new Turret(hardwareMap, turretHoldsCenter) : null;
 
         turretGate = new TurretGate(hardwareMap);
         matchLoader = new MatchLoader(hardwareMap);
         turretHood = new TurretHood(hardwareMap);
-
     }
 
     /** Kills drive, intake and flywheel. Every OpMode calls this in its finally block. */
@@ -78,22 +90,6 @@ public class Robot {
         drivetrain.stop();
         intake.forceStop();
         shooter.emergencyShooterStop();
+        vision.stop();
     }
-
-    //figure out a way to either make the follower public in this file or make follower public in
-    // the op mode files and allow the advanced shoot formula methods to access the robot position
-
-
-
-
-
-
-
-
-    //public void initRobotFollower(HardwareMap hardwareMap, Pose startPos){
-    //    follower = Constants.create(hardwareMap);
-    //    follower.setPose(startPos);
-    //}
-
-
 }

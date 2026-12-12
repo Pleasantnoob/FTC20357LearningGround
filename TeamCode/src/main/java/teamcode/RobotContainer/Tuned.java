@@ -15,14 +15,30 @@ import com.acmerobotics.dashboard.config.Config;
  */
 @Config
 public class Tuned {
+    /**
+     * false = this meet's fixed shooter: the turret is never built or updated (robot.turret is
+     * null) and the whole robot turns to aim (HeadingAim). The turret code stays for later.
+     */
+    public static final boolean HAS_TURRET = false;
+    /**
+     * With no turret, the left turret Axon holds this to keep the turret pointing straight
+     * forward (found in TuningStation "4 Axon pair", 2026-12-11). The right Axon stays limp.
+     */
+    public static double TURRET_LOCK_LEFT_POS = 0.85;
     /** Turret.centerPos, servoRangeDeg, reverseRight, invertDirection, rightOffsetPos. */
     public static boolean TURRET = false;
     /** TurretHood minPos / maxPos / defaultPos. */
     public static boolean HOOD = false;
     /** TurretGate closeGatePos / openGatePos. */
     public static boolean GATE = false;
-    /** MatchLoader stowedPos / deployedPos. */
-    public static boolean MATCH_LOADER = false;
+    /** MatchLoader stowed / deployed positions (tuned 2026-12-11). */
+    public static boolean MATCH_LOADER = true;
     /** Shooter kS / kV / kP (still the old robot's numbers). */
     public static boolean FLYWHEEL = false;
+    /**
+     * Stop the intake when it's full (motor current stall). Intake.INTAKE_STALL_AMPS /
+     * TRANSFER_STALL_AMPS / STALL_MS are placeholders. Unlike the others this one is safe to turn
+     * on for testing: the worst case is the intake stopping early or not stopping.
+     */
+    public static boolean INTAKE_FULL_STOP = false;
 }

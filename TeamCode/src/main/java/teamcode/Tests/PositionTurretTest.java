@@ -8,10 +8,10 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import teamcode.Subsystems.Turret;
 import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.RobotContainer.Robot;
 import teamcode.pedro.Constants;
-
 
 /**
  * (Hidden) Turret auto-aim test from a fixed blue start pose (5, 138, 270). Drive around and watch it track.
@@ -19,10 +19,11 @@ import teamcode.pedro.Constants;
 @Disabled
 @TeleOp
 public class PositionTurretTest extends LinearOpMode {
-
     @Override
     public void runOpMode() {
         Robot robot = new Robot(hardwareMap);
+        // turret robot only: needs left/right_turret_servo in the config
+        if (robot.turret == null) robot.turret = new Turret(hardwareMap);
         try {
             Follower follower = Constants.create(hardwareMap);
             PoseStorage poseStorage = new PoseStorage();

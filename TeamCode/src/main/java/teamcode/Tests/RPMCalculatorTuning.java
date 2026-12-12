@@ -35,7 +35,6 @@ public class RPMCalculatorTuning extends LinearOpMode {
     double targetY = 0;
 
     private double calculateDistance(){
-
             double distance = Math.sqrt(Math.pow(targetX - follower.pose().x(), 2) + Math.pow(targetY - follower.pose().y(), 2));
 
             if(targetX == 0 & targetY == 0) {
@@ -43,14 +42,12 @@ public class RPMCalculatorTuning extends LinearOpMode {
             } else {
                 return distance;
             }
-
     }
-
 
     public void runOpMode(){
         robot = new Robot(hardwareMap);
         gameConstants = new GameConstants();
-        driveProcesses = new DriveProcesses(robot, gamepad1, gamepad2);
+        driveProcesses = new DriveProcesses(robot, gamepad1);
 
         //must always start on the red side of the flower cell\
         // I could make another while loop that changes the start Pose too
@@ -62,10 +59,7 @@ public class RPMCalculatorTuning extends LinearOpMode {
 
         double vertical, horizontal, strafe;
 
-
-
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-
 
         waitForStart();
         ElapsedTime loopTimer = new ElapsedTime();
@@ -98,7 +92,7 @@ public class RPMCalculatorTuning extends LinearOpMode {
 
             robot.turretHood.setHoodAngle(hoodAngle);
 
-            driveProcesses.update(follower.pose().x(), follower.pose().y(), follower.pose().heading(), dt);
+            robot.aim.update(follower.pose().x(), follower.pose().y(), follower.pose().heading()); driveProcesses.update();
             robot.shooter.setBaseTargetRPM(targetRPM);
             robot.shooter.calculateShooterPID();
             robot.drivetrain.manualDriveUpdate(vertical, horizontal, strafe);
@@ -113,7 +107,4 @@ public class RPMCalculatorTuning extends LinearOpMode {
             robot.stop();
         }
     }
-
-
-
 }

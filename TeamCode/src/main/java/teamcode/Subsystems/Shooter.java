@@ -8,43 +8,32 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.Range;
 
-
-
 /**
- * Flywheel (one 6000 rpm motor, config name "leftShooterMotor").
+ * Flywheel (one 6000 rpm motor, config name "shooter_motor").
  * Set a target with setBaseTargetRPM(), then call calculateShooterPID() every loop.
  * Control is feedforward (kS + kV * target, scaled for battery voltage) plus a P term.
  * Gains are live-tunable in FTC Dashboard under "Shooter".
  */
 @Config
 public class Shooter {
-
-    //CONSTANTS
-        //put in actual shooterAngle when designers tells me
-        private final double shooterAngle = 25;
-
-
-        //fill in with actual height relative to camera unless I find a way to do it from shooter
-        //believe I put a heightThreshold variable in the vision class. can use that to define h.
-
-        //
-        // plugging in 43 for now. It is the number I measured from the ground to a midpoint between
-        // the displacement of the top and bottom cell; need to measure the distance from the camera to the ground and subtract it from this
-        // because the camera measures the apriltag's height from the camera, not the ground
-        private final double h = 43;
-
     //PID Tuning Values
 
-        // Feedforward was tuned when the reported RPM was 4x too small, then the
-        // target moved 560 -> 2240 without scaling the gains. 0.0002*2240+0.07
-        // is about 0.52, which is the old physical power at the corrected RPM.
         // power = (kS + kV * targetRPM) * (NOMINAL_VOLTAGE / battery) + kP * (targetRPM - rpm)
         //   kS = power to overcome friction, kV = power per RPM. Together they guess the power
         //   needed BEFORE any error appears; kP only cleans up what's left (mostly shot recovery).
-        // Old-robot values - retune on the V2 flywheel (TuningStation).
-        public static double kV = 0.0002;
-        public static double kS = 0.07;
-        public static double kP = 0.00125;
+        // kS / kV fitted from steady runs at 2600-3000 rpm (2026-12-12): power = 0.21 + 0.000151 * rpm.
+        // kS is high for a 6000 rpm motor, so there's some drag. kP raised from 0.0005: in a
+        // 4-ball volley the wheel sagged ~300 rpm while power only reached 0.92.
+        public static double kV = 0.000151;
+        public static double kS = 0.21;
+        public static double kP = 0.0015;
+        /**
+         * The encoder counts the opposite way to the power: positive power read negative RPM,
+         * so kP pushed harder and harder (probably the motor's power wires are swapped at a
+         * connector). This flips the reading. If the RPM ever reads negative while the
+         * wheel spins the shooting way, set it back to false.
+         */
+        public static boolean ENCODER_REVERSED = true;
 
         /** Scales the feedforward by NOMINAL_VOLTAGE / battery so the RPM doesn't sag as the battery drains. */
         public static boolean VOLTAGE_COMP = true;
@@ -55,7 +44,6 @@ public class Shooter {
     //Objects
         //put tuning constants in class parameters when I make the PIDController class
         private DcMotorEx shooterMotor;
-        //private DcMotorEx rightShooterMotor;
         public int baseTargetRPM = 0;
         private double lastPower = 0;
         private final VoltageSensor batterySensor;
@@ -67,6 +55,7 @@ public class Shooter {
 
             shooterMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
+            // REVERSE: on FORWARD the flywheel spun backwards and RPM read negative (checked 2026-12-10)
             shooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
 
             shooterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -97,8 +86,8 @@ public class Shooter {
 
         public double getTicksPerSec(){
             //Check if this is the right Vel
-            return shooterMotor.getVelocity();
-
+            double v = shooterMotor.getVelocity();
+            return ENCODER_REVERSED ? -v : v;
         }
 
         // false = flywheel always gets 0 power (see RobotContainer/Tuned)
@@ -121,6 +110,9 @@ public class Shooter {
             shooterMotor.setPower(0);
         }
 
+        private double lastRpm = 0;
+        /** RPM measured by the last calculateShooterPID() call. For telemetry, so it doesn't read the motor again. */
+        public double getLastRPM() { return lastRpm; }
 
         public double getLastPower(){
             return lastPower;
@@ -134,11 +126,11 @@ public class Shooter {
 
             double TICKS_PER_FLYWHEEL_REVOLUTION = ticksPerRev * gearRatio;
             return (getTicksPerSec()/ TICKS_PER_FLYWHEEL_REVOLUTION) * 60;
-
         }
 
         public void calculateShooterPID(){
             if (baseTargetRPM == 0) {
+                lastRpm = 0;
                 setShooterMotorPowers(0);
                 return;
             }
@@ -147,41 +139,23 @@ public class Shooter {
             if (VOLTAGE_COMP) {
                 feedForward *= NOMINAL_VOLTAGE / getBatteryVoltage();
             }
-            double error = baseTargetRPM - getRPM();
+            lastRpm = getRPM();
+            double error = baseTargetRPM - lastRpm;
             double feedBack = error * kP;
             double targetPower = feedForward + feedBack;
 
             setShooterMotorPowers(Range.clip(targetPower, -1, 1));
         }
 
-
-
     // --------------
     // Basic Shooting
     // --------------
-
 
     public void setBaseTargetRPM(int targRPMBase){
         baseTargetRPM = targRPMBase;
     }
 
-
-
     public int getTargetRPM(){
         return baseTargetRPM;
-
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

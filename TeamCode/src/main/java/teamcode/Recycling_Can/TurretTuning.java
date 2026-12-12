@@ -23,7 +23,6 @@ import teamcode.pedro.Constants;
 @Config
 @TeleOp
 public class TurretTuning extends LinearOpMode {
-
     public void runOpMode() {
         Turret turret = new Turret(hardwareMap);
         Follower follower = Constants.create(hardwareMap);

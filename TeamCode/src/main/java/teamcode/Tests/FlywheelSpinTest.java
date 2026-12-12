@@ -8,17 +8,12 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 /**
  * (Hidden) Raw flywheel power test. Hold both triggers, Y/A step power up/down by 0.05, B stops.
- * NOTE: uses the old config name "shooterMotor"; the robot uses "leftShooterMotor" now.
+ * NOTE: uses the old config name "shooterMotor"; the robot uses "shooter_motor" now.
  */
 @Disabled
 @TeleOp
 public class FlywheelSpinTest extends LinearOpMode {
-
     private DcMotor flywheel;
-
-
-
-
 
     @Override
     public void runOpMode(){
@@ -29,10 +24,8 @@ public class FlywheelSpinTest extends LinearOpMode {
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         double adjustablePower = 0;
 
-
         waitForStart();
         while(opModeIsActive()){
-
             if(gamepad1.left_trigger > 0.1 && gamepad1.right_trigger > 0.1) {
                 if(gamepad1.yWasPressed()){
                     adjustablePower += 0.05;
@@ -44,16 +37,8 @@ public class FlywheelSpinTest extends LinearOpMode {
                 flywheel.setPower(0);
             }
 
-
             telemetry.addData("Power", adjustablePower);
             telemetry.update();
-
-
         }
-
     }
-
-
-
-
 }

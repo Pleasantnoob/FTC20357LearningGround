@@ -11,7 +11,6 @@ import com.qualcomm.robotcore.util.Range;
  */
 @Config
 public class TurretHood {
-
     // PLACEHOLDERS - keep min/max inside the real travel so the torque servo never stalls on a hard stop
     public static double minPos = 0.3;
     public static double maxPos = 0.7;
@@ -50,6 +49,12 @@ public class TurretHood {
     public double getTargetPos() {
         double base = Double.isNaN(basePos) ? defaultPos : basePos;
         return Range.clip(base + offset, minPos, maxPos);
+    }
+
+    /** Tuning only: any position 0-1, ignoring minPos / maxPos (to find them). */
+    public void setRaw(double position) {
+        turretHood.setPosition(Range.clip(position, 0, 1));
+        lastCommand = Double.NaN;
     }
 
     /** Direct set (clears the offset). */

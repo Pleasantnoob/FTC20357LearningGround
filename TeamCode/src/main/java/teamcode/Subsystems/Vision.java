@@ -1,303 +1,220 @@
 package teamcode.Subsystems;
 
-import android.util.Size;
-
-import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-
-import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Position;
-import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
-import org.firstinspires.ftc.vision.VisionPortal;
-import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
-import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
-import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
-import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
 import java.util.EnumMap;
 import java.util.List;
-import java.util.function.BooleanSupplier;
+import java.util.TreeSet;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
 
 /**
- * Finds which CELL of our HIVE is up, using the AprilTag clusters under each CELL.
+ * Limelight 3A (config name "limelight"): finds which CELL of each HIVE is up from the AprilTags.
  *
- * How it works: the tags are on the BOTTOM of each CELL facing DOWN. The CELL that is up shows
- * its tags to a camera looking up at the hive; the CELL that is down has its tags near the floor,
- * where the camera can't see them. So "we can see a CELL's cluster" means "that CELL is up".
+ * The tags are on the BOTTOM of each CELL, facing down. A CELL that is up shows its tags to a
+ * camera looking up at the hive; a CELL that is down has its tags low and turned away. So
+ * "we can see this CELL's tags" means "this CELL is up". Check that on the real field with
+ * LimelightTest before turning on Vision.AIM_AT_UP_CELL.
+ *
+ * Tag IDs (manual): 30-33 red far from audience, 34-37 red audience side,
+ *                   38-41 blue audience side, 42-45 blue far from audience.
+ *
+ * Limelight setup (web UI at http://172.29.0.1:5801 with the Limelight plugged into the hub):
+ * pipeline PIPELINE = AprilTag (fiducial), family 36h11, tag size 82.55 mm (3.25 in).
  *
  * Use:
- *   robot.vision.start();             // init: opens the camera (does nothing if there's no camera)
- *   robot.vision.update();            // every loop
- *   robot.vision.getRaisedCell(alliance)   // RED_SCORING, RED_AUDIENCE, ... or null = don't know yet
- *
- * Nothing opens the camera until start() is called, so OpModes that don't use it pay nothing.
- * Tunable values are in FTC Dashboard under "Vision".
+ *   robot.vision.start()                    init: false if there's no Limelight in the config
+ *   robot.vision.update()                   every loop
+ *   robot.vision.isRaisedCellOnHighY(all.)  true / false / null (don't know yet)
+ * Nothing talks to the Limelight until start(), so OpModes that don't use it pay nothing.
  */
 @Config
 public class Vision {
-
-    /** The four CELLS. Names match the clusters in AprilTagGameDatabase.getBioBuzzTagLibrary(). */
+    /** The four CELLS and their tag IDs. */
     public enum Cell {
-        RED_SCORING("RED SCORING", PoseStorage.Alliance.RED, 30),    // far from the audience
-        RED_AUDIENCE("RED AUDIENCE", PoseStorage.Alliance.RED, 34),
-        BLUE_AUDIENCE("BLUE AUDIENCE", PoseStorage.Alliance.BLUE, 38),
-        BLUE_SCORING("BLUE SCORING", PoseStorage.Alliance.BLUE, 42); // far from the audience
+        RED_FAR(PoseStorage.Alliance.RED, 30),
+        RED_AUDIENCE(PoseStorage.Alliance.RED, 34),
+        BLUE_AUDIENCE(PoseStorage.Alliance.BLUE, 38),
+        BLUE_FAR(PoseStorage.Alliance.BLUE, 42);
 
-        public final String clusterName;
         public final PoseStorage.Alliance alliance;
         public final int firstTagId;
 
-        Cell(String clusterName, PoseStorage.Alliance alliance, int firstTagId) {
-            this.clusterName = clusterName;
+        Cell(PoseStorage.Alliance alliance, int firstTagId) {
             this.alliance = alliance;
             this.firstTagId = firstTagId;
         }
 
-        /** The other CELL on the same HIVE. */
-        public Cell partner() {
-            switch (this) {
-                case RED_SCORING: return RED_AUDIENCE;
-                case RED_AUDIENCE: return RED_SCORING;
-                case BLUE_AUDIENCE: return BLUE_SCORING;
-                default: return BLUE_AUDIENCE;
-            }
-        }
+        public boolean isFarSide() { return this == RED_FAR || this == BLUE_FAR; }
 
-        public boolean isScoringSide() { return this == RED_SCORING || this == BLUE_SCORING; }
+        /** The CELL a tag ID belongs to, or null if it isn't a CELL tag. */
+        public static Cell forTag(int id) {
+            for (Cell c : values()) {
+                if (id >= c.firstTagId && id < c.firstTagId + 4) return c;
+            }
+            return null;
+        }
     }
 
-    // ---------------- Camera ----------------
-    public static String CAMERA_NAME = "Webcam 1";
-    /** 640x480 is fast. Switch to 1280x720 together with USE_CALIBRATION, the calibration is for that size. */
-    public static int RESOLUTION_WIDTH = 640;
-    public static int RESOLUTION_HEIGHT = 480;
-    /** Skips pixels to find tags faster. 2 is good up close, 1 sees farther but costs more CPU. */
-    public static double DECIMATION = 2;
+    // ---------------- Limelight ----------------
+    public static String LIMELIGHT_NAME = "limelight";
+    /** Pipeline slot set up as AprilTag 36h11 in the Limelight web UI. */
+    public static int PIPELINE = 0;
+    public static int POLL_RATE_HZ = 100;
 
     /**
-     * Last season's Arducam calibration (1280x720). Only correct at that resolution, so it's off
-     * by default. Recalibrate this camera to be sure.
+     * When true, MainDrive starts the Limelight and the turret aims at our CELL that is up
+     * (instead of the one on the robot's half of the field). Falls back to the field-side rule
+     * while it doesn't know yet. OFF until checked on the field.
      */
-    public static boolean USE_CALIBRATION = false;
-    public static double FX = 909.96, FY = 909.96, CX = 634.50, CY = 347.54;
-
-    // Camera mount on the robot. PLACEHOLDERS - measure from CAD. Only used for robot pose from tags,
-    // which nothing needs yet; working out which CELL is up doesn't use these.
-    public static double CAMERA_X_IN = 0, CAMERA_Y_IN = 0, CAMERA_Z_IN = 0;
-    public static double CAMERA_YAW_DEG = 0, CAMERA_PITCH_DEG = 0, CAMERA_ROLL_DEG = 0;
+    public static boolean AIM_AT_UP_CELL = false;
 
     // ---------------- Deciding which CELL is up ----------------
-    /** Ignore a cluster seen with less than this % of its 4 tags. 25 = one tag is enough. */
-    public static int MIN_PERCENT_FOUND = 25;
-    /** A CELL counts as up while its cluster was seen in the last this-many ms. Bridges dropped frames. */
+    /** A CELL counts as seen recently for this long. Bridges dropped frames. */
     public static double SEEN_TIMEOUT_MS = 500;
-    /** Frames in a row a CELL must be seen before we believe it flipped up. Stops one bad frame flipping the answer. */
+    /** Frames in a row a CELL must be seen before we believe it flipped up. Stops one bad frame. */
     public static int CONFIRM_FRAMES = 3;
-
     /**
-     * Field side of each CELL, for the turret targets (Turret.redHighX etc. use y = 72 to split).
-     * PLACEHOLDER: true means the scoring-side (far from audience) CELL is the high-y one. Check it
-     * on the field: point the camera at one CELL and see which name ScanTest shows.
+     * Which field half each CELL is on, for the turret targets (Turret.redHighX etc. split at
+     * y = 70.75). PLACEHOLDER: true = the far-from-audience CELL is the high-y one. Check it on
+     * the field with LimelightTest.
      */
-    public static boolean SCORING_CELL_IS_HIGH_Y = true;
+    public static boolean FAR_CELL_IS_HIGH_Y = true;
 
     private final HardwareMap hardwareMap;
-    private AprilTagProcessor aprilTag;
-    private VisionPortal portal;
+    private Limelight3A limelight;
 
-    // Per CELL: last time its cluster was seen, frames seen in a row, and the last detection.
     private final EnumMap<Cell, Long> lastSeenNanos = new EnumMap<>(Cell.class);
     private final EnumMap<Cell, Integer> framesInARow = new EnumMap<>(Cell.class);
-    private final EnumMap<Cell, AprilTagClusterDetection> lastDetection = new EnumMap<>(Cell.class);
-    // The CELL we believe is up on each HIVE (null = no idea yet).
-    private Cell redUp = null;
-    private Cell blueUp = null;
+    private Cell redUp = null, blueUp = null;
+    private long lastResultStamp = -1;
     private int framesProcessed = 0;
+    private final TreeSet<Integer> idsThisFrame = new TreeSet<>();
 
     public Vision(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
+        reset();
     }
 
-    // =====================================================================================
-    // Start / stop
-    // =====================================================================================
+    // ---------------- Start / stop ----------------
 
-    /**
-     * Opens the camera and starts looking for tags. Call once in init.
-     * @return false if there's no camera in the config, the OpMode keeps running without vision.
-     */
-    public boolean initCamera() {
-        if (portal != null) return true;
-        WebcamName webcam = hardwareMap.tryGet(WebcamName.class, CAMERA_NAME);
-        if (webcam == null) return false;
-
-        AprilTagProcessor.Builder tagBuilder = new AprilTagProcessor.Builder()
-                .setTagFamily(AprilTagProcessor.TagFamily.TAG_36h11)
-                .setTagLibrary(AprilTagGameDatabase.getBioBuzzTagLibrary())
-                .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
-                .setCameraPose(
-                        new Position(DistanceUnit.INCH, CAMERA_X_IN, CAMERA_Y_IN, CAMERA_Z_IN, 0),
-                        new YawPitchRollAngles(AngleUnit.DEGREES, CAMERA_YAW_DEG, CAMERA_PITCH_DEG, CAMERA_ROLL_DEG, 0))
-                .setDrawTagOutline(true)
-                .setDrawTagID(true)
-                .setDrawAxes(true)
-                .setDrawCubeProjection(false);
-        if (USE_CALIBRATION) tagBuilder.setLensIntrinsics(FX, FY, CX, CY);
-        aprilTag = tagBuilder.build();
-        aprilTag.setDecimation((float) DECIMATION);
-
-        portal = new VisionPortal.Builder()
-                .setCamera(webcam)
-                .setCameraResolution(new Size(RESOLUTION_WIDTH, RESOLUTION_HEIGHT))
-                .setStreamFormat(VisionPortal.StreamFormat.MJPEG) // less USB bandwidth than YUY2
-                .addProcessor(aprilTag)
-                .build();
-        resetPortal();
+    /** Starts the Limelight on PIPELINE. Returns false if it isn't in the config. */
+    public boolean start() {
+        if (limelight != null) return true;
+        limelight = hardwareMap.tryGet(Limelight3A.class, LIMELIGHT_NAME);
+        if (limelight == null) return false;
+        limelight.setPollRateHz(POLL_RATE_HZ);
+        limelight.pipelineSwitch(PIPELINE);
+        limelight.start();
         return true;
     }
 
-    public boolean isStarted() { return portal != null; }
+    public boolean isStarted() { return limelight != null; }
 
-    /** Shows the camera in FTC Dashboard (with tag outlines). */
-    public void streamToDashboard(double maxFps) {
-        if (portal != null) FtcDashboard.getInstance().startCameraStream(portal, maxFps);
+    public boolean isConnected() { return limelight != null && limelight.isConnected(); }
+
+    public void stop() {
+        if (limelight != null) limelight.stop();
+        limelight = null;
     }
 
-    /** Stops tag finding but keeps the camera open, so resume() is instant. Saves CPU in TeleOp. */
-    public void pauseAprilTagProcessor() {
-        if (portal != null) portal.setProcessorEnabled(aprilTag, false);
-    }
-
-    public void resumeAprilTagProcessor() {
-        if (portal != null) portal.setProcessorEnabled(aprilTag, true);
-    }
-
-    /** Closes the camera for good. Reopening is slow, so only call this when the OpMode is done with it. */
-    public void closePortal() {
-        if (portal != null) portal.close();
-        portal = null;
-        aprilTag = null;
-    }
-
-    /** Forget everything seen so far (e.g. at the start of auto). */
-    public void resetPortal() {
+    /** Forget everything seen so far. */
+    public void reset() {
         for (Cell c : Cell.values()) {
             lastSeenNanos.put(c, 0L);
             framesInARow.put(c, 0);
-            lastDetection.remove(c);
         }
         redUp = null;
         blueUp = null;
         framesProcessed = 0;
+        idsThisFrame.clear();
     }
 
-    // =====================================================================================
-    // Every loop
-    // =====================================================================================
+    // ---------------- Every loop ----------------
 
-    /** Reads the newest camera frame (if there is one) and updates which CELLS are up. Call every loop. */
-    public void updateScan() {
-        if (aprilTag == null) return;
-        // Fresh = only frames we haven't read yet, so a cluster isn't counted twice for one frame.
-        List<AprilTagDetection> detections = aprilTag.getFreshDetections();
-        if (detections == null) return;
+    /** Reads the newest Limelight result (if it's new) and updates which CELLS are up. */
+    public void update() {
+        if (limelight == null) return;
+        LLResult result = limelight.getLatestResult();
+        if (result == null) return;
+        // the Limelight sends faster or slower than our loop; only count each frame once
+        long stamp = result.getControlHubTimeStampNanos();
+        if (stamp == lastResultStamp) return;
+        lastResultStamp = stamp;
         framesProcessed++;
 
-        EnumMap<Cell, AprilTagClusterDetection> thisFrame = new EnumMap<>(Cell.class);
-        for (AprilTagDetection d : detections) {
-            if (!(d instanceof AprilTagClusterDetection)) continue;
-            AprilTagClusterDetection cluster = (AprilTagClusterDetection) d;
-            if (cluster.percentClusterFound < MIN_PERCENT_FOUND) continue;
-            Cell cell = cellFor(cluster);
-            if (cell != null) thisFrame.put(cell, cluster);
+        idsThisFrame.clear();
+        EnumMap<Cell, Boolean> seen = new EnumMap<>(Cell.class);
+        if (result.isValid()) {
+            List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
+            if (tags != null) {
+                for (LLResultTypes.FiducialResult t : tags) {
+                    idsThisFrame.add(t.getFiducialId());
+                    Cell c = Cell.forTag(t.getFiducialId());
+                    if (c != null) seen.put(c, true);
+                }
+            }
         }
 
+        long now = System.nanoTime();
         for (Cell c : Cell.values()) {
-            AprilTagClusterDetection seen = thisFrame.get(c);
-            if (seen != null) {
-                lastSeenNanos.put(c, seen.frameAcquisitionNanoTime);
-                lastDetection.put(c, seen);
+            if (seen.containsKey(c)) {
+                lastSeenNanos.put(c, now);
                 framesInARow.put(c, framesInARow.get(c) + 1);
             } else {
                 framesInARow.put(c, 0);
             }
         }
-
-        redUp = decide(redUp, Cell.RED_SCORING, Cell.RED_AUDIENCE);
-        blueUp = decide(blueUp, Cell.BLUE_SCORING, Cell.BLUE_AUDIENCE);
+        redUp = decide(redUp, Cell.RED_FAR, Cell.RED_AUDIENCE);
+        blueUp = decide(blueUp, Cell.BLUE_FAR, Cell.BLUE_AUDIENCE);
     }
 
     /**
-     * Keeps the current answer unless the other CELL has been seen for CONFIRM_FRAMES frames
-     * in a row and the current one hasn't been seen lately. Both seen at once (shouldn't happen
-     * on a real hive) = keep the current answer.
+     * Switch to a CELL only once it's been seen CONFIRM_FRAMES in a row and the other one hasn't
+     * been seen lately. Both seen at once (shouldn't happen) keeps the current answer.
      */
     private Cell decide(Cell current, Cell a, Cell b) {
-        boolean aConfirmed = framesInARow.get(a) >= CONFIRM_FRAMES;
-        boolean bConfirmed = framesInARow.get(b) >= CONFIRM_FRAMES;
-        if (aConfirmed && !bConfirmed && (current != a) && !isRecent(b)) return a;
-        if (bConfirmed && !aConfirmed && (current != b) && !isRecent(a)) return b;
+        boolean aOk = framesInARow.get(a) >= CONFIRM_FRAMES;
+        boolean bOk = framesInARow.get(b) >= CONFIRM_FRAMES;
+        if (aOk && !bOk && current != a && !isRecent(b)) return a;
+        if (bOk && !aOk && current != b && !isRecent(a)) return b;
         return current;
     }
 
     private boolean isRecent(Cell c) {
-        long seen = lastSeenNanos.get(c);
-        return seen != 0 && (System.nanoTime() - seen) / 1e6 <= SEEN_TIMEOUT_MS;
+        long t = lastSeenNanos.get(c);
+        return t != 0 && (System.nanoTime() - t) / 1e6 <= SEEN_TIMEOUT_MS;
     }
 
-    private static Cell cellFor(AprilTagClusterDetection cluster) {
-        if (cluster.metadata == null) return null;
-        for (Cell c : Cell.values()) {
-            if (c.clusterName.equals(cluster.metadata.name)) return c;
-        }
-        return null;
-    }
+    // ---------------- Answers ----------------
 
-    // =====================================================================================
-    // Answers
-    // =====================================================================================
-
-    /** The CELL on this alliance's HIVE that is up, or null if we haven't seen either yet. */
+    /** Our HIVE's CELL that is up, or null if we haven't seen either yet. */
     public Cell getRaisedCell(PoseStorage.Alliance alliance) {
         return alliance == PoseStorage.Alliance.BLUE ? blueUp : redUp;
     }
 
-    /** True if we know which CELL is up on this alliance's HIVE. */
-    public boolean knowsRaisedCell(PoseStorage.Alliance alliance) {
-        return getRaisedCell(alliance) != null;
-    }
-
-    /**
-     * true = the up CELL is on the high-y half (Turret's "high" target), false = low-y half,
-     * null = don't know yet. See SCORING_CELL_IS_HIGH_Y.
-     */
-    public BooleanSupplier isRaisedCellOnHighY(PoseStorage.Alliance alliance) {
+    /** true = the up CELL is the high-y one, false = low-y, null = don't know yet. */
+    public Boolean isRaisedCellOnHighY(PoseStorage.Alliance alliance) {
         Cell up = getRaisedCell(alliance);
         if (up == null) return null;
-        return () -> up.isScoringSide() == SCORING_CELL_IS_HIGH_Y;
+        return up.isFarSide() == FAR_CELL_IS_HIGH_Y;
     }
 
-    /** True if this CELL's cluster was seen in the last SEEN_TIMEOUT_MS. */
-    public boolean canSeeCluster(Cell cell) { return isRecent(cell); }
+    public boolean canSee(Cell c) { return isRecent(c); }
 
-    /**
-     * Last detection of this CELL's cluster (null if never seen). ftcPose gives range / bearing /
-     * elevation in inches and degrees from the camera.
-     */
-    public AprilTagClusterDetection getLastDetection(Cell cell) { return lastDetection.get(cell); }
-
-    /** Camera frames read since start() / reset(). Stuck at 0 = camera isn't streaming. */
     public int getFramesProcessed() { return framesProcessed; }
 
-    public VisionPortal getPortal() { return portal; }
+    /** Tag IDs in the newest frame, e.g. "[30, 31]". */
+    public String getIdsThisFrame() { return idsThisFrame.toString(); }
 
-    /** One line for telemetry, e.g. "red up: RED_AUDIENCE  blue up: ?  frames: 42". */
-    public String cellRaiseStatus() {
+    public Limelight3A getLimelight() { return limelight; }
+
+    /** One line for telemetry. */
+    public String status() {
         return "red up: " + (redUp == null ? "?" : redUp.name())
                 + "  blue up: " + (blueUp == null ? "?" : blueUp.name())
                 + "  frames: " + framesProcessed;

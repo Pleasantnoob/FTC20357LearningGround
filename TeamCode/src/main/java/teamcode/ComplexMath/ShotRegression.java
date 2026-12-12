@@ -20,7 +20,6 @@ import com.acmerobotics.dashboard.config.Config;
 
 @Config
 public class ShotRegression {
-
     public static double RPM_A = 0;
     public static double RPM_B = 0;
     public static double RPM_C = 0;

@@ -14,161 +14,178 @@ import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.RobotContainer.DriveProcesses;
 import teamcode.RobotContainer.Robot;
 import teamcode.RobotContainer.Tuned;
+import teamcode.Subsystems.Vision;
 import teamcode.Utility.DashboardField;
 import teamcode.pedro.Constants;
-
 
 /**
  * Match TeleOp. Controls are listed at the top of RobotContainer/DriveProcesses.java.
  *
  * Each loop:
  *   1. Pedro updates the robot's field position (from the Pinpoint).
- *   2. DriveProcesses runs the turret, shooter, intake, gate and hood from the gamepads.
- *   3. The sticks drive the robot (open loop, not through Pedro).
- *   4. Telemetry goes to the Driver Station; graphs + field drawing go to FTC Dashboard.
+ *   2. HeadingAim works out the heading that faces our CELL.
+ *   3. DriveProcesses runs the shooter, intake, gate, hood and flower mech.
+ *   4. The sticks drive the robot (open loop, not through Pedro). Holding LB swaps the
+ *      right stick for the aim turn, so the robot turns itself to face the CELL.
+ *   5. Telemetry goes to the Driver Station; graphs + field drawing go to FTC Dashboard.
  *
  * Starting position comes from PoseStorage (whatever auto ended at). If auto didn't run,
- * park the robot at the reset spot below and press gamepad 2 Back.
+ * park the robot at the reset spot below and press Back.
  */
 @Config
 @TeleOp
 public class MainDrive extends LinearOpMode {
-
-    // Gamepad 2 Back/Share resets the robot's position to this spot. Put the robot there first.
+    // Back/Share resets the robot's position to this spot. Put the robot there first.
     // PLACEHOLDERS: the Near Red / Near Blue auto start poses (inches, degrees).
-    public static double RED_RESET_X = 133, RED_RESET_Y = 108, RED_RESET_HEADING_DEG = 180;
-    public static double BLUE_RESET_X = 15, BLUE_RESET_Y = 135, BLUE_RESET_HEADING_DEG = 270;
+    /**
+     * Start in field-centric drive (gamepad 1 Y switches). Off until the robot drives straight
+     * robot-centric and Drivetrain.RED/BLUE_DRIVER_HEADING_DEG are checked on the field.
+     */
+    public static boolean FIELD_CENTRIC = false;
+
+    public static double RED_RESET_X = 8.5, RED_RESET_Y = 33.5, RED_RESET_HEADING_DEG = 0;
+    public static double BLUE_RESET_X = 126.5, BLUE_RESET_Y = 6.5, BLUE_RESET_HEADING_DEG = 90;
 
     private final PoseStorage poseStorage = new PoseStorage();
     private Robot robot;
-    private boolean isFieldCentric = true;
 
     @Override
     public void runOpMode() {
         robot = new Robot(hardwareMap);
         try {
-            DriveProcesses driveProcesses = new DriveProcesses(robot, gamepad1, gamepad2);
+            DriveProcesses driveProcesses = new DriveProcesses(robot, gamepad1);
 
-            Pose driveStartPose = new Pose(
-                    poseStorage.getPosX(),
-                    poseStorage.getPosY(),
-                    poseStorage.getRobotHeading());
+            // PoseStorage starts at 0, 0, 0. If any value is different, auto (or an earlier OpMode) saved a pose.
+            boolean poseChanged = poseStorage.getPosX() != 0
+                    || poseStorage.getPosY() != 0
+                    || poseStorage.getRobotHeading() != 0;
+            boolean isBlue = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE;
+
+            Pose driveStartPose;
+            if (poseChanged) {
+                // use the pose auto ended at
+                driveStartPose = new Pose(
+                        poseStorage.getPosX(),
+                        poseStorage.getPosY(),
+                        poseStorage.getRobotHeading());
+            } else if (isBlue) {
+                // nothing passed from auto: default to the blue reset spot
+                driveStartPose = new Pose(BLUE_RESET_X, BLUE_RESET_Y, Math.toRadians(BLUE_RESET_HEADING_DEG));
+            } else {
+                // nothing passed from auto: default to the red reset spot
+                driveStartPose = new Pose(RED_RESET_X, RED_RESET_Y, Math.toRadians(RED_RESET_HEADING_DEG));
+            }
 
             Follower driveFollower = Constants.create(hardwareMap);
             driveFollower.setPose(driveStartPose);
 
-            // No auto ran (or the robot controller restarted): default to RED. Gamepad 2 X/Y changes it.
+            // No auto ran (or the robot controller restarted): default to RED. X / B change it during init.
             if (poseStorage.getAlliance() == null || poseStorage.getAlliance() == PoseStorage.Alliance.NONE) {
                 poseStorage.setAlliance(PoseStorage.Alliance.RED);
             }
             boolean lastBack = false;
+            boolean fieldCentric = FIELD_CENTRIC, lastY = false;
 
             // Driver Station gets plain telemetry. The dashboard gets one packet per loop with
             // graphs + field, so the field view doesn't flicker.
             FtcDashboard dashboard = FtcDashboard.getInstance();
-            robot.vision.streamToDashboard(120);
 
+            // Limelight: aim at our CELL that's up (Vision.AIM_AT_UP_CELL, off until checked on the field)
+            boolean useVision = Vision.AIM_AT_UP_CELL && robot.vision.start();
 
-            waitForStart();
+            // Alliance can only change before START, so a stray press mid-match can't flip the aim.
+            while (opModeInInit()) {
+                if (gamepad1.x) poseStorage.setAlliance(PoseStorage.Alliance.BLUE);
+                if (gamepad1.b) poseStorage.setAlliance(PoseStorage.Alliance.RED);
+                telemetry.addData("ALLIANCE", "%s   (X = blue, B = red)", poseStorage.getAlliance());
+                telemetry.addData("start position", "%.1f, %.1f, %.0f deg", driveStartPose.x(), driveStartPose.y(),
+                        Math.toDegrees(driveStartPose.heading()));
+                telemetry.addData("gp1", controllerLine(gamepad1));
+                telemetry.update();
+                sleep(20);
+            }
 
-
+            robot.matchLoader.stow(); // hold the flower ramp up from the start
             ElapsedTime loopTimer = new ElapsedTime();
-
             while (opModeIsActive()) {
-
                 double dt = loopTimer.seconds();
                 loopTimer.reset();
 
-                // drive sticks
-                double vertical = gamepad1.left_stick_y;
-                double turn = gamepad1.right_stick_x;
-                double strafe = gamepad1.left_stick_x;
-
-                if (gamepad2.back && !lastBack) {
+                // reset position (robot parked at the reset spot)
+                if (gamepad1.back && !lastBack) {
                     boolean blue = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE;
                     driveFollower.setPose(blue
                             ? new Pose(BLUE_RESET_X, BLUE_RESET_Y, Math.toRadians(BLUE_RESET_HEADING_DEG))
                             : new Pose(RED_RESET_X, RED_RESET_Y, Math.toRadians(RED_RESET_HEADING_DEG)));
                 }
-                lastBack = gamepad2.back;
+                lastBack = gamepad1.back;
 
-                // where are we on the field + how fast are we moving (shoot-on-the-move needs speed)
+                // where are we on the field
                 driveFollower.update();
                 Pose pose = driveFollower.pose();
-                //robot.turret.setMeasuredVelocity(driveFollower.velocity().vx, driveFollower.velocity().vy, driveFollower.velocity().omega);
                 poseStorage.savePoseToStorage(pose.x(), pose.y(), pose.heading());
 
-                // turret / shooter / intake / gate / hood
-                driveProcesses.update(pose.x(), pose.y(), pose.heading(), dt);
-                robot.shooter.calculateShooterPID();
-
-                if(gamepad2.dpad_down) {
-                    isFieldCentric = false;
-                } else if (gamepad2.dpad_up){
-                    isFieldCentric = true;
+                // aim: which CELL, which heading to face it
+                if (useVision) {
+                    robot.vision.update();
+                    robot.aim.setSideOverride(robot.vision.isRaisedCellOnHighY(poseStorage.getAlliance()));
                 }
+                robot.aim.update(pose.x(), pose.y(), pose.heading());
 
+                // shooter / intake / gate / hood / flower mech
+                driveProcesses.update();
 
-
-                if(isFieldCentric) {
+                // drive: holding aim replaces the right stick with the aim turn
+                double vertical = gamepad1.left_stick_y;
+                double strafe = gamepad1.left_stick_x;
+                double turn = driveProcesses.isAiming() ? robot.aim.getTurnPower() : gamepad1.right_stick_x;
+                if (gamepad1.y && !lastY) fieldCentric = !fieldCentric;
+                lastY = gamepad1.y;
+                if (fieldCentric) {
                     robot.drivetrain.fieldDriveUpdate(vertical, turn, strafe, pose.heading(), poseStorage.getAlliance());
                 } else {
-                    robot.drivetrain.manualDriveUpdate(vertical, turn, strafe);
+                    robot.drivetrain.updateDriveMotorPowers(vertical, turn, strafe);
                 }
 
                 // FTC Dashboard: field view + graphs (one packet per loop so the field doesn't flicker)
                 TelemetryPacket packet = new TelemetryPacket();
-                DashboardField.draw(packet.fieldOverlay(), pose.x(), pose.y(), pose.heading(), robot.turret);
-                packet.put("rpm", robot.shooter.getRPM());
+                DashboardField.draw(packet.fieldOverlay(), pose.x(), pose.y(), pose.heading(), robot.aim);
+                packet.put("rpm", robot.shooter.getLastRPM());
                 packet.put("target rpm", robot.shooter.getTargetRPM());
                 packet.put("flywheel power", robot.shooter.getLastPower());
                 packet.put("battery V", robot.shooter.getBatteryVoltage());
-                packet.put("distance to target", robot.turret.getDistanceToTarget());
+                packet.put("aim error deg", robot.aim.getErrorDeg());
+                packet.put("aim turn rate deg/s", robot.aim.getTurnRateDegPerSec());
+                packet.put("aim on target", robot.aim.isOnTarget());
+                packet.put("distance to target", robot.aim.getDistanceToTarget());
                 packet.put("hood pos", robot.turretHood.getTargetPos());
-                packet.put("turret cmd deg", robot.turret.getTurretHeading());
-                packet.put("turret actual deg", robot.turret.getActualDeg());
-                packet.put("turret on target", robot.turret.isOnTarget());
                 packet.put("x", pose.x());
                 packet.put("y", pose.y());
                 packet.put("heading deg", Math.toDegrees(pose.heading()));
                 packet.put("loop ms", dt * 1000);
-                packet.put("shoot on the move", robot.turret.isShootOnTheMove());
-                packet.put("vel x pinpoint", robot.turret.getVelX());
-                packet.put("vel x pose-diff", robot.turret.getDiffVelX());
-                packet.put("vel y pinpoint", robot.turret.getVelY());
-                packet.put("vel y pose-diff", robot.turret.getDiffVelY());
                 dashboard.sendTelemetryPacket(packet);
 
                 // anything not tuned yet is switched off (RobotContainer/Tuned)
-                /*
-                telemetry.addData("NOT TUNED (off)", "%s%s%s%s%s",
-                        Tuned.TURRET ? "" : "turret ", Tuned.HOOD ? "" : "hood ", Tuned.GATE ? "" : "gate ",
-                        Tuned.MATCH_LOADER ? "" : "loader ", Tuned.FLYWHEEL ? "" : "flywheel");
-
-                 */
-                telemetry.addData("lf_motor_power", robot.drivetrain.getLFMotorPower());
-                telemetry.addData("lb_motor_power", robot.drivetrain.getLBMotorPower());
-                telemetry.addData("rf_motor_power", robot.drivetrain.getRFMotorPower());
-                telemetry.addData("rb_motor_power", robot.drivetrain.getRBMotorPower());
-                telemetry.addData("ShooterRPM", robot.shooter.getRPM());
-                telemetry.addData("Target RPM", robot.shooter.getTargetRPM());
-                telemetry.addData("Position", "%.1f, %.1f, %.1f deg",
-                        pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+                telemetry.addData("NOT TUNED (off)", "%s%s%s%s",
+                        Tuned.HOOD ? "" : "hood ", Tuned.GATE ? "" : "gate ",
+                        Tuned.MATCH_LOADER ? "" : "flower ", Tuned.FLYWHEEL ? "" : "flywheel");
                 telemetry.addData("alliance", poseStorage.getAlliance());
-                telemetry.addData("targetPosX", robot.turret.getTurretTargetX());
-                telemetry.addData("targetPosY", robot.turret.getTurretTargetY());
-                telemetry.addData("turret heading", robot.turret.getTurretHeading());
-                telemetry.addData("turret servo", robot.turret.getLeftServoPosition());
-                telemetry.addData("turret mode", robot.turret.getAimMode());
-                telemetry.addData("shoot on the move", robot.turret.isShootOnTheMove() ? "ON" : "off");
-                telemetry.addData("turret trim deg", robot.turret.getTrimDeg());
-                telemetry.addData("target side", robot.turret.isOnHighSide() ? "HIGH y" : "LOW y");
+                telemetry.addData("drive", fieldCentric ? "FIELD-centric (Y)" : "robot-centric (Y)");
+                telemetry.addData("position", "%.1f, %.1f, %.1f deg",
+                        pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+                telemetry.addData("aim", "%s  error %.1f deg  trim %.0f",
+                        driveProcesses.isAiming() ? (robot.aim.isOnTarget() ? "LOCKED" : "turning") : "off",
+                        robot.aim.getErrorDeg(), robot.aim.getTrimDeg());
+                telemetry.addData("target CELL", "%s y (%s), %.0f in away", robot.aim.isOnHighSide() ? "high" : "low",
+                        robot.aim.isSideFromVision() ? "limelight" : "field side", robot.aim.getDistanceToTarget());
+                if (useVision) telemetry.addData("limelight", robot.vision.status());
+                telemetry.addData("rpm / target", "%.0f / %d", robot.shooter.getLastRPM(), robot.shooter.getTargetRPM());
                 telemetry.addData("hood pos", robot.turretHood.getTargetPos());
-                telemetry.addData("match loader", robot.matchLoader.isActivated() ? "ACTIVATED" : "AT REST");
-                telemetry.addData("turret actual / on target", "%.1f / %b",
-                        robot.turret.getActualDeg(), robot.turret.isOnTarget());
+                telemetry.addData("flower mech", robot.matchLoader.isDeployed() ? "DEPLOYED" : "stowed");
+                telemetry.addData("wheel power lf/lb/rf/rb", "%.2f %.2f %.2f %.2f",
+                        robot.drivetrain.getLFMotorPower(), robot.drivetrain.getLBMotorPower(),
+                        robot.drivetrain.getRFMotorPower(), robot.drivetrain.getRBMotorPower());
                 telemetry.addData("gp1", controllerLine(gamepad1));
-                telemetry.addData("gp2", controllerLine(gamepad2));
                 telemetry.update();
             }
         } finally {

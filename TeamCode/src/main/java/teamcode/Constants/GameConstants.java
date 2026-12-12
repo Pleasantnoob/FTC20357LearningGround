@@ -5,10 +5,6 @@ package teamcode.Constants;
  * The turret uses its own copies (Turret.redHighX etc.); change both if the targets move.
  */
 public class GameConstants {
-
-
-
-
     //add actual values
     public static double[] redGardenCellPos = {84.79, 87.32};
     public static double[] redParkCellPos = {83.84, 50.27};
