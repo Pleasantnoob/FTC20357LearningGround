@@ -33,8 +33,8 @@ public class Tuned {
     public static boolean GATE = false;
     /** MatchLoader stowed / deployed positions (tuned 2026-12-11). */
     public static boolean MATCH_LOADER = true;
-    /** Shooter kS / kV / kP (still the old robot's numbers). */
-    public static boolean FLYWHEEL = false;
+    /** Shooter kS / kV / kP (fitted on the robot 2026-12-12). */
+    public static boolean FLYWHEEL = true;
     /**
      * Stop the intake when it's full (motor current stall). Intake.INTAKE_STALL_AMPS /
      * TRANSFER_STALL_AMPS / STALL_MS are placeholders. Unlike the others this one is safe to turn
