@@ -115,7 +115,7 @@ Analog feedback (MAX MK2 4th wire): config it as an Analog Input named `turretEn
 ## Field coordinates
 Use the Pedro visualizer's frame (visualizer.pedropathing.com). Its BioBuzz field is **141.5 in** wall to wall (not 144), so the center is (70.75, 70.75). (0, 0) is the corner by the RED garden. `Utility/Field.java` holds these numbers; use it instead of typing 144 or 72.
 
-In this frame the RED HIVE is the low-x one (x ≈ 47.3) and the blue HIVE the high-x one (x ≈ 95.2), as drawn on the Pedro visualizer's BioBuzz field. Every auto, the reset poses and the turret targets use this frame. (The older autos were drawn with red on the high-x side; they were rotated into this frame on 2026-11-20.)
+In this frame the RED HIVE is the low-x one (x ≈ 58) and the blue HIVE the high-x one (x ≈ 83.5). Every auto, the reset poses and the turret targets use this frame. (The older autos were drawn with red on the high-x side; they were rotated into this frame on 2026-11-20.)
 
 To make the other alliance's version of an auto, rotate it 180° about the center: x → 141.5 − x, y → 141.5 − y, heading + 180°. Don't mirror across one axis (that includes the visualizer's own mirror option, which was made for DECODE): the BioBuzz field isn't mirror-symmetric, and a mirror flips the robot left-right. `GardenFlowersAuto` rotates in code: one set of red poses, and the blue subclass rotates them.
 
