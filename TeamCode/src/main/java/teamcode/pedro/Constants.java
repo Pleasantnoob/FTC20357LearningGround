@@ -31,7 +31,7 @@ public class Constants {
         c.backRightDirection.set(DcMotorSimple.Direction.FORWARD); // matches Drivetrain
     });
 
-    // MECANUM CONFIG IS DONE, BUT PINPOINT CONFIG AND FORESIGHT CONFIG STILL NEED TO BE COMPLETED
+    // Mecanum, Pinpoint and Foresight configs are all from the tuners on this robot.
 
 // Pinpoint odometry. Pod offsets are inches from the robot's center of rotation; that center
 // is what Pedro calls "the robot's position". From the Pinpoint tuner on this robot (2026-12-12).
@@ -46,31 +46,30 @@ public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
     c.offsetUnits.set(DistanceUnit.INCH);
 });
 
-    // Path-following gains, max speeds and braking. All of this comes from the Foresight tuner.
-    // Old drivetrain numbers - rerun the tuner after the Pinpoint tuner on the new 500 rpm drive.
+    // Path-following gains, max speeds and braking. From the Foresight tuner on this robot (2026-12-12).
     public static ForesightConfig foresightConfig = new ForesightConfig(
             c -> {
-                Controller primaryTranslationalForward = Controller.proportional(0.2880526535156293);
-                Controller secondaryTranslationalForward = Controller.proportional(0.1064277585653671);
-                Controller primaryTranslationalLateral = Controller.proportional(0.37745472971797234);
-                Controller secondaryTranslationalLateral = Controller.proportional(0.1394594368546603);
+                Controller primaryTranslationalForward = Controller.proportional(0.2736206081252213);
+                Controller secondaryTranslationalForward = Controller.proportional(0.10109550342496644);
+                Controller primaryTranslationalLateral = Controller.proportional(0.3549333795475729);
+                Controller secondaryTranslationalLateral = Controller.proportional(0.13113839974825744);
 
                 c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
                 c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
 
-                c.coast.set(Controller.proportionalFeedforward(0.01807957638095843));
-                c.brake.set(Controller.proportionalFeedforward(0.015367639923814666));
+                c.coast.set(Controller.proportionalFeedforward(0.014351710533088709));
+                c.brake.set(Controller.proportionalFeedforward(0.012198953953125402));
 
-                c.headingFeedback.set(Controller.proportional(3.4634823337064455));
-                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.04702930488656839, 0.004068184896825027));
+                c.headingFeedback.set(Controller.proportional(4.340675996415974));
+                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.049990877189525586, 0.005572636650956375));
 
-                c.linearBrakeCoefficients.set(Matrix.diag(0.06575157481259479, 0.12348389871086035));
-                c.quadraticBrakeCoefficients.set(Matrix.diag(0.0017839531992387408, -0.0012276570472928047));
+                c.linearBrakeCoefficients.set(Matrix.diag(0.0847364722528997, 0.04035933195473659));
+                c.quadraticBrakeCoefficients.set(Matrix.diag(0.0018538048654339987, 0.002352037473974682));
 
-                c.maxAchievableForwardVelocity.set(57.558379764614266);
-                c.maxAchievableStrafeVelocity.set(47.855203063797475);
-                c.naturalForwardDeceleration.set(37.82139773130478);
-                c.naturalStrafeDeceleration.set(67.24941856418013);
+                c.maxAchievableForwardVelocity.set(75.18740978308978);
+                c.maxAchievableStrafeVelocity.set(59.26722020586541);
+                c.naturalForwardDeceleration.set(50.97811164351152);
+                c.naturalStrafeDeceleration.set(97.32580737287935);
             }
     );
 
