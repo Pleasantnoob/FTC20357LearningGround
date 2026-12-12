@@ -36,13 +36,15 @@ public class Constants {
 // Pinpoint odometry. Pod offsets are inches from the robot's center of rotation; that center
 // is what Pedro calls "the robot's position". Directions from the Pinpoint tuner; offsets from
 // Pinpoint Spin Tune (3 spins, 2026-12-12: drift circle was 2.2 in with the tuner's -2.636 / 6.459).
+// The strafe (Y) pod read backwards in TeleOp (moving right showed as left). A spin can't tell
+// "pod in front, FORWARD" from "pod behind, REVERSED", so it's REVERSED with the offset sign flipped.
 public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
     c.name.set("pinpoint");
     c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
     c.xPodOffset.set(-0.889);
-    c.yPodOffset.set(5.185);
+    c.yPodOffset.set(-5.185);
     c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
-    c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+    c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
     c.globalDistanceUnit.set(DistanceUnit.INCH);
     c.offsetUnits.set(DistanceUnit.INCH);
 });
