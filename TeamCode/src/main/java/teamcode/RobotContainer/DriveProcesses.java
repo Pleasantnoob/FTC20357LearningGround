@@ -26,7 +26,9 @@ import teamcode.ComplexMath.ShotRegression;
 public class DriveProcesses {
     /** Used until the ShotRegression RPM equation is filled in. */
     private static final int TARGET_RPM = 2240;
-    private static final double RPM_TOLERANCE = 40; // 28-CPR velocity is noisy; 15 almost never settled
+    // The hub's flywheel speed only moves in 43 rpm steps (28-count encoder), so this needs to be
+    // wider than one step or "ready" flickers.
+    private static final double RPM_TOLERANCE = 60;
     private static final double TRIGGER_THRESHOLD = 0.1;
 
     private final Gamepad gamepad1;

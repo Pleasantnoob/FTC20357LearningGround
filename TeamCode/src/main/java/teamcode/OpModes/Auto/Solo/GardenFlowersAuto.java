@@ -66,7 +66,7 @@ public abstract class GardenFlowersAuto extends LinearOpMode {
     /** Time for the ramp servos to reach deployed before driving in. */
     public static double RAMP_MS = 300;
     /** Flywheel RPM counts as "ready" within this much of the target. */
-    public static double RPM_TOLERANCE = 40;
+    public static double RPM_TOLERANCE = 60; // wider than one 43 rpm encoder step
 
     private Follower follower;
     private Robot robot;

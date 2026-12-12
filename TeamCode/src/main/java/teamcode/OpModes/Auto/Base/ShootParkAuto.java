@@ -35,7 +35,7 @@ public abstract class ShootParkAuto extends LinearOpMode {
     public static double READY_TIMEOUT_MS = 2000;
     /** How long the gate stays open for the preloads. */
     public static double VOLLEY_MS = 1500;
-    public static double RPM_TOLERANCE = 40;
+    public static double RPM_TOLERANCE = 60; // wider than one 43 rpm encoder step
 
     protected abstract PoseStorage.Alliance alliance();
     protected abstract Pose startPose();

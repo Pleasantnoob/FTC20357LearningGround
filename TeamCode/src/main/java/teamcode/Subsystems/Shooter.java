@@ -21,11 +21,12 @@ public class Shooter {
         // power = (kS + kV * targetRPM) * (NOMINAL_VOLTAGE / battery) + kP * (targetRPM - rpm)
         //   kS = power to overcome friction, kV = power per RPM. Together they guess the power
         //   needed BEFORE any error appears; kP only cleans up what's left (mostly shot recovery).
-        // kS / kV fitted from the 2026-12-12 TuningStation log (rpm ~= (power - 0.2) * 5500).
-        // kS is high for a 6000 rpm motor, so there's some drag. kP is a starting guess.
-        public static double kV = 0.00018;
-        public static double kS = 0.20;
-        public static double kP = 0.0005;
+        // kS / kV fitted from steady runs at 2600-3000 rpm (2026-12-12): power = 0.21 + 0.000151 * rpm.
+        // kS is high for a 6000 rpm motor, so there's some drag. kP raised from 0.0005: in a
+        // 4-ball volley the wheel sagged ~300 rpm while power only reached 0.92.
+        public static double kV = 0.000151;
+        public static double kS = 0.21;
+        public static double kP = 0.0015;
         /**
          * The encoder counts the opposite way to the power: positive power read negative RPM,
          * so kP pushed harder and harder (probably the motor's power wires are swapped at a

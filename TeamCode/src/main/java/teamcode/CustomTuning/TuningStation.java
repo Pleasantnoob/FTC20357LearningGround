@@ -37,7 +37,7 @@ public class TuningStation extends LinearOpMode {
     @Config("1 Flywheel")
     public static class Flywheel {
         public static boolean FLYWHEEL_ON = false;
-        public static int TARGET_RPM = 1000;
+        public static int TARGET_RPM = 3000;
         public static double KS = Shooter.kS;
         public static double KV = Shooter.kV;
         public static double KP = Shooter.kP;
