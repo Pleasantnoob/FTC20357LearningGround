@@ -32,8 +32,8 @@ public class Meet3_1Tip_Blue_Garden_Solo_Auto extends LinearOpMode {
     Follower follower;
     SubsystemCommands subsystemCommands;
 
-    public static int SHOOT_1_TARGET_RPM = 2240;
-    public static int SHOOT_2_TARGET_RPM = 2240;
+    public static int SHOOT_1_TARGET_RPM = 2500;
+    public static int SHOOT_2_TARGET_RPM = 3100;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
