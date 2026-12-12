@@ -29,14 +29,13 @@ import teamcode.pedro.Constants;
  *      right stick for the aim turn, so the robot turns itself to face the CELL.
  *   5. Telemetry goes to the Driver Station; graphs + field drawing go to FTC Dashboard.
  *
- * Starting position comes from PoseStorage (whatever auto ended at). If auto didn't run,
- * park the robot at the reset spot below and press Back.
+ * Starting position comes from PoseStorage (whatever auto ended at). If auto didn't run, it's
+ * the default start spot below. To fix the position any time, put the robot in our park/flower
+ * corner (RED/BLUE_CORNER) and press Back.
  */
 @Config
 @TeleOp
 public class MainDrive extends LinearOpMode {
-    // Back/Share resets the robot's position to this spot. Put the robot there first.
-    // PLACEHOLDERS: the Near Red / Near Blue auto start poses (inches, degrees).
     /**
      * Start in field-centric drive (gamepad 1 Y switches). Off until the robot drives straight
      * robot-centric and Drivetrain.RED/BLUE_DRIVER_HEADING_DEG are checked on the field.
@@ -47,6 +46,10 @@ public class MainDrive extends LinearOpMode {
     // 180 (blue) = intake facing the hives, the same orientation as the Park autos.
     public static double RED_RESET_X = 7.75, RED_RESET_Y = 85.75, RED_RESET_HEADING_DEG = 0;
     public static double BLUE_RESET_X = 133.75, BLUE_RESET_Y = 55.75, BLUE_RESET_HEADING_DEG = 180;
+    // Back button: put the robot in our corner by the park zone and our FLOWER (the "Park by
+    // Flowers" auto start), intake facing the hives, then press Back to reset the position there.
+    public static double RED_CORNER_X = 6.75, RED_CORNER_Y = 126.75, RED_CORNER_HEADING_DEG = 0;
+    public static double BLUE_CORNER_X = 134.75, BLUE_CORNER_Y = 14.75, BLUE_CORNER_HEADING_DEG = 180;
 
     private final PoseStorage poseStorage = new PoseStorage();
     private Robot robot;
@@ -141,12 +144,12 @@ public class MainDrive extends LinearOpMode {
                 double dt = loopTimer.seconds();
                 loopTimer.reset();
 
-                // reset position (robot parked at the reset spot)
+                // reset position: robot sitting in our park/flower corner, intake facing the hives
                 if (gamepad1.back && !lastBack) {
                     boolean blue = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE;
                     driveFollower.setPose(blue
-                            ? new Pose(BLUE_RESET_X, BLUE_RESET_Y, Math.toRadians(BLUE_RESET_HEADING_DEG))
-                            : new Pose(RED_RESET_X, RED_RESET_Y, Math.toRadians(RED_RESET_HEADING_DEG)));
+                            ? new Pose(BLUE_CORNER_X, BLUE_CORNER_Y, Math.toRadians(BLUE_CORNER_HEADING_DEG))
+                            : new Pose(RED_CORNER_X, RED_CORNER_Y, Math.toRadians(RED_CORNER_HEADING_DEG)));
                 }
                 lastBack = gamepad1.back;
 

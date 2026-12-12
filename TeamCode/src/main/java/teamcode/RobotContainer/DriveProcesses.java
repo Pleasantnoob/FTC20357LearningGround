@@ -21,7 +21,7 @@ import teamcode.ComplexMath.ShotRegression;
  *   Dpad up ........... corner shot speed (CORNER_RPM, 3300)
  *   Dpad down ......... normal shot speed (NORMAL_RPM, 3000)
  *   Left stick press .. reset aim trim + hood
- *   Back / Share ...... reset robot position (park it at the reset spot first)
+ *   Back / Share ...... reset robot position (robot in our park/flower corner, intake to the hives)
  *   Before START only:  X = BLUE alliance, B = RED alliance
  *
  * Aiming, field-centric and the position reset are handled in MainDrive; this class runs the
