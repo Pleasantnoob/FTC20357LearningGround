@@ -2,6 +2,7 @@ package teamcode.OpModes.Auto.Solo;
 
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.commands.Commands.waitUntil;
 import static com.pedropathing.ivy.groups.Groups.deadline;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
@@ -45,7 +46,7 @@ public class Meet3_1Tip_Blue_Garden_Solo_Auto extends LinearOpMode {
     private final Pose gardenToSecondShootSegment1Heading = poseFactory.of(97.4088, 112.7087, 0);
     private final Pose gardenToSecondShootSegment2Start = poseFactory.of(97.4088, 112.7087, 0);
     private final Pose gardenToSecondShootSegment2End = poseFactory.of(97.4088, 112.7087, 240);
-    private final Pose secondShootToParkStart = poseFactory.of(97.4088, 112.7087, 230);
+    private final Pose secondShootToParkStart = poseFactory.of(97.4088, 112.7087, 240);
     private final Pose secondShootToPark = poseFactory.of(129.6478, 46.9069, 180);
     private final Pose secondShootToParkControl1 = poseFactory.of(123.6966, 105.1229, 0);
 
@@ -77,18 +78,27 @@ public class Meet3_1Tip_Blue_Garden_Solo_Auto extends LinearOpMode {
             instant(() -> robot.shooter.setBaseTargetRPM(SHOOT_1_TARGET_RPM)),
             deadline(
                     waitMs(3000),
-                    subsystemCommands.shoot(SHOOT_1_TARGET_RPM, robot.shooter.getRPM())
+                    sequential(
+                            waitUntil(() -> Math.abs(robot.shooter.getRPM() - SHOOT_1_TARGET_RPM) < 60),
+                            subsystemCommands.openGate(),
+                            subsystemCommands.fullIntakeCommand())
                     ),
+            subsystemCommands.closeGate(),
                 follow(follower,shoot1ToGardenStart()),
         deadline(
             follow(follower,gardenStartToGarden()),
-            subsystemCommands.onlyFrontIntakeCollect()
+            instant(() -> robot.intake.justFrontIntake())
         ),
         follow(follower,gardenToSecondShoot()),
+        instant(() -> robot.shooter.setBaseTargetRPM(SHOOT_2_TARGET_RPM)),
         deadline(
                 waitMs(3000),
-                subsystemCommands.shoot(SHOOT_2_TARGET_RPM, robot.shooter.getRPM())
+                sequential(
+                        waitUntil(() -> Math.abs(robot.shooter.getRPM() - SHOOT_2_TARGET_RPM) < 60),
+                        subsystemCommands.openGate(),
+                        subsystemCommands.fullIntakeCommand())
                 ),
+        subsystemCommands.closeGate(),
         follow(follower,secondShootToPark())
                 );
     }
@@ -101,6 +111,7 @@ public class Meet3_1Tip_Blue_Garden_Solo_Auto extends LinearOpMode {
 
         PoseStorage poseStorage = new PoseStorage();
         poseStorage.setAlliance(PoseStorage.Alliance.BLUE);
+        follower.setPose(start);
 
         Scheduler.reset();
         Scheduler.schedule(autoRoutine());
@@ -110,12 +121,12 @@ public class Meet3_1Tip_Blue_Garden_Solo_Auto extends LinearOpMode {
             robot.shooter.calculateShooterPID();
 
             follower.update();
-            poseStorage.savePoseToStorage(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()));
+            poseStorage.savePoseToStorage(follower.pose().x(), follower.pose().y(), follower.pose().heading());
             Scheduler.execute();
 
 
 
-            double[] currentPose = {follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading())}
+            double[] currentPose = {follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading())};
             telemetry.addData("Pose: ", currentPose);
             telemetry.addData("RPM: ", robot.shooter.getRPM());
 
