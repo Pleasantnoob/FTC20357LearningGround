@@ -23,9 +23,44 @@ public class DashboardField {
 
     private DashboardField() {}
 
+    /**
+     * A dashboard packet with our BioBuzz field instead of the dashboard's built-in field picture
+     * (this dashboard version only has the DECODE one). false = no built-in picture or grid.
+     */
+    public static TelemetryPacket newPacket() {
+        TelemetryPacket packet = new TelemetryPacket(false);
+        drawBackground(packet.fieldOverlay());
+        return packet;
+    }
+
+    /** Field border, tile seams (6 x 6 tiles) and the two HIVEs with their CELLs. */
+    private static void drawBackground(Canvas c) {
+        c.setStroke("#555555").setStrokeWidth(1);
+        double tile = Field.SIZE / 6;
+        for (int i = 1; i < 6; i++) {
+            double[] a = p(i * tile, 0), b = p(i * tile, Field.SIZE);
+            c.strokeLine(a[0], a[1], b[0], b[1]);
+            a = p(0, i * tile);
+            b = p(Field.SIZE, i * tile);
+            c.strokeLine(a[0], a[1], b[0], b[1]);
+        }
+        drawBorder(c);
+        drawHive(c, Turret.redLowX, Turret.redLowY, Turret.redHighY, "#ff4444");
+        drawHive(c, Turret.blueLowX, Turret.blueLowY, Turret.blueHighY, "#4488ff");
+    }
+
+    private static void drawHive(Canvas c, double x, double lowY, double highY, String color) {
+        double[] a = p(x, lowY), b = p(x, highY);
+        c.setStroke(color).setStrokeWidth(2);
+        c.strokeLine(a[0], a[1], b[0], b[1]);
+        c.setStrokeWidth(1);
+        c.strokeCircle(a[0], a[1], 3);
+        c.strokeCircle(b[0], b[1], 3);
+    }
+
     /** One-liner for autos (fixed shooter): draws the field plus a few graphs and sends them. */
     public static void send(double x, double y, double headingRad, HeadingAim aim) {
-        TelemetryPacket packet = new TelemetryPacket();
+        TelemetryPacket packet = newPacket();
         draw(packet.fieldOverlay(), x, y, headingRad, aim);
         packet.put("x", x);
         packet.put("y", y);
@@ -65,7 +100,7 @@ public class DashboardField {
 
     /** One-liner for autos (turret robot): draws the field plus a few graphs and sends them. */
     public static void send(double x, double y, double headingRad, Turret turret) {
-        TelemetryPacket packet = new TelemetryPacket();
+        TelemetryPacket packet = newPacket();
         draw(packet.fieldOverlay(), x, y, headingRad, turret);
         packet.put("x", x);
         packet.put("y", y);

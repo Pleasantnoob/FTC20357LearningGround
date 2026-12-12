@@ -41,7 +41,7 @@ public class MainDrive extends LinearOpMode {
      * Start in field-centric drive (gamepad 1 Y switches). Off until the robot drives straight
      * robot-centric and Drivetrain.RED/BLUE_DRIVER_HEADING_DEG are checked on the field.
      */
-    public static boolean FIELD_CENTRIC = false;
+    public static boolean FIELD_CENTRIC = true;
 
     // Default start spot when no auto ran: the "Park by Gardens" auto start. Heading 0 (red) /
     // 180 (blue) = intake facing the hives, the same orientation as the Park autos.
@@ -115,7 +115,7 @@ public class MainDrive extends LinearOpMode {
                 driveFollower.update();
                 Pose initPose = driveFollower.pose();
                 robot.aim.update(initPose.x(), initPose.y(), initPose.heading());
-                TelemetryPacket initPacket = new TelemetryPacket();
+                TelemetryPacket initPacket = DashboardField.newPacket();
                 DashboardField.draw(initPacket.fieldOverlay(), initPose.x(), initPose.y(), initPose.heading(), robot.aim);
                 initPacket.put("x", initPose.x());
                 initPacket.put("y", initPose.y());
@@ -133,6 +133,9 @@ public class MainDrive extends LinearOpMode {
             }
 
             robot.matchLoader.stow(); // hold the flower ramp up from the start
+            // The auto pose (if any) is used up now. Clear it so the next MainDrive run without an
+            // auto starts at the default spot instead of wherever this run ends.
+            poseStorage.savePoseToStorage(0, 0, 0);
             ElapsedTime loopTimer = new ElapsedTime();
             while (opModeIsActive()) {
                 double dt = loopTimer.seconds();
@@ -150,7 +153,6 @@ public class MainDrive extends LinearOpMode {
                 // where are we on the field
                 driveFollower.update();
                 Pose pose = driveFollower.pose();
-                poseStorage.savePoseToStorage(pose.x(), pose.y(), pose.heading());
 
                 // aim: which CELL, which heading to face it
                 if (useVision) {
@@ -178,7 +180,7 @@ public class MainDrive extends LinearOpMode {
                 }
 
                 // FTC Dashboard: field view + graphs (one packet per loop so the field doesn't flicker)
-                TelemetryPacket packet = new TelemetryPacket();
+                TelemetryPacket packet = DashboardField.newPacket();
                 DashboardField.draw(packet.fieldOverlay(), pose.x(), pose.y(), pose.heading(), robot.aim);
                 packet.put("rpm", robot.shooter.getLastRPM());
                 packet.put("target rpm", robot.shooter.getTargetRPM());
