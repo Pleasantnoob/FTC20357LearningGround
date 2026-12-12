@@ -11,12 +11,13 @@ import teamcode.Subsystems.Turret;
 /**
  * Draws the robot, turret aim and targets on the FTC Dashboard field view.
  * Pedro coordinates (0-141.5, corner origin, see Field) are shifted to the dashboard's center origin.
- * If the drawing is rotated relative to the real field, change ROTATION_DEG (0/90/180/270)
- * or MIRROR_X in the dashboard.
+ * The dashboard draws its own +x pointing up the screen and +y pointing left, so ROTATION_DEG = 270
+ * turns it to match the Pedro visualizer: (0, 0) bottom-left, +x right, +y up.
+ * If it still looks turned, change ROTATION_DEG (0/90/180/270) or MIRROR_X in the dashboard.
  */
 @Config
 public class DashboardField {
-    public static double ROTATION_DEG = 0;
+    public static double ROTATION_DEG = 270;
     public static boolean MIRROR_X = false;
     public static double ROBOT_RADIUS_IN = 9;
 
@@ -35,26 +36,17 @@ public class DashboardField {
     }
 
     /**
-     * Fixed shooter: robot, the four CELLs (ours filled), a thin line to the target and a thick
-     * line where the shooter points (green when locked on, orange when not).
+     * Fixed shooter: just the field border, the robot (circle + line out the front) and the CELL
+     * it's aiming at (a dot in our alliance color, green when the robot is locked on).
      */
     public static void draw(Canvas c, double x, double y, double headingRad, HeadingAim aim) {
         drawBorder(c);
-        drawTarget(c, Turret.redHighX, Turret.redHighY, "#ff4444", aim.getTargetX(), aim.getTargetY());
-        drawTarget(c, Turret.redLowX, Turret.redLowY, "#ff4444", aim.getTargetX(), aim.getTargetY());
-        drawTarget(c, Turret.blueHighX, Turret.blueHighY, "#4488ff", aim.getTargetX(), aim.getTargetY());
-        drawTarget(c, Turret.blueLowX, Turret.blueLowY, "#4488ff", aim.getTargetX(), aim.getTargetY());
         drawRobot(c, x, y, headingRad);
-
-        double[] r = p(x, y);
-        double len = Math.max(12, aim.getDistanceToTarget());
-        double shot = headingRad + Math.toRadians(HeadingAim.SHOOTER_ANGLE_DEG);
         double[] t = p(aim.getTargetX(), aim.getTargetY());
-        double[] sEnd = p(x + Math.cos(shot) * len, y + Math.sin(shot) * len);
-        c.setStroke("#00C853").setStrokeWidth(1);
-        c.strokeLine(r[0], r[1], t[0], t[1]);
-        c.setStroke(aim.isOnTarget() ? "#00C853" : "#FF9100").setStrokeWidth(2);
-        c.strokeLine(r[0], r[1], sEnd[0], sEnd[1]);
+        boolean blue = aim.getTargetX() == Turret.blueHighX || aim.getTargetX() == Turret.blueLowX;
+        String color = aim.isOnTarget() ? "#00C853" : (blue ? "#4488ff" : "#ff4444");
+        c.setStroke(color).setFill(color).setStrokeWidth(1);
+        c.fillCircle(t[0], t[1], 3);
     }
 
     private static void drawBorder(Canvas c) {
@@ -69,14 +61,6 @@ public class DashboardField {
         c.strokeCircle(r[0], r[1], ROBOT_RADIUS_IN);
         double[] hEnd = p(x + Math.cos(headingRad) * ROBOT_RADIUS_IN, y + Math.sin(headingRad) * ROBOT_RADIUS_IN);
         c.strokeLine(r[0], r[1], hEnd[0], hEnd[1]);
-    }
-
-    private static void drawTarget(Canvas c, double tx, double ty, String color, double activeX, double activeY) {
-        double[] t = p(tx, ty);
-        boolean active = Math.abs(tx - activeX) < 1e-6 && Math.abs(ty - activeY) < 1e-6;
-        c.setStroke(color).setFill(color).setStrokeWidth(1);
-        if (active) c.fillCircle(t[0], t[1], 3);
-        else c.strokeCircle(t[0], t[1], 3);
     }
 
     /** One-liner for autos (turret robot): draws the field plus a few graphs and sends them. */

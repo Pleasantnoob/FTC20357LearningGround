@@ -206,8 +206,10 @@ public class MainDrive extends LinearOpMode {
                 telemetry.addData("aim", "%s  error %.1f deg  trim %.0f",
                         driveProcesses.isAiming() ? (robot.aim.isOnTarget() ? "LOCKED" : "turning") : "off",
                         robot.aim.getErrorDeg(), robot.aim.getTrimDeg());
-                telemetry.addData("target CELL", "%s y (%s), %.0f in away", robot.aim.isOnHighSide() ? "high" : "low",
-                        robot.aim.isSideFromVision() ? "limelight" : "field side", robot.aim.getDistanceToTarget());
+                telemetry.addData("target CELL", "%s, %s-y half (%s), aim %.0f deg, %.0f in away",
+                        poseStorage.getAlliance(), robot.aim.isOnHighSide() ? "high" : "low",
+                        robot.aim.isSideFromVision() ? "limelight" : "field side",
+                        Math.toDegrees(robot.aim.getAimHeading()), robot.aim.getDistanceToTarget());
                 if (useVision) telemetry.addData("limelight", robot.vision.status());
                 telemetry.addData("shot speed", driveProcesses.isCornerSpeed()
                         ? "CORNER 3300 (dpad down = normal)" : "NORMAL 3000 (dpad up = corner)");
