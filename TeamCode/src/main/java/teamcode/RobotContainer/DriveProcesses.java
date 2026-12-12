@@ -18,8 +18,8 @@ import teamcode.ComplexMath.ShotRegression;
  *                        the controller rumbles; shooting or ejecting clears it)
  *   A ................. flower mech (match loader) deploy / stow
  *   Y ................. field-centric <-> robot-centric drive
- *   Dpad up ........... corner shot speed (CORNER_RPM, 3300)
- *   Dpad down ......... normal shot speed (NORMAL_RPM, 3000)
+ *   Dpad up ........... shot speed +50 rpm (RPM_STEP)
+ *   Dpad down ......... shot speed -50 rpm (starts at DEFAULT_RPM, 3350)
  *   Left stick press .. reset aim trim + hood
  *   Back / Share ...... reset robot position (robot in our park/flower corner, intake to the hives)
  *   Before START only:  X = BLUE alliance, B = RED alliance
@@ -28,10 +28,10 @@ import teamcode.ComplexMath.ShotRegression;
  * shooter, gate, intake, hood and flower mech.
  */
 public class DriveProcesses {
-    /** Shot speeds used until the ShotRegression RPM equation is filled in. Dpad up / down picks one. */
-    private static final int NORMAL_RPM = 3000;
-    private static final int CORNER_RPM = 3300;
-    private int targetRpm = NORMAL_RPM;
+    /** Shot speed used until the ShotRegression RPM equation is filled in. Dpad up / down = +/- RPM_STEP. */
+    private static final int DEFAULT_RPM = 3350;
+    private static final int RPM_STEP = 50;
+    private int targetRpm = DEFAULT_RPM;
     // The hub's flywheel speed only moves in 43 rpm steps (28-count encoder), so this needs to be
     // wider than one step or "ready" flickers.
     private static final double RPM_TOLERANCE = 60;
@@ -52,8 +52,8 @@ public class DriveProcesses {
         this.robot = robot;
     }
 
-    /** True while the corner shot speed (dpad up) is picked. */
-    public boolean isCornerSpeed() { return targetRpm == CORNER_RPM; }
+    /** Shot speed picked with the dpad. */
+    public int getPickedRpm() { return targetRpm; }
 
     /** True while the driver holds the aim button. MainDrive then turns with the aim instead of the stick. */
     public boolean isAiming() { return gamepad1.left_bumper; }
@@ -127,8 +127,8 @@ public class DriveProcesses {
 
     private void buttons() {
         if (pressed(gamepad1.a, pA)) robot.matchLoader.toggle();
-        if (pressed(gamepad1.dpad_up, pDU)) targetRpm = CORNER_RPM;
-        if (pressed(gamepad1.dpad_down, pDD)) targetRpm = NORMAL_RPM;
+        if (pressed(gamepad1.dpad_up, pDU)) targetRpm += RPM_STEP;
+        if (pressed(gamepad1.dpad_down, pDD)) targetRpm = Math.max(0, targetRpm - RPM_STEP);
         if (pressed(gamepad1.left_stick_button, pLS)) {
             robot.aim.resetTrim();
             robot.turretHood.resetToDefault();

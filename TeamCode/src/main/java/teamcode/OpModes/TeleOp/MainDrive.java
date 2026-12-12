@@ -254,8 +254,7 @@ public class MainDrive extends LinearOpMode {
                 if (useVision) telemetry.addData("limelight", robot.vision.status());
                 if (pinpointGuard.getRestarts() > 0) telemetry.addData("PINPOINT RESTARTED",
                         "%d time(s), position put back. If the heading drifts: corner + Back", pinpointGuard.getRestarts());
-                telemetry.addData("shot speed", driveProcesses.isCornerSpeed()
-                        ? "CORNER 3300 (dpad down = normal)" : "NORMAL 3000 (dpad up = corner)");
+                telemetry.addData("shot speed", "%d rpm (dpad up/down = +/-50)", driveProcesses.getPickedRpm());
                 telemetry.addData("rpm / target", "%.0f / %d", robot.shooter.getLastRPM(), robot.shooter.getTargetRPM());
                 telemetry.addData("hood pos", robot.turretHood.getTargetPos());
                 telemetry.addData("flower mech", robot.matchLoader.isDeployed() ? "DEPLOYED" : "stowed");
