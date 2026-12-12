@@ -6,6 +6,6 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 @Autonomous(name = "Blue Park by Flowers", group = "Park")
 public class BlueFlowersPark extends PathParkAuto {
     @Override protected double[] redStart() { return new double[]{6.75, 126.75, 0}; }
-    @Override protected double[] redPark() { return new double[]{8.75, 116.75}; }
+    @Override protected double[] redPark() { return new double[]{13.75, 118.75}; }
     @Override protected boolean isBlue() { return true; }
 }

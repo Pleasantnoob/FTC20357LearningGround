@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "timestamp": "2026-12-12T16:29:45.351Z",
+  "timestamp": "2026-12-12T17:09:17.872Z",
   "startPoint": {
     "x": 6.75,
     "y": 126.75,
@@ -19,8 +19,8 @@
       "waitAfterName": "",
       "kind": "atomic",
       "endPoint": {
-        "x": 8.75,
-        "y": 116.75
+        "x": 13.75,
+        "y": 118.75
       },
       "controlPoints": [],
       "heading": {
