@@ -7,7 +7,7 @@ Robot code for the BioBuzz season. Branch `BIOBUZZ2627` is the turret robot.
 - Autos: before each volley the robot turns in place to the aim heading with Pedro's `follower.hold()` (`SubsystemCommands.faceTarget`, `GardenFlowersAuto.volley`).
 - Target: our alliance's CELL on the robot's half of the field (cell positions are still `Turret.redHighX` etc.). Alliance is picked during init with X (blue) / B (red).
 - `HeadingAim` KP / KD / KS / TOLERANCE_DEG are placeholders. Tune them in MainDrive holding LB (dashboard group "HeadingAim").
-- TuningStation groups on this branch: "1 Flywheel", "2 Hood + gate", "3 Flower mech". Everything we write lives in `TeamCode/src/main/java/teamcode/`; `FtcRobotController/` is the stock FTC SDK, so don't edit it.
+- TuningStation groups on this branch: "1 Flywheel", "2 Hood + gate", "3 Flower mech", "4 Axon pair" (the two Axons on Control Hub servo ports 0 and 1). Everything we write lives in `TeamCode/src/main/java/teamcode/`; `FtcRobotController/` is the stock FTC SDK, so don't edit it.
 
 `BRINGUP.md` is the step-by-step list for testing and tuning the real robot.
 

@@ -5,14 +5,18 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.PwmControl;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
 
 import teamcode.RobotContainer.Robot;
 import teamcode.Subsystems.Shooter;
+import teamcode.Subsystems.Turret;
 import teamcode.Utility.DataLog;
 
 /**
  * Simple tuner. Open FTC Dashboard (http://192.168.43.1:8080/dash). The settings are in three
- * groups at the top of the list: "1 Flywheel", "2 Hood + gate", "3 Flower mech". Nothing moves
+ * groups at the top of the list: "1 Flywheel", "2 Hood + gate", "3 Flower mech", "4 Axon pair". Nothing moves
  * until you turn it on there.
  *
  * Gamepad 1: right trigger = intake in, right bumper = intake out (full power). Sticks drive.
@@ -70,6 +74,29 @@ public class TuningStation extends LinearOpMode {
         public static double NUDGE = 0.01;
     }
 
+    /**
+     * The two Axons on Control Hub servo ports 0 and 1 (left_turret_servo / right_turret_servo).
+     * Before you start, each Axon must be set to "Release" on loss of signal: in OFF both
+     * should push around freely by hand. If one still holds, its Axon setting is wrong.
+     *   1. LEFT_ONLY: left locks at LEFT_POS, right stays limp. Slide LEFT_POS, it should follow.
+     *   2. RIGHT_ONLY: same for the right.
+     *   3. BOTH with RIGHT_FOLLOWS_LEFT on: slide LEFT_POS. If they hum, buzz or the gear
+     *      ticks, nudge RIGHT_OFFSET until it goes quiet. That number -> Turret.rightOffsetPos.
+     * Starts at 0.5 (middle) so locking on doesn't slam an end.
+     */
+    @Config("4 Axon pair")
+    public static class AxonPair {
+        public enum Mode { OFF, LEFT_ONLY, RIGHT_ONLY, BOTH }
+        public static Mode MODE = Mode.OFF;
+        public static double LEFT_POS = 0.5;
+        public static double RIGHT_POS = 0.5;
+        /** In BOTH: the right gets LEFT_POS + RIGHT_OFFSET instead of RIGHT_POS, so they move as one. */
+        public static boolean RIGHT_FOLLOWS_LEFT = true;
+        public static double RIGHT_OFFSET = 0;
+        /** Flip if the right one turns the opposite way to the left for the same number. */
+        public static boolean REVERSE_RIGHT = false;
+    }
+
     @Override
     public void runOpMode() {
         Robot robot = new Robot(hardwareMap, false);
@@ -81,14 +108,25 @@ public class TuningStation extends LinearOpMode {
                 "flywheel_on", "raw_power", "target_rpm", "rpm", "flywheel_power", "kS", "kV", "kP",
                 "intake_btn", "intake_amps", "transfer_amps",
                 "hood_on", "hood_pos", "gate_on", "gate_pos",
-                "flower_mode", "flower_left", "flower_right");
+                "flower_mode", "flower_left", "flower_right",
+                "axon_mode", "axon_left", "axon_right");
         Flower.Mode flowerApplied = null;
+        // the Axons are grabbed straight from the config so this works with no turret built
+        ServoImplEx axonL = (ServoImplEx) hardwareMap.get(Servo.class, Turret.LEFT_SERVO_NAME);
+        ServoImplEx axonR = (ServoImplEx) hardwareMap.get(Servo.class, Turret.RIGHT_SERVO_NAME);
+        PwmControl.PwmRange axonRange = new PwmControl.PwmRange(Turret.pwmLowUs, Turret.pwmHighUs);
+        axonL.setPwmRange(axonRange);
+        axonR.setPwmRange(axonRange);
+        axonL.setPwmDisable();
+        axonR.setPwmDisable();
+        AxonPair.Mode axonApplied = AxonPair.Mode.OFF;
+        boolean axonRevApplied = false;
         boolean lastDpadUp = false, lastDpadDown = false;
         String lastIntake = "";
         boolean lastFlywheel = false;
         long lastNs = System.nanoTime();
 
-        telemetry.addLine("Ready. Settings are in FTC Dashboard: 1 Flywheel, 2 Hood + gate, 3 Flower mech.");
+        telemetry.addLine("Ready. Settings are in FTC Dashboard: 1 Flywheel, 2 Hood + gate, 3 Flower mech, 4 Axon pair.");
         telemetry.update();
         waitForStart();
 
@@ -139,6 +177,27 @@ public class TuningStation extends LinearOpMode {
                 }
                 if (fMode != Flower.Mode.OFF) robot.matchLoader.writeRaw(Flower.LEFT_POS, Flower.RIGHT_POS);
 
+                // ---------- Axon pair ----------
+                AxonPair.Mode aMode = AxonPair.MODE == null ? AxonPair.Mode.OFF : AxonPair.MODE;
+                boolean aLeft = aMode == AxonPair.Mode.LEFT_ONLY || aMode == AxonPair.Mode.BOTH;
+                boolean aRight = aMode == AxonPair.Mode.RIGHT_ONLY || aMode == AxonPair.Mode.BOTH;
+                if (AxonPair.REVERSE_RIGHT != axonRevApplied) {
+                    axonR.setDirection(AxonPair.REVERSE_RIGHT ? Servo.Direction.REVERSE : Servo.Direction.FORWARD);
+                    axonRevApplied = AxonPair.REVERSE_RIGHT;
+                }
+                if (aMode != axonApplied) {
+                    // signal off = limp; setPosition below turns it back on
+                    if (!aLeft) axonL.setPwmDisable();
+                    if (!aRight) axonR.setPwmDisable();
+                    axonApplied = aMode;
+                    log.event("axon " + aMode);
+                }
+                double axonLeftPos = clip01(AxonPair.LEFT_POS);
+                double axonRightPos = clip01(aMode == AxonPair.Mode.BOTH && AxonPair.RIGHT_FOLLOWS_LEFT
+                        ? AxonPair.LEFT_POS + AxonPair.RIGHT_OFFSET : AxonPair.RIGHT_POS);
+                if (aLeft) axonL.setPosition(axonLeftPos);
+                if (aRight) axonR.setPosition(axonRightPos);
+
                 // ---------- drive ----------
                 robot.drivetrain.updateDriveMotorPowers(gamepad1.left_stick_y, gamepad1.right_stick_x, gamepad1.left_stick_x);
 
@@ -160,6 +219,7 @@ public class TuningStation extends LinearOpMode {
                         .add(intakeRunning ? robot.intake.readTransferAmps() : 0)
                         .add(HoodGate.HOOD_ON).add(HoodGate.HOOD_POS).add(HoodGate.GATE_ON).add(HoodGate.GATE_POS)
                         .add(fMode.name()).add(Flower.LEFT_POS).add(Flower.RIGHT_POS)
+                        .add(aMode.name()).add(aLeft ? axonLeftPos : -1).add(aRight ? axonRightPos : -1)
                         .end();
 
                 // ---------- dashboard graph ----------
@@ -178,12 +238,19 @@ public class TuningStation extends LinearOpMode {
                 telemetry.addData("gate", HoodGate.GATE_ON ? String.format("%.3f", HoodGate.GATE_POS) : "off");
                 telemetry.addData("flower mech", "%s   left %.2f   right %.2f   (dpad up/down)",
                         fMode, Flower.LEFT_POS, Flower.RIGHT_POS);
+                telemetry.addData("axon pair", "%s   left %s   right %s", aMode,
+                        aLeft ? String.format("%.3f", axonLeftPos) : "limp",
+                        aRight ? String.format("%.3f", axonRightPos) : "limp");
                 telemetry.addData("intake", intake);
                 telemetry.update();
             }
         } finally {
             log.close();
+            axonL.setPwmDisable();
+            axonR.setPwmDisable();
             robot.stop();
         }
     }
+
+    private static double clip01(double v) { return Math.max(0, Math.min(1, v)); }
 }
