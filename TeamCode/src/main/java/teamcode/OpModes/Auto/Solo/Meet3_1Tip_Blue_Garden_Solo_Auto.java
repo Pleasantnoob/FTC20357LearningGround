@@ -80,10 +80,9 @@ public class Meet3_1Tip_Blue_Garden_Solo_Auto extends LinearOpMode {
                     waitMs(3000),
                     sequential(
                             waitUntil(() -> Math.abs(robot.shooter.getRPM() - SHOOT_1_TARGET_RPM) < 60),
-                            subsystemCommands.openGate(),
                             subsystemCommands.fullIntakeCommand())
                     ),
-            subsystemCommands.closeGate(),
+            subsystemCommands.zeroIntakeCommand(),
                 follow(follower,shoot1ToGardenStart()),
         deadline(
             follow(follower,gardenStartToGarden()),
@@ -95,10 +94,9 @@ public class Meet3_1Tip_Blue_Garden_Solo_Auto extends LinearOpMode {
                 waitMs(3000),
                 sequential(
                         waitUntil(() -> Math.abs(robot.shooter.getRPM() - SHOOT_2_TARGET_RPM) < 60),
-                        subsystemCommands.openGate(),
                         subsystemCommands.fullIntakeCommand())
                 ),
-        subsystemCommands.closeGate(),
+        subsystemCommands.zeroIntakeCommand(),
         follow(follower,secondShootToPark())
                 );
     }
@@ -126,9 +124,26 @@ public class Meet3_1Tip_Blue_Garden_Solo_Auto extends LinearOpMode {
 
 
 
-            double[] currentPose = {follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading())};
-            telemetry.addData("Pose: ", currentPose);
-            telemetry.addData("RPM: ", robot.shooter.getRPM());
+            double rpm = robot.shooter.getRPM();
+            int targetRpm = robot.shooter.getTargetRPM();
+            telemetry.addData("Pose X", "%.2f", follower.pose().x());
+            telemetry.addData("Pose Y", "%.2f", follower.pose().y());
+            telemetry.addData("Heading (deg)", "%.1f", Math.toDegrees(follower.pose().heading()));
+            telemetry.addData("Follower busy", follower.isBusy());
+            telemetry.addData("Path index", follower.currentPath() != null ? follower.pathIndex() : -1);
+            telemetry.addData("RPM", "%.0f", rpm);
+            telemetry.addData("Target RPM", targetRpm);
+            telemetry.addData("RPM error", "%.0f", targetRpm - rpm);
+            telemetry.addData("At speed (within 60)", targetRpm > 0 && Math.abs(targetRpm - rpm) < 60);
+            telemetry.addData("Shooter power", "%.3f", robot.shooter.getLastPower());
+            telemetry.addData("Battery (V)", "%.2f", robot.shooter.getBatteryVoltage());
+            telemetry.addData("Intake power", "%.2f", robot.intake.getIntakePower());
+            telemetry.addData("Transfer power", "%.2f", robot.intake.getTransferPower());
+            telemetry.addData("Intake full", robot.intake.isFull());
+            telemetry.addData("Saved heading for TeleOp (rad)", "%.3f", poseStorage.getRobotHeading());
+            telemetry.addData("Alliance", poseStorage.getAlliance());
+            telemetry.addData("Runtime (s)", "%.1f", getRuntime());
+            telemetry.update();
 
 
 
