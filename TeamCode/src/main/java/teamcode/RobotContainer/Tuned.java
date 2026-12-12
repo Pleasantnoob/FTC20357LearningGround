@@ -26,8 +26,8 @@ public class Tuned {
     public static boolean HOOD = false;
     /** TurretGate closeGatePos / openGatePos. */
     public static boolean GATE = false;
-    /** MatchLoader stowedPos / deployedPos. */
-    public static boolean MATCH_LOADER = false;
+    /** MatchLoader stowed / deployed positions (tuned 2026-12-11). */
+    public static boolean MATCH_LOADER = true;
     /** Shooter kS / kV / kP (still the old robot's numbers). */
     public static boolean FLYWHEEL = false;
     /**

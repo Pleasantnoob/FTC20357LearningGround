@@ -70,7 +70,7 @@ Useful while debugging:
 | `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
 | `OpModes/Auto/` | Autos. `Base/`: four "shoot + park" autos (`ShootParkAuto` + one small class per start spot). `Solo/`: Garden + Flowers (red/blue) and the older red corner auto |
-| `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Turret", "3 Flower mech". Intake runs full power on gamepad 1 |
+| `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Hood + gate", "3 Flower mech". Intake runs full power on gamepad 1 |
 | `CustomTuning/FullTuningStation.java` | Hidden (`@Disabled`) old all-in-one tuner: hood, gate, match loader, raw servo tester, shot table, intake current |
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (still from the old robot, needs retuning) |
 | `Tests/` | Limelight Test, plus old test OpModes (`@Disabled`) |
@@ -131,7 +131,7 @@ To make the other alliance's version of an auto, rotate it 180° about the cente
 ## Values still to measure or tune
 - Pinpoint pod offsets and directions, then Foresight (Pedro web tuner).
 - Flywheel kS/kV/kP (TuningStation).
-- Gate, match loader and hood positions (placeholders).
+- Gate and hood positions (placeholders). Match loader is tuned.
 - The ShotRegression Desmos coefficients.
 - Shoot-on-the-move feed time and flight time.
 - Limelight: AprilTag 36h11 pipeline (tag size 82.55 mm) in slot `Vision.PIPELINE`, then `FAR_CELL_IS_HIGH_Y` and whether "visible = up" holds on the field.

@@ -89,6 +89,7 @@ public class MainDrive extends LinearOpMode {
                 sleep(20);
             }
 
+            robot.matchLoader.stow(); // hold the flower ramp up from the start
             ElapsedTime loopTimer = new ElapsedTime();
             while (opModeIsActive()) {
                 double dt = loopTimer.seconds();

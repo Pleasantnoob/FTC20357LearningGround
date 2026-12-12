@@ -315,7 +315,7 @@ public class FullTuningStation extends LinearOpMode {
                 if (loader == LoaderMode.LEFT_ONLY || loader == LoaderMode.RIGHT_ONLY) {
                     robot.matchLoader.writeRaw(LOADER_RAW_POS, LOADER_RAW_POS); // the limp one is skipped
                 } else if (loader == LoaderMode.BOTH_RAW) {
-                    robot.matchLoader.writeRaw(LOADER_RAW_POS, LOADER_RAW_POS + MatchLoader.rightOffsetPos);
+                    robot.matchLoader.writeRaw(LOADER_RAW_POS, LOADER_RAW_POS);
                 } else if (loader == LoaderMode.GAMEPAD && pressed(gamepad1.left_bumper, pLB)) {
                     robot.matchLoader.toggle();
                 }
