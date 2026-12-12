@@ -16,6 +16,7 @@ import teamcode.RobotContainer.Robot;
 import teamcode.RobotContainer.Tuned;
 import teamcode.Subsystems.Vision;
 import teamcode.Utility.DashboardField;
+import teamcode.Utility.HeadingCheck;
 import teamcode.pedro.Constants;
 
 /**
@@ -41,6 +42,8 @@ public class MainDrive extends LinearOpMode {
      * robot-centric and Drivetrain.RED/BLUE_DRIVER_HEADING_DEG are checked on the field.
      */
     public static boolean FIELD_CENTRIC = true;
+    /** Log Pinpoint heading vs the Control Hub IMU every loop (HeadingCheck). For finding drift. */
+    public static boolean HEADING_CHECK = true;
 
     // Default start spot when no auto ran: the "Park by Gardens" auto start. Heading 0 (red) /
     // 180 (blue) = intake facing the hives, the same orientation as the Park autos.
@@ -57,6 +60,7 @@ public class MainDrive extends LinearOpMode {
     @Override
     public void runOpMode() {
         robot = new Robot(hardwareMap);
+        HeadingCheck headingCheck = null;
         try {
             DriveProcesses driveProcesses = new DriveProcesses(robot, gamepad1);
 
@@ -139,6 +143,7 @@ public class MainDrive extends LinearOpMode {
             // The auto pose (if any) is used up now. Clear it so the next MainDrive run without an
             // auto starts at the default spot instead of wherever this run ends.
             poseStorage.savePoseToStorage(0, 0, 0);
+            if (HEADING_CHECK) headingCheck = new HeadingCheck(hardwareMap);
             ElapsedTime loopTimer = new ElapsedTime();
             while (opModeIsActive()) {
                 double dt = loopTimer.seconds();
@@ -156,6 +161,7 @@ public class MainDrive extends LinearOpMode {
                 // where are we on the field
                 driveFollower.update();
                 Pose pose = driveFollower.pose();
+                if (headingCheck != null) headingCheck.update(pose.x(), pose.y(), pose.heading());
 
                 // aim: which CELL, which heading to face it
                 if (useVision) {
@@ -216,6 +222,7 @@ public class MainDrive extends LinearOpMode {
                         robot.aim.isSideFromVision() ? "limelight" : "field side",
                         Math.toDegrees(robot.aim.getAimHeading()), robot.aim.getDistanceToTarget());
                 if (useVision) telemetry.addData("limelight", robot.vision.status());
+                if (headingCheck != null) telemetry.addData("turned since START", headingCheck.summary());
                 telemetry.addData("shot speed", driveProcesses.isCornerSpeed()
                         ? "CORNER 3300 (dpad down = normal)" : "NORMAL 3000 (dpad up = corner)");
                 telemetry.addData("rpm / target", "%.0f / %d", robot.shooter.getLastRPM(), robot.shooter.getTargetRPM());
@@ -228,6 +235,7 @@ public class MainDrive extends LinearOpMode {
                 telemetry.update();
             }
         } finally {
+            if (headingCheck != null) headingCheck.close();
             robot.stop();
         }
     }
