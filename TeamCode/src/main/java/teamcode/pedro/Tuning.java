@@ -8,11 +8,19 @@ import com.pedropathing.tuning.autotune.Tuner;
 
 import teamcode.pedro.procedures.ForesightTuner;
 import teamcode.pedro.procedures.MecanumTuner;
+import teamcode.pedro.procedures.OdometrySetup;
 import teamcode.pedro.procedures.PinpointTuner;
 import teamcode.pedro.procedures.Tests;
 
 public class Tuning {
-    // Tuners go here
+    // Tuners show up on the Pedro tuner page (192.168.43.1:10158).
+    // Robot setup order: Mecanum Tuner (motor directions) -> 1. Odometry setup -> Foresight Tuner
+    // (Foresight changes with robot weight, so redo it when the weight is close to final).
+
+    @Tuner
+    public static Procedure odometrySetup() {
+        return new OdometrySetup();
+    }
 
     @Tuner
     public static Procedure mecanumTuner() {
