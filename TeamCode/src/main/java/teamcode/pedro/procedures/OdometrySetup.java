@@ -2,6 +2,7 @@ package teamcode.pedro.procedures;
 
 import com.pedropathing.math.Pose;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
+import com.pedropathing.tuning.autotune.DisplayName;
 import com.pedropathing.tuning.autotune.Inputs;
 import com.pedropathing.tuning.autotune.Procedure;
 import com.pedropathing.tuning.autotune.TuningOpMode;
@@ -10,6 +11,7 @@ import com.qualcomm.robotcore.util.RobotLog;
 import java.util.Locale;
 
 import teamcode.Subsystems.Drivetrain;
+import teamcode.Utility.DashboardField;
 import teamcode.Utility.Field;
 import teamcode.pedro.Constants;
 
@@ -23,6 +25,9 @@ import teamcode.pedro.Constants;
  *   3. Motors drive forward/left -> odometry must agree with the drive motors.
  *   4. Motors spin clockwise     -> heading must go DOWN (counterclockwise is +), and the
  *                                   position must stay put (if not, new pod offsets are shown).
+ *   5. Field position            -> start at a measured spot on the field, push one tile forward
+ *                                   and one tile left, and the FIELD position must match the spot
+ *                                   you're on (red or blue, so blue's rotated frame is checked too).
  * Every step says PASS or what to change. Distances don't depend on robot weight, only on where
  * the pods are mounted, so this can be done any time the pods don't move.
  */
@@ -108,6 +113,86 @@ public class OdometrySetup extends Procedure {
             code(Language.JAVA, "// pedro/Constants.java, localizerConfig\n"
                     + "c.xPodOffset.set(" + fmt3(newX) + ");\n"
                     + "c.yPodOffset.set(" + fmt3(newY) + ");");
+        }
+
+        // 5. field position
+        fieldCheck();
+    }
+
+    enum Alliance {
+        @DisplayName("Red (start on the red wall)") RED,
+        @DisplayName("Blue (start on the blue wall)") BLUE
+    }
+
+    /**
+     * Start: robot's back flat against our alliance wall, its center on a tile seam, facing the
+     * field (red heading 0, blue 180). Push it one tile forward, then one tile to its own left.
+     * Red uses seam 1 (y = 1 tile) and ends at (back + 1 tile, 2 tiles); blue is the same spot
+     * rotated 180 deg. Both stay clear of the hive frame, the flowers and the loading zones.
+     */
+    private void fieldCheck() throws InterruptedException {
+        Inputs in = inputs("Field position", "Checks that odometry knows where the robot is ON THE FIELD. "
+                + "Measure from the robot's BACK face to its center of rotation (the odometry center).");
+        Inputs.Field<Alliance> alliance = in.e("Alliance side", Alliance.class).withDefault(Alliance.RED);
+        Inputs.Field<Double> back = in.d("Back face to center (in)").withDefault(9.0);
+        awaitInputs(in);
+        boolean blue = alliance.get() == Alliance.BLUE;
+        double b = back.get(), t = Field.TILE;
+        // red numbers, then rotate 180 deg for blue
+        double sx = b, sy = t, ex = b + t, ey = 2 * t, h = 0;
+        if (blue) {
+            sx = Field.rotX(sx); sy = Field.rotY(sy); ex = Field.rotX(ex); ey = Field.rotY(ey); h = Math.PI;
+        }
+        String startSeam = blue ? "seam 5 (the one 1 tile from the far wall)" : "seam 1 (the one 1 tile from the audience wall)";
+        Pose end = runOpMode(new FieldStep(new Pose(sx, sy, h), ex, ey,
+                "Put the robot's BACK flat against the " + (blue ? "BLUE" : "RED") + " wall, its center on tile "
+                        + startSeam + ", facing into the field. START, then push it exactly ONE tile forward and "
+                        + "ONE tile to its own LEFT, so its center is on the next tile corner. Stop. "
+                        + "Watch FTC Dashboard: the robot should end on the green ring."));
+        double err = Math.hypot(end.x() - ex, end.y() - ey);
+        double headErr = Math.toDegrees(Math.atan2(Math.sin(end.heading() - h), Math.cos(end.heading() - h)));
+        result("5 field: started at", "(" + fmt(sx) + ", " + fmt(sy) + ") heading " + fmt(Math.toDegrees(h)));
+        result("5 field: should be at", "(" + fmt(ex) + ", " + fmt(ey) + ")");
+        result("5 field: odometry says", "(" + fmt(end.x()) + ", " + fmt(end.y()) + ") heading " + fmt(Math.toDegrees(end.heading())));
+        String why = Math.abs(end.x() - ex) > Math.abs(end.y() - ey)
+                ? "along the field's x (the robot's forward/back here)"
+                : "along the field's y (the robot's left/right here)";
+        result("5 field", err < 2 && Math.abs(headErr) < 3 ? "PASS: off by " + fmt(err) + " in, heading " + fmt(headErr) + " deg"
+                : "CHECK: off by " + fmt(err) + " in (mostly " + why + "), heading " + fmt(headErr) + " deg. "
+                + "If it went the WRONG WAY, a direction is flipped (steps 1-2). If it's just short or long, "
+                + "re-check the back-to-center number and the push.");
+        RobotLog.ii("OdometrySetup", String.format(Locale.US, "field %s start %.1f,%.1f want %.1f,%.1f got %.1f,%.1f,%.1f err %.2f",
+                alliance.get(), sx, sy, ex, ey, end.x(), end.y(), Math.toDegrees(end.heading()), err));
+    }
+
+    /** Odometry starts at a field pose; shows it live on the dashboard against the expected spot. */
+    static class FieldStep extends TuningOpMode<Pose> {
+        final Pose start;
+        final double ex, ey;
+
+        FieldStep(Pose start, double ex, double ey, String description) {
+            super("Field position", description, true);
+            this.start = start;
+            this.ex = ex;
+            this.ey = ey;
+        }
+
+        @Override
+        protected Pose runTuningOpMode() {
+            PinpointLocalizer l = new PinpointLocalizer(hardwareMap, Constants.localizerConfig);
+            l.setPose(start);
+            waitForStart();
+            while (!isStopRequested()) {
+                l.update();
+                Pose p = l.pose();
+                DashboardField.sendCheck(p.x(), p.y(), p.heading(), ex, ey);
+                telemetry.addData("field position", "%.1f, %.1f, %.1f deg", p.x(), p.y(), Math.toDegrees(p.heading()));
+                telemetry.addData("should end at", "%.1f, %.1f", ex, ey);
+                telemetry.addData("off by", "%.1f in", Math.hypot(p.x() - ex, p.y() - ey));
+                telemetry.update();
+                sleep(20);
+            }
+            return l.pose();
         }
     }
 

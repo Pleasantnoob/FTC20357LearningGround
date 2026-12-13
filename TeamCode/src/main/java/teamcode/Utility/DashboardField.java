@@ -90,6 +90,24 @@ public class DashboardField {
         c.fillCircle(t[0], t[1], 3);
     }
 
+    /**
+     * Setup checks: the robot where odometry thinks it is, plus a green ring where it really
+     * should be. If the two line up on the dashboard, odometry knows where it is on the field.
+     */
+    public static void sendCheck(double x, double y, double headingRad, double expectX, double expectY) {
+        TelemetryPacket packet = newPacket();
+        Canvas c = packet.fieldOverlay();
+        double[] e = p(expectX, expectY);
+        c.setStroke("#00C853").setStrokeWidth(2);
+        c.strokeCircle(e[0], e[1], 3);
+        drawRobot(c, x, y, headingRad);
+        packet.put("x", x);
+        packet.put("y", y);
+        packet.put("heading deg", Math.toDegrees(headingRad));
+        packet.put("off by in", Math.hypot(x - expectX, y - expectY));
+        FtcDashboard.getInstance().sendTelemetryPacket(packet);
+    }
+
     private static void drawBorder(Canvas c) {
         c.setStroke("#888888").setStrokeWidth(1);
         double[] a = p(0, 0), b = p(Field.SIZE, 0), d = p(Field.SIZE, Field.SIZE), e = p(0, Field.SIZE);
