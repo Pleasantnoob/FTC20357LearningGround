@@ -1,5 +1,7 @@
 package teamcode.Utility;
 
+import teamcode.RobotMap;
+
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -26,7 +28,7 @@ public class HeadingCheck {
     private double lastPinpoint, lastHub, turnedPinpoint, turnedHub;
 
     public HeadingCheck(HardwareMap hardwareMap) {
-        pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
+        pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, RobotMap.PINPOINT);
         IMU found = USE_HUB_IMU ? hardwareMap.tryGet(IMU.class, "imu") : null;
         if (found != null) {
             found.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(

@@ -1,5 +1,7 @@
 package teamcode.Subsystems;
 
+import teamcode.RobotMap;
+
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
@@ -61,7 +63,7 @@ public class Vision {
     }
 
     // ---------------- Limelight ----------------
-    public static String LIMELIGHT_NAME = "limelight";
+    public static String LIMELIGHT_NAME = RobotMap.LIMELIGHT;
     /** Pipeline slot set up as AprilTag 36h11 in the Limelight web UI. */
     public static int PIPELINE = 0;
     public static int POLL_RATE_HZ = 100;

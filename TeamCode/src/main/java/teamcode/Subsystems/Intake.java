@@ -1,5 +1,7 @@
 package teamcode.Subsystems;
 
+import teamcode.RobotMap;
+
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -51,12 +53,12 @@ public class Intake {
     private double lastIntakeAmps = 0, lastTransferAmps = 0;
 
     public Intake(HardwareMap hardwareMap) {
-        intakeMotor = hardwareMap.get(DcMotorEx.class, "intake_motor");
-        transferMotor = hardwareMap.get(DcMotorEx.class, "transfer_motor");
+        intakeMotor = hardwareMap.get(DcMotorEx.class, RobotMap.INTAKE);
+        transferMotor = hardwareMap.get(DcMotorEx.class, RobotMap.TRANSFER);
 
         // REVERSE: on FORWARD both rollers spun outward on collect (checked on the robot 2026-12-10)
-        intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-        transferMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        intakeMotor.setDirection(RobotMap.INTAKE_DIR);
+        transferMotor.setDirection(RobotMap.TRANSFER_DIR);
 
         intakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         transferMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);

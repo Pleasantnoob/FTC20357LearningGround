@@ -17,6 +17,7 @@ import teamcode.RobotContainer.Tuned;
 import teamcode.Subsystems.Vision;
 import teamcode.Utility.DashboardField;
 import teamcode.Utility.HeadingCheck;
+import teamcode.Utility.LoopStats;
 import teamcode.Utility.PinpointGuard;
 import teamcode.pedro.Constants;
 
@@ -43,8 +44,8 @@ public class MainDrive extends LinearOpMode {
      * robot-centric and Drivetrain.RED/BLUE_DRIVER_HEADING_DEG are checked on the field.
      */
     public static boolean FIELD_CENTRIC = true;
-    /** Log the Pinpoint pose and status every loop (HeadingCheck). For finding drift. */
-    public static boolean HEADING_CHECK = true;
+    /** Log the Pinpoint pose and status every loop to a CSV (HeadingCheck). Costs loop time; on only to hunt drift. */
+    public static boolean HEADING_CHECK = false;
     /**
      * Heading hold: when the right stick is let go (and not aiming), keep the heading the robot had
      * then, so it drives straight instead of veering. HOLD_KP = turn power per degree off.
@@ -66,6 +67,7 @@ public class MainDrive extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        long initStartNs = System.nanoTime();
         robot = new Robot(hardwareMap);
         HeadingCheck headingCheck = null;
         try {
@@ -111,6 +113,9 @@ public class MainDrive extends LinearOpMode {
             // Limelight: aim at our CELL that's up (Vision.AIM_AT_UP_CELL, off until checked on the field)
             boolean useVision = Vision.AIM_AT_UP_CELL && robot.vision.start();
 
+            // How long setup took (hardware + Pedro + Pinpoint). Shown during INIT.
+            double initMs = (System.nanoTime() - initStartNs) / 1e6;
+
             // Alliance can only change before START, so a stray press mid-match can't flip the aim.
             PoseStorage.Alliance shownAlliance = poseStorage.getAlliance();
             while (opModeInInit()) {
@@ -139,6 +144,7 @@ public class MainDrive extends LinearOpMode {
                 dashboard.sendTelemetryPacket(initPacket);
 
                 telemetry.addData("ALLIANCE", "%s   (X = blue, B = red)", poseStorage.getAlliance());
+                telemetry.addData("setup took", "%.0f ms", initMs);
                 telemetry.addData("start position", "%.1f, %.1f, %.0f deg  (%s)", driveStartPose.x(), driveStartPose.y(),
                         Math.toDegrees(driveStartPose.heading()), poseChanged ? "from auto" : "default spot");
                 telemetry.addData("position now", "%.1f, %.1f, %.1f deg", initPose.x(), initPose.y(),
@@ -155,10 +161,9 @@ public class MainDrive extends LinearOpMode {
             poseStorage.savePoseToStorage(0, 0, 0);
             if (HEADING_CHECK) headingCheck = new HeadingCheck(hardwareMap);
             PinpointGuard pinpointGuard = new PinpointGuard();
-            ElapsedTime loopTimer = new ElapsedTime();
+            LoopStats loop = new LoopStats();
             while (opModeIsActive()) {
-                double dt = loopTimer.seconds();
-                loopTimer.reset();
+                loop.tick();
 
                 // reset position: robot sitting in our park/flower corner, intake facing the hives
                 if (gamepad1.back && !lastBack) {
@@ -218,7 +223,11 @@ public class MainDrive extends LinearOpMode {
                     robot.drivetrain.updateDriveMotorPowers(vertical, turn, strafe);
                 }
 
-                // FTC Dashboard: field view + graphs (one packet per loop so the field doesn't flicker)
+                // Telemetry + dashboard are slow to build and send, so only every LoopStats.REPORT_MS.
+                // Everything above still runs every loop.
+                if (!loop.every(LoopStats.REPORT_MS)) continue;
+
+                // FTC Dashboard: field view + graphs (one packet per report so the field doesn't flicker)
                 TelemetryPacket packet = DashboardField.newPacket();
                 DashboardField.draw(packet.fieldOverlay(), pose.x(), pose.y(), pose.heading(), robot.aim);
                 packet.put("rpm", robot.shooter.getLastRPM());
@@ -233,13 +242,16 @@ public class MainDrive extends LinearOpMode {
                 packet.put("x", pose.x());
                 packet.put("y", pose.y());
                 packet.put("heading deg", Math.toDegrees(pose.heading()));
-                packet.put("loop ms", dt * 1000);
+                packet.put("loop ms", loop.lastMs());
+                packet.put("loop ms avg", loop.avgMs());
+                packet.put("loop ms max", loop.maxMs());
                 dashboard.sendTelemetryPacket(packet);
 
                 // anything not tuned yet is switched off (RobotContainer/Tuned)
                 telemetry.addData("NOT TUNED (off)", "%s%s%s%s",
                         Tuned.HOOD ? "" : "hood ", Tuned.GATE ? "" : "gate ",
                         Tuned.MATCH_LOADER ? "" : "flower ", Tuned.FLYWHEEL ? "" : "flywheel");
+                telemetry.addData("loop", loop.summary());
                 telemetry.addData("alliance", poseStorage.getAlliance());
                 telemetry.addData("drive", fieldCentric ? "FIELD-centric (Y)" : "robot-centric (Y)");
                 telemetry.addData("position", "%.1f, %.1f, %.1f deg",

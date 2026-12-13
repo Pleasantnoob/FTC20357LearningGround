@@ -1,5 +1,7 @@
 package teamcode.Subsystems.Microsystems;
 
+import teamcode.RobotMap;
+
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -20,7 +22,7 @@ public class TurretGate {
     public boolean isEnabled() { return enabled; }
 
     public TurretGate(HardwareMap hardwareMap) {
-        turretGate = hardwareMap.get(Servo.class, "gate_servo");
+        turretGate = hardwareMap.get(Servo.class, RobotMap.GATE);
     }
 
     public void moveGateToOpenPos() { command(openGatePos); }

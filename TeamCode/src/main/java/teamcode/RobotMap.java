@@ -1,0 +1,70 @@
+package teamcode;
+
+import com.qualcomm.robotcore.hardware.DcMotorSimple.Direction;
+
+/**
+ * Every hardware name and every direction, in one place. If you change a wire, a motor
+ * direction or a config name, change it HERE and nowhere else.
+ *
+ * Names must match the Driver Station robot config exactly (case matters).
+ *
+ * DIRECTIONS WE USE EVERYWHERE (see ROBOT.md "Directions"):
+ *   Robot frame: +x = robot FORWARD (the intake side), +y = robot LEFT, +heading = counterclockwise
+ *                seen from above. "Left" is the robot's own left, as if you sat on it facing forward.
+ *   Field frame: the Pedro visualizer frame. Audience at the bottom, red alliance wall on the left.
+ *                (0, 0) = red garden corner, +x = toward the blue alliance wall, +y = away from the
+ *                audience, heading 0 = facing +x. Field numbers live in Utility/Field.java.
+ *   Motor "+power": the direction listed in the comment next to each motor below.
+ */
+public final class RobotMap {
+    private RobotMap() {}
+
+    // ---------------- Drive (Control Hub) ----------------
+    // +power on every drive motor = that wheel rolls the robot FORWARD.
+    // Pedro (pedro/Constants.java) and TeleOp (Subsystems/Drivetrain.java) both read these, so
+    // they can't disagree. Checked with Pedro's Mecanum Tuner, 2026-12-10.
+    public static final String FRONT_LEFT = "lf_motor";
+    public static final String BACK_LEFT = "lb_motor";
+    public static final String FRONT_RIGHT = "rf_motor";
+    public static final String BACK_RIGHT = "rb_motor";
+    public static final Direction FRONT_LEFT_DIR = Direction.REVERSE;
+    public static final Direction BACK_LEFT_DIR = Direction.REVERSE;
+    public static final Direction FRONT_RIGHT_DIR = Direction.FORWARD;
+    public static final Direction BACK_RIGHT_DIR = Direction.FORWARD;
+
+    // ---------------- Odometry ----------------
+    // goBILDA Pinpoint, I2C. Pod directions and offsets are in pedro/Constants.java
+    // (they come from the odometry setup steps on the Pedro tuner page).
+    public static final String PINPOINT = "pinpoint";
+
+    // ---------------- Intake / transfer ----------------
+    // +power = pulls balls IN (intake) / moves balls UP toward the shooter (transfer).
+    public static final String INTAKE = "intake_motor";
+    public static final String TRANSFER = "transfer_motor";
+    public static final Direction INTAKE_DIR = Direction.REVERSE;
+    public static final Direction TRANSFER_DIR = Direction.REVERSE;
+
+    // ---------------- Shooter ----------------
+    // +power = flywheel spins the way that shoots a ball OUT. Its encoder reads backwards
+    // (Shooter.ENCODER_REVERSED), so RPM is flipped in code to read + while shooting.
+    public static final String SHOOTER = "shooter_motor";
+    public static final Direction SHOOTER_DIR = Direction.REVERSE;
+
+    // ---------------- Turret (two Axon MAX, 1:1 on one center gear) ----------------
+    // Both servos drive the same gear, so both turn the same way (no reversing; reversing one
+    // makes them fight). Center / range / direction values are in Subsystems/Turret.java.
+    public static final String TURRET_LEFT = "left_turret_servo";
+    public static final String TURRET_RIGHT = "right_turret_servo";
+    /** Axon analog feedback wire (Analog Input). */
+    public static final String TURRET_ENCODER = "turretEncoder";
+
+    // ---------------- Servos ----------------
+    public static final String HOOD = "hood_servo";
+    public static final String GATE = "gate_servo";
+    public static final String LOADER_LEFT = "left_matchLoader_servo";
+    public static final String LOADER_RIGHT = "right_matchLoader_servo";
+
+    // ---------------- Camera ----------------
+    /** Limelight 3A on USB. */
+    public static final String LIMELIGHT = "limelight";
+}

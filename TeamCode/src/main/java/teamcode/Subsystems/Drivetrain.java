@@ -1,5 +1,7 @@
 package teamcode.Subsystems;
 
+import teamcode.RobotMap;
+
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -36,17 +38,16 @@ public class Drivetrain {
     private boolean stopped = true;
 
     public Drivetrain(HardwareMap hardwareMap){
-        lf_motor = hardwareMap.get(DcMotor.class, "lf_motor");
-        lb_motor = hardwareMap.get(DcMotor.class, "lb_motor");
-        rf_motor = hardwareMap.get(DcMotor.class, "rf_motor");
-        rb_motor = hardwareMap.get(DcMotor.class, "rb_motor");
+        lf_motor = hardwareMap.get(DcMotor.class, RobotMap.FRONT_LEFT);
+        lb_motor = hardwareMap.get(DcMotor.class, RobotMap.BACK_LEFT);
+        rf_motor = hardwareMap.get(DcMotor.class, RobotMap.FRONT_RIGHT);
+        rb_motor = hardwareMap.get(DcMotor.class, RobotMap.BACK_RIGHT);
 
-        // Left side is reversed so +power drives every wheel forward. Keep this matching
-        // the directions in pedro/Constants.java or TeleOp and autos will disagree.
-        lf_motor.setDirection(DcMotorSimple.Direction.REVERSE);
-        lb_motor.setDirection(DcMotorSimple.Direction.REVERSE);
-        rf_motor.setDirection(DcMotorSimple.Direction.FORWARD);
-        rb_motor.setDirection(DcMotorSimple.Direction.FORWARD); // checked on the robot 2026-12-10 (REVERSE was wrong)
+        // Directions come from RobotMap, the same ones Pedro uses, so TeleOp and autos agree.
+        lf_motor.setDirection(RobotMap.FRONT_LEFT_DIR);
+        lb_motor.setDirection(RobotMap.BACK_LEFT_DIR);
+        rf_motor.setDirection(RobotMap.FRONT_RIGHT_DIR);
+        rb_motor.setDirection(RobotMap.BACK_RIGHT_DIR);
 
         lf_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         lb_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);

@@ -1,5 +1,7 @@
 package teamcode.pedro;
 
+import teamcode.RobotMap;
+
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.controllers.Controller;
@@ -19,16 +21,16 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 public class Constants {
     // Pedro Pathing setup. Pedro uses these for autos and for tracking position in TeleOp.
 
-    // Drive motor names and directions. Must match Drivetrain.java.
+    // Drive motor names and directions come from RobotMap (TeleOp's Drivetrain uses the same).
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("lf_motor");
-        c.frontRightName.set("rf_motor");
-        c.backLeftName.set("lb_motor");
-        c.backRightName.set("rb_motor");
-        c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE); // matches Drivetrain
-        c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.backRightDirection.set(DcMotorSimple.Direction.FORWARD); // matches Drivetrain
+        c.frontLeftName.set(RobotMap.FRONT_LEFT);
+        c.frontRightName.set(RobotMap.FRONT_RIGHT);
+        c.backLeftName.set(RobotMap.BACK_LEFT);
+        c.backRightName.set(RobotMap.BACK_RIGHT);
+        c.frontLeftDirection.set(RobotMap.FRONT_LEFT_DIR);
+        c.frontRightDirection.set(RobotMap.FRONT_RIGHT_DIR);
+        c.backLeftDirection.set(RobotMap.BACK_LEFT_DIR);
+        c.backRightDirection.set(RobotMap.BACK_RIGHT_DIR);
     });
 
     // Mecanum, Pinpoint and Foresight configs are all from the tuners on this robot.
@@ -39,7 +41,7 @@ public class Constants {
 // The strafe (Y) pod read backwards in TeleOp (moving right showed as left). A spin can't tell
 // "pod in front, FORWARD" from "pod behind, REVERSED", so it's REVERSED with the offset sign flipped.
 public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
-    c.name.set("pinpoint");
+    c.name.set(RobotMap.PINPOINT);
     c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
     c.xPodOffset.set(-0.889);
     c.yPodOffset.set(-5.185);

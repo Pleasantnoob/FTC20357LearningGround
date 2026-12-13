@@ -1,5 +1,7 @@
 package teamcode.Subsystems.Microsystems;
 
+import teamcode.RobotMap;
+
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -16,8 +18,8 @@ import com.qualcomm.robotcore.util.Range;
  */
 @Config
 public class MatchLoader {
-    public static String LEFT_SERVO_NAME = "left_matchLoader_servo";
-    public static String RIGHT_SERVO_NAME = "right_matchLoader_servo";
+    public static String LEFT_SERVO_NAME = RobotMap.LOADER_LEFT;
+    public static String RIGHT_SERVO_NAME = RobotMap.LOADER_RIGHT;
 
     // Tuned on the robot 2026-12-11 in TuningStation (with reverseRight = true)
     public static double leftStowedPos = 0.58;

@@ -1,5 +1,7 @@
 package teamcode.Subsystems;
 
+import teamcode.RobotMap;
+
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.Gamepad;
@@ -33,10 +35,10 @@ public class Turret {
     public enum AimMode { IDLE, AUTO, MANUAL, HOLD_ZERO }
 
     // ---------------- Hardware names (must match the Driver Station config) ----------------
-    public static String LEFT_SERVO_NAME = "left_turret_servo";
-    public static String RIGHT_SERVO_NAME = "right_turret_servo";
+    public static String LEFT_SERVO_NAME = RobotMap.TURRET_LEFT;
+    public static String RIGHT_SERVO_NAME = RobotMap.TURRET_RIGHT;
     /** Optional Axon analog feedback wire into an analog port. If not configured, a timing model is used instead. */
-    public static String ENCODER_NAME = "turretEncoder";
+    public static String ENCODER_NAME = RobotMap.TURRET_ENCODER;
 
     // ---------------- Mechanics (MEASURE THESE) ----------------
     /** Servo degrees covered by setPosition 0 -> 1 with the PWM range below. */
@@ -85,17 +87,12 @@ public class Turret {
     public static boolean encoderInverted = false;
 
     // ---------------- Targets (field inches). "High" = the half of the field with y above sideSwitchY ----------------
-    // From the manual (TU09 fig 9-9 / 9-10), HIVE pivots at field center:
-    //  - field center is 70.75 (visualizer field = 141.5 in, see Utility/Field)
-    //  - red and blue HIVE centers are 25.5 in apart -> x = 70.75 +/- 12.75. In the Pedro visualizer frame
-    //    ((0,0) = corner by the red garden) the red HIVE is the LOW-x one.
-    //  - CELL centers are 30.9 in apart (18.84 gap + 12.04 cell); tipped 30 deg, the up CELL's
-    //    opening sits about 15 in from center -> y = 70.75 +/- 15
-    // Check on a real field: in TuningStation the aim line should hit the middle of each CELL.
-    public static double redHighX = 58, redHighY = 85.75;
-    public static double redLowX = 58, redLowY = 55.75;
-    public static double blueHighX = 83.5, blueHighY = 85.75;
-    public static double blueLowX = 83.5, blueLowY = 55.75;
+    // CELL centers from Utility/Field (manual numbers, explained there). Where exactly in the up
+    // CELL's opening to aim is still unchecked: see ROBOT.md "Hard to get right".
+    public static double redHighX = Field.RED_HIVE_X, redHighY = Field.HIGH_CELL_Y;
+    public static double redLowX = Field.RED_HIVE_X, redLowY = Field.LOW_CELL_Y;
+    public static double blueHighX = Field.BLUE_HIVE_X, blueHighY = Field.HIGH_CELL_Y;
+    public static double blueLowX = Field.BLUE_HIVE_X, blueLowY = Field.LOW_CELL_Y;
     public static double sideSwitchY = Field.CENTER;
     /** The robot must cross this far past the line before the target switches, so it doesn't flicker on the line. */
     public static double sideSwitchHysteresisIn = 3;
