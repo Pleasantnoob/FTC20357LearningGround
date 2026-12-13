@@ -9,7 +9,7 @@ public abstract class SetupProcedure extends Procedure {
     }
 
     protected <T> T step(SetupOpMode<T> op) throws InterruptedException {
-        confirmation(op.title, op.instructions + " Press OK and it starts.");
+        confirmation(op.title, op.instructions + " Press Continue and it starts.");
         return runOpMode(op);
     }
 }

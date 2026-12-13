@@ -4,7 +4,7 @@ import com.pedropathing.tuning.autotune.TuningOpMode;
 
 /**
  * A setup step that keeps its instructions. The Pedro tuner page only shows a running step's
- * NAME, never its description, so SetupProcedure.step() shows the instructions in an OK box first.
+ * NAME, never its description, so SetupProcedure.step() shows the instructions first (with a Continue button).
  */
 public abstract class SetupOpMode<T> extends TuningOpMode<T> {
     final String title, instructions;
