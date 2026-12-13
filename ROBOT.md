@@ -1,0 +1,111 @@
+# Robot facts sheet
+
+One page for everything about this robot that code depends on: directions, wiring names, the field,
+setup order, what's tuned, and the things that are easy to get wrong. **Keep it current**: when
+something is checked on the robot, write the date next to it.
+
+Code homes: hardware names and directions in `TeamCode/.../RobotMap.java`, field numbers in
+`Utility/Field.java`, Pedro / odometry numbers in `pedro/Constants.java`.
+
+---
+
+## Directions
+
+| What | Convention |
+|---|---|
+| Robot **forward** | the intake side. Robot frame +x |
+| Robot **left** | the robot's own left, as if you sat on it facing forward. Robot frame +y |
+| **Heading** | counterclockwise seen from above is +. 0 = facing field +x |
+| **Field frame** | Pedro visualizer frame. Stand where the **audience** is: they're along the bottom wall. (0, 0) = bottom-left corner = tile A1 = **red garden**. +x = right, toward the blue alliance wall. +y = away from the audience |
+| Red drivers | stand outside the left wall (x = 0), look toward +x. Red robots start at heading **0** |
+| Blue drivers | stand outside the right wall, look toward −x. Blue robots start at heading **180** |
+| Other alliance's pose | rotate 180° about the center: x → 141.5 − x, y → 141.5 − y, heading + 180. **Never mirror** |
+| Gamepad sticks | stick UP gives a **negative** `left_stick_y`. Stick right = + x |
+| `Drivetrain.updateDriveMotorPowers(vertical, turn, strafe)` | vertical **negative** = forward, turn **+** = clockwise, strafe **+** = right |
+| Drive motors | +power on each = that wheel rolls the robot forward (directions in RobotMap) |
+| Intake / transfer | +power = balls go in / up toward the shooter |
+| Shooter | +power = shoots out. Its encoder reads backwards (`Shooter.ENCODER_REVERSED`) |
+| Turret | two Axons on one gear, both turn the same way. Never reverse one (they fight) |
+
+## Hardware config names (must match the Driver Station config)
+
+| Device | Name | Port / bus |
+|---|---|---|
+| Drive | `lf_motor`, `lb_motor`, `rf_motor`, `rb_motor` | Control Hub motors |
+| Intake / transfer | `intake_motor`, `transfer_motor` | |
+| Flywheel | `shooter_motor` | |
+| Turret | `left_turret_servo`, `right_turret_servo` (+ optional analog `turretEncoder`) | Control Hub servo 0 / 1 |
+| Hood / gate | `hood_servo`, `gate_servo` | |
+| Flower ramp | `left_matchLoader_servo`, `right_matchLoader_servo` | |
+| Odometry | `pinpoint` (goBILDA Pinpoint) | I2C |
+| Camera | `limelight` (Limelight 3A) | USB |
+
+Fill in the port column as things get wired. The names live in `RobotMap.java`.
+
+## Field (all in `Utility/Field.java`, sources marked there)
+
+- Field 141.5 in wall to wall (6 × 6 tiles, one tile 23.58 in). Center (70.75, 70.75).
+- HIVES: red pivot x 58.0, blue x 83.5. Each see-saw runs along y. CELL centers y 86.19 (far from the audience) and 55.31 (audience side). Pivot 43.95 in up, up-cell opening 53.5 to 65.6 in up.
+- Match start: the red HIVE's audience-side (low-y) cell is up, the blue HIVE's far-side (high-y) cell is up.
+- AprilTags are under each cell, facing down: 30–33 red far, 34–37 red audience, 38–41 blue audience, 42–45 blue far.
+- Gardens: red along the audience wall at x 0–23, blue along the far wall at x 118.5–141.5.
+- Loading zones (11 in deep): red on the red wall at y 94.3–117.9, blue on the blue wall at y 23.6–47.2.
+- Flowers, one per wall, centered on tile seams: red wall y 47.2, blue wall y 94.3, audience wall x 94.3, far wall x 47.2.
+
+## Setup order (do them in order; each needs the ones before it)
+
+Tools: the Pedro tuner page `192.168.43.1:10158` (step-by-step setup), FTC Dashboard `192.168.43.1:8080/dash`.
+
+| # | Step | Where | Status |
+|---|---|---|---|
+| 0 | Config names match the table above | Driver Station | |
+| 1 | Drive motor directions | Tuner page: **Mecanum Tuner** | done 2026-12-10 (old drive) |
+| 2 | Odometry: pod directions, distance, motors agree, heading sign, pod offsets | Tuner page: **1. Odometry setup** | to do on the new robot |
+| 3 | Field check: start at a known spot, drive, compare the dashboard | MainDrive + dashboard | |
+| 4 | Intake, then transfer: each alone, then together | *next to build* | |
+| 5 | Turret: center button (middle of range = facing forward), each servo alone, then both | *next to build* | |
+| 6 | Shooter: direction, RPM sign, kS / kV / kP | TuningStation "1 Flywheel" | |
+| 7 | Limelight: pipeline, sees tags, camera position | *next to build* (LimelightTest for now) | |
+| 8 | Foresight (Pedro speed / braking). **Changes with weight**, so last | Tuner page: **Foresight Tuner** | redo when weight is close to final |
+
+Odometry (step 2) depends only on where the pods are mounted, not on weight. Redo it only if a pod is moved.
+
+## Tuned values
+
+| What | Where | Status |
+|---|---|---|
+| Pod directions / offsets | `pedro/Constants.java` | X FORWARD, Y REVERSED, offsets −0.889 / −5.185 (2026-12-12). **Y direction unconfirmed**, see below |
+| Foresight | `pedro/Constants.java` | old robot weight (2026-12-12) |
+| Flywheel kS / kV / kP | `Subsystems/Shooter.java` | fitted 2026-12-12 |
+| Match loader | `MatchLoader.java` | left 0.58 / 0.82, right 0.05 / 0.30 (stowed / deployed) |
+| Turret center / range | `Subsystems/Turret.java` | not tuned |
+| Hood / gate | `TurretHood.java`, `TurretGate.java` | not tuned |
+
+---
+
+## Hard to get right
+
+Things that went wrong before or are easy to get backwards, for people and for the AI helping. Before
+trusting one of these, **check it on the robot** with the step listed.
+
+1. **Strafe (Y) pod direction and its offset sign go together.** A spin test can't tell "pod in front,
+   FORWARD" from "pod behind, REVERSED". On 2026-12-12 Pedro's Pinpoint Tuner said FORWARD, then
+   TeleOp looked mirrored left/right and it was switched to REVERSED with the offset sign flipped.
+   The drivers said that looked better, but it was never confirmed with a measured push.
+   *Check:* Odometry setup step 2 (push left two tiles, y must go up).
+2. **"Left" means the robot's left**, not the driver's. A blue driver faces the other way, so their left is the field's right.
+3. **Field-centric depends on alliance:** red drivers look along +x (heading 0), blue along −x (180). It's in `Drivetrain.RED/BLUE_DRIVER_HEADING_DEG`.
+4. **The dashboard field picture can be drawn rotated.** It doesn't mean the pose is wrong. `DashboardField.VIEW` = DRIVER turns the picture to match each alliance's view; PEDRO shows the visualizer frame.
+5. **Other alliance = rotate 180°, never mirror.** The BioBuzz field only has rotational symmetry, so a mirror swaps the robot's left and right. That includes the visualizer's mirror button.
+6. **Sign flips in the drive math:** stick up is negative, drive +turn is clockwise, but heading + is counterclockwise. The aim and heading-hold code negate on purpose; read the comment before changing a sign.
+7. **Don't use the Pedro visualizer's hive / cell positions.** They didn't match the manual. Use `Utility/Field.java`.
+8. **Where to aim in the tipped-up cell isn't known.** The opening is tipped 30°, so its center isn't over the cell center, and the manual doesn't give the number. We aim at the cell centers for now. *Check:* on a real field, or in the official CAD.
+9. **Field is 141.5 in, not 144.** The manual says about 144; the visualizer and real fields are about 141.5 inside the walls.
+10. **Pinpoint dropouts.** When the hub or the Pinpoint's I2C cable glitches, a read comes back as 0, 0, 0, and on blue that flips the aim. `PinpointGuard` covers short ones. The real fix is the cable (log: `I2C_TIMEOUT_SDA_STUCK`) and power wiring.
+11. **The Pinpoint recalibrates its gyro at INIT.** Keep the robot still while INIT runs, or the heading drifts.
+12. **Pedro (Ivy) starts a path the moment it's scheduled.** If the INIT loop calls `follower.update()`, the robot drives before START. Schedule paths after START. Also `holdEnd` makes a path hold its end point forever; set it false to stop there.
+13. **Nothing moves before START.** Servos included (the turret lock happens in `robot.start()`).
+14. **Turret servos: same direction, Axon loss-of-signal = Release.** Reversing one, or Hold, makes them fight.
+15. **Shooter encoder reads backwards** (`Shooter.ENCODER_REVERSED = true`).
+
+Add to this list whenever something turns out backwards.
