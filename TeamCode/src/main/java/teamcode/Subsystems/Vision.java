@@ -82,10 +82,16 @@ public class Vision {
     public static int CONFIRM_FRAMES = 3;
     /**
      * Which field half each CELL is on, for the turret targets (Turret.redHighX etc. split at
-     * y = 70.75). PLACEHOLDER: true = the far-from-audience CELL is the high-y one. Check it on
-     * the field with LimelightTest.
+     * y = 70.75). true: the far-from-audience CELL is the high-y one. That follows from our field
+     * frame (audience along y = 0) and the manual's tag list; see Utility/Field.java.
      */
     public static boolean FAR_CELL_IS_HIGH_Y = true;
+
+    // ---------------- Camera mount (from "4. Limelight setup" on the tuner page) ----------------
+    // Robot frame: forward / left from the robot's center of rotation, up from the floor.
+    // Pitch: + = tilted UP. Yaw: + = turned LEFT (counterclockwise). PLACEHOLDERS until measured.
+    public static double CAMERA_FORWARD_IN = 0, CAMERA_LEFT_IN = 0, CAMERA_UP_IN = 0;
+    public static double CAMERA_PITCH_DEG = 0, CAMERA_YAW_DEG = 0;
 
     private final HardwareMap hardwareMap;
     private Limelight3A limelight;

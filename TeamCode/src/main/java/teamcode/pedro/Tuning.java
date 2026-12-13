@@ -8,18 +8,36 @@ import com.pedropathing.tuning.autotune.Tuner;
 
 import teamcode.pedro.procedures.ForesightTuner;
 import teamcode.pedro.procedures.MecanumTuner;
+import teamcode.pedro.procedures.IntakeSetup;
+import teamcode.pedro.procedures.LimelightSetup;
 import teamcode.pedro.procedures.OdometrySetup;
+import teamcode.pedro.procedures.TurretSetup;
 import teamcode.pedro.procedures.PinpointTuner;
 import teamcode.pedro.procedures.Tests;
 
 public class Tuning {
     // Tuners show up on the Pedro tuner page (192.168.43.1:10158).
-    // Robot setup order: Mecanum Tuner (motor directions) -> 1. Odometry setup -> Foresight Tuner
-    // (Foresight changes with robot weight, so redo it when the weight is close to final).
+    // Robot setup order (ROBOT.md): Mecanum Tuner (motor directions) -> 1. Odometry -> 2. Intake +
+    // transfer -> 3. Turret -> 4. Limelight -> Foresight Tuner last (it changes with robot weight).
 
     @Tuner
     public static Procedure odometrySetup() {
         return new OdometrySetup();
+    }
+
+    @Tuner
+    public static Procedure intakeSetup() {
+        return new IntakeSetup();
+    }
+
+    @Tuner
+    public static Procedure turretSetup() {
+        return new TurretSetup();
+    }
+
+    @Tuner
+    public static Procedure limelightSetup() {
+        return new LimelightSetup();
     }
 
     @Tuner

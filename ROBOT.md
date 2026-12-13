@@ -54,7 +54,7 @@ Fill in the port column as things get wired. The names live in `RobotMap.java`.
 
 ## Setup order (do them in order; each needs the ones before it)
 
-Tools: the Pedro tuner page `192.168.43.1:10158` (step-by-step setup), FTC Dashboard `192.168.43.1:8080/dash`.
+Tools: the **Pedro tuner page** `192.168.43.1:10158`: a web page the robot serves, separate from FTC Dashboard. Open it in a browser with the laptop on the robot's Wi-Fi. Pick a step, follow the instructions, press start and stop on the page, and answer the questions. Each step ends with PASS / FAIL lines and a code box to copy into the code. Live numbers also show on the Driver Station while a step runs. FTC Dashboard is `192.168.43.1:8080/dash`.
 
 | # | Step | Where | Status |
 |---|---|---|---|
@@ -62,10 +62,10 @@ Tools: the Pedro tuner page `192.168.43.1:10158` (step-by-step setup), FTC Dashb
 | 1 | Drive motor directions | Tuner page: **Mecanum Tuner** | done 2026-12-10 (old drive) |
 | 2 | Odometry: pod directions, distance, motors agree, heading sign, pod offsets | Tuner page: **1. Odometry setup** | to do on the new robot |
 | 3 | Field check: start at a known spot, drive, compare the dashboard | MainDrive + dashboard | |
-| 4 | Intake, then transfer: each alone, then together | *next to build* | |
-| 5 | Turret: center button (middle of range = facing forward), each servo alone, then both | *next to build* | |
+| 4 | Intake, then transfer: each alone (directions), then together (current when empty and when full) | Tuner page: **2. Intake + transfer setup** | |
+| 5 | Turret: each servo alone (direction), center (middle of range = facing forward), right-servo offset, both together (no fighting), range | Tuner page: **3. Turret setup** | |
 | 6 | Shooter: direction, RPM sign, kS / kV / kP | TuningStation "1 Flywheel" | |
-| 7 | Limelight: pipeline, sees tags, camera position | *next to build* (LimelightTest for now) | |
+| 7 | Limelight: pipeline, connection, which cells it sees from the shooting spot, camera mount | Tuner page: **4. Limelight setup** | |
 | 8 | Foresight (Pedro speed / braking). **Changes with weight**, so last | Tuner page: **Foresight Tuner** | redo when weight is close to final |
 
 Odometry (step 2) depends only on where the pods are mounted, not on weight. Redo it only if a pod is moved.
@@ -107,5 +107,9 @@ trusting one of these, **check it on the robot** with the step listed.
 13. **Nothing moves before START.** Servos included (the turret lock happens in `robot.start()`).
 14. **Turret servos: same direction, Axon loss-of-signal = Release.** Reversing one, or Hold, makes them fight.
 15. **Shooter encoder reads backwards** (`Shooter.ENCODER_REVERSED = true`).
+
+16. **Turret + degrees = counterclockwise (left).** Whether "servo position up" turns it left or right depends on how the servos are mounted; `Turret.invertDirection` fixes it. *Check:* Turret setup steps 1-2.
+17. **Does the Limelight see the UP cells' tags or the DOWN cells'?** The tags are under the cells facing down, so it depends on camera height and angle. `Vision` assumes seen = up. *Check:* Limelight setup step 3, from the shooting spot.
+18. **Far-from-audience cells are the high-y ones** (`Vision.FAR_CELL_IS_HIGH_Y = true`). This follows from our frame (audience along y = 0) and the manual's tag list, so it isn't a guess anymore.
 
 Add to this list whenever something turns out backwards.
