@@ -2,8 +2,6 @@ package teamcode.pedro.procedures;
 
 import com.pedropathing.tuning.autotune.DisplayName;
 import com.pedropathing.tuning.autotune.Inputs;
-import com.pedropathing.tuning.autotune.Procedure;
-import com.pedropathing.tuning.autotune.TuningOpMode;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.RobotLog;
@@ -22,7 +20,7 @@ import teamcode.RobotMap;
  *   4. Both together, jammed full: peak current -> the stall limits for "intake is full".
  * Directions use RobotMap.INTAKE_DIR / TRANSFER_DIR as they are in the code right now.
  */
-public class IntakeSetup extends Procedure {
+public class IntakeSetup extends SetupProcedure {
     enum Went {
         @DisplayName("Pulled IN / moved UP (correct)") CORRECT,
         @DisplayName("Pushed OUT / moved DOWN (backwards)") BACKWARDS,
@@ -43,14 +41,14 @@ public class IntakeSetup extends Procedure {
         awaitInputs(pw);
 
         // 1. intake
-        double[] intake = runOpMode(new MotorRun("Intake alone", "Runs the intake. Watch which way it spins.",
+        double[] intake = step(new MotorRun("Intake alone", "Runs the intake. Watch which way it spins.",
                 power.get(), 0, seconds.get()));
         Went intakeWent = ask("Intake", "Which way did the intake go?");
         result("1 intake", verdict(intakeWent, "INTAKE_DIR", RobotMap.INTAKE_DIR));
         result("1 intake current", amps(intake[0]) + " at power " + power.get());
 
         // 2. transfer
-        double[] transfer = runOpMode(new MotorRun("Transfer alone", "Runs the transfer. Watch which way it moves.",
+        double[] transfer = step(new MotorRun("Transfer alone", "Runs the transfer. Watch which way it moves.",
                 0, power.get(), seconds.get()));
         Went transferWent = ask("Transfer", "Which way did the transfer go?");
         result("2 transfer", verdict(transferWent, "TRANSFER_DIR", RobotMap.TRANSFER_DIR));
@@ -61,14 +59,14 @@ public class IntakeSetup extends Procedure {
         }
 
         // 3. both, empty, full power (what matches use)
-        double[] free = runOpMode(new MotorRun("Both, empty", "Runs both at full power with no balls. "
+        double[] free = step(new MotorRun("Both, empty", "Runs both at full power with no balls. "
                 + "This is the normal current while collecting.", 1, 1, 2));
         result("3 free-running current", "intake " + amps(free[0]) + ", transfer " + amps(free[1]));
 
         // 4. both, jammed
         confirmation("Jam test", "Close the gate (or block the top) and load balls until it's FULL (4 balls). "
                 + "The next step runs both at full power for 2 s so the rollers push against the balls.");
-        double[] jam = runOpMode(new MotorRun("Both, full", "Runs both at full power against a full load.", 1, 1, 2));
+        double[] jam = step(new MotorRun("Both, full", "Runs both at full power against a full load.", 1, 1, 2));
         result("4 jammed current", "intake " + amps(jam[0]) + ", transfer " + amps(jam[1]));
 
         // Stall limit halfway between free-running and jammed (needs a clear gap to work).
@@ -107,7 +105,7 @@ public class IntakeSetup extends Procedure {
      * Runs the intake / transfer at the given powers for some seconds (directions from RobotMap).
      * Returns {intake peak amps, transfer peak amps}, ignoring the first 0.3 s (start-up spike).
      */
-    static class MotorRun extends TuningOpMode<double[]> {
+    static class MotorRun extends SetupOpMode<double[]> {
         final double intakePower, transferPower, seconds;
 
         MotorRun(String name, String description, double intakePower, double transferPower, double seconds) {

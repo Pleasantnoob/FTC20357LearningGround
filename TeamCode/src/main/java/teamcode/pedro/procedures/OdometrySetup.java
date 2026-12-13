@@ -4,8 +4,6 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.pedropathing.tuning.autotune.DisplayName;
 import com.pedropathing.tuning.autotune.Inputs;
-import com.pedropathing.tuning.autotune.Procedure;
-import com.pedropathing.tuning.autotune.TuningOpMode;
 import com.qualcomm.robotcore.util.RobotLog;
 
 import java.util.Locale;
@@ -25,13 +23,13 @@ import teamcode.pedro.Constants;
  *   3. Motors drive forward/left -> odometry must agree with the drive motors.
  *   4. Motors spin clockwise     -> heading must go DOWN (counterclockwise is +), and the
  *                                   position must stay put (if not, new pod offsets are shown).
- *   5. Field position            -> start at a measured spot on the field, push one tile forward
- *                                   and one tile left, and the FIELD position must match the spot
- *                                   you're on (red or blue, so blue's rotated frame is checked too).
+ *   5. Field position            -> start in one corner of our alliance wall, push it along the
+ *                                   wall into the other corner, and the FIELD position must match
+ *                                   (red or blue, so blue's rotated frame is checked too).
  * Every step says PASS or what to change. Distances don't depend on robot weight, only on where
  * the pods are mounted, so this can be done any time the pods don't move.
  */
-public class OdometrySetup extends Procedure {
+public class OdometrySetup extends SetupProcedure {
     public OdometrySetup() {
         super("1. Odometry setup",
                 "Checks the odometry config in the code: directions, distance, heading sign and pod offsets.");
@@ -52,9 +50,9 @@ public class OdometrySetup extends Procedure {
         double d = distance.get();
 
         // 1. forward
-        Pose fwd = runOpMode(new PushStep("Push FORWARD",
-                "Line the robot up on a tile seam. START, push it straight FORWARD (intake first) "
-                        + fmt(d) + " in, then stop."));
+        Pose fwd = step(new PushStep("Push FORWARD",
+                "Line the robot up on a tile seam. Then push it straight FORWARD (intake first) "
+                        + fmt(d) + " in and press Stop."));
         boolean fwdSign = fwd.x() > 0;
         double fwdScale = Math.abs(fwd.x()) / d;
         result("1 forward: x moved", fmt(fwd.x()) + " in (want +" + fmt(d) + ")");
@@ -64,8 +62,8 @@ public class OdometrySetup extends Procedure {
                 : "PASS");
 
         // 2. left
-        Pose left = runOpMode(new PushStep("Push LEFT",
-                "START, push the robot straight to ITS OWN LEFT " + fmt(d) + " in (don't turn it), then stop."));
+        Pose left = step(new PushStep("Push LEFT",
+                "Push the robot straight to ITS OWN LEFT " + fmt(d) + " in (don't turn it) and press Stop."));
         boolean leftSign = left.y() > 0;
         double leftScale = Math.abs(left.y()) / d;
         result("2 left: y moved", fmt(left.y()) + " in (want +" + fmt(d) + ")");
@@ -81,9 +79,7 @@ public class OdometrySetup extends Procedure {
         }
 
         // 3. motors vs odometry
-        confirmation("Motor check", "Clear about 3 ft around the robot. The next step drives it forward a "
-                + "little, then left a little, on its own.");
-        Pose[] moved = runOpMode(new DriveStep());
+        Pose[] moved = step(new DriveStep());
         result("3 motors forward: x moved", fmt(moved[0].x()) + " in (want +)");
         result("3 motors left: y moved", fmt(moved[1].y()) + " in (want +)");
         String motors = moved[0].x() <= 0.5 ? "FAIL: driving forward didn't raise x. Check the drive motor directions in RobotMap (Mecanum Tuner)."
@@ -96,7 +92,7 @@ public class OdometrySetup extends Procedure {
         Inputs.Field<Double> turns = spinIn.d("Turns").withDefault(3.0);
         Inputs.Field<Double> power = spinIn.d("Power").withDefault(0.3);
         awaitInputs(spinIn);
-        double[] spin = runOpMode(new SpinStep(turns.get(), power.get()));
+        double[] spin = step(new SpinStep(turns.get(), power.get()));
         double turnedDeg = spin[0], dx = spin[1], dy = spin[2], radius = Math.hypot(dx, dy);
         result("4 heading while turning clockwise", fmt(turnedDeg) + " deg (want negative)");
         result("4 heading sign", turnedDeg < 0 ? "PASS" : "FAIL: clockwise read as +. The Pinpoint is upside down "
@@ -125,30 +121,38 @@ public class OdometrySetup extends Procedure {
     }
 
     /**
-     * Start: robot's back flat against our alliance wall, its center on a tile seam, facing the
-     * field (red heading 0, blue 180). Push it one tile forward, then one tile to its own left.
-     * Red uses seam 1 (y = 1 tile) and ends at (back + 1 tile, 2 tiles); blue is the same spot
-     * rotated 180 deg. Both stay clear of the hive frame, the flowers and the loading zones.
+     * Corner to corner, so both spots are exact without measuring on the tiles. Start: robot in
+     * the corner on its RIGHT, back flat on our alliance wall, right side flat on the side wall,
+     * facing the field (red heading 0, blue 180). Push it along our wall (around the flower on
+     * that wall) into the other corner of the same wall: back on our wall, LEFT side on the side
+     * wall. Red: (back, right) -> (back, 141.5 - left). Blue is the same rotated 180 deg.
+     * The heading shouldn't change, so the full field length checks y and heading together.
      */
     private void fieldCheck() throws InterruptedException {
         Inputs in = inputs("Field position", "Checks that odometry knows where the robot is ON THE FIELD. "
-                + "Measure from the robot's BACK face to its center of rotation (the odometry center).");
+                + "Measure from each face of the robot to its center of rotation (the odometry center), "
+                + "outermost part of that face (bumper, plate) since that's what touches the wall.");
         Inputs.Field<Alliance> alliance = in.e("Alliance side", Alliance.class).withDefault(Alliance.RED);
         Inputs.Field<Double> back = in.d("Back face to center (in)").withDefault(9.0);
+        Inputs.Field<Double> right = in.d("Right side to center (in)").withDefault(9.0);
+        Inputs.Field<Double> left = in.d("Left side to center (in)").withDefault(9.0);
         awaitInputs(in);
         boolean blue = alliance.get() == Alliance.BLUE;
-        double b = back.get(), t = Field.TILE;
+        double b = back.get();
         // red numbers, then rotate 180 deg for blue
-        double sx = b, sy = t, ex = b + t, ey = 2 * t, h = 0;
+        double sx = b, sy = right.get(), ex = b, ey = Field.SIZE - left.get(), h = 0;
         if (blue) {
             sx = Field.rotX(sx); sy = Field.rotY(sy); ex = Field.rotX(ex); ey = Field.rotY(ey); h = Math.PI;
         }
-        String startSeam = blue ? "seam 5 (the one 1 tile from the far wall)" : "seam 1 (the one 1 tile from the audience wall)";
-        Pose end = runOpMode(new FieldStep(new Pose(sx, sy, h), ex, ey,
-                "Put the robot's BACK flat against the " + (blue ? "BLUE" : "RED") + " wall, its center on tile "
-                        + startSeam + ", facing into the field. START, then push it exactly ONE tile forward and "
-                        + "ONE tile to its own LEFT, so its center is on the next tile corner. Stop. "
-                        + "Watch FTC Dashboard: the robot should end on the green ring."));
+        String wall = blue ? "BLUE" : "RED";
+        String startCorner = blue ? "the far corner (away from the audience)" : "the audience corner";
+        String endCorner = blue ? "the audience corner" : "the far corner (away from the audience)";
+        Pose end = step(new FieldStep(new Pose(sx, sy, h), ex, ey,
+                "Put the robot in " + startCorner + " of the " + wall + " wall: BACK flat on the " + wall
+                        + " wall, RIGHT side flat on the side wall, facing into the field. Then push it "
+                        + "along the " + wall + " wall (go around the flower on that wall) into " + endCorner
+                        + ": BACK flat on the " + wall + " wall, LEFT side flat on the side wall. Don't turn it. "
+                        + "Press Stop. Watch FTC Dashboard: the robot should end on the green ring."));
         double err = Math.hypot(end.x() - ex, end.y() - ey);
         double headErr = Math.toDegrees(Math.atan2(Math.sin(end.heading() - h), Math.cos(end.heading() - h)));
         result("5 field: started at", "(" + fmt(sx) + ", " + fmt(sy) + ") heading " + fmt(Math.toDegrees(h)));
@@ -160,13 +164,13 @@ public class OdometrySetup extends Procedure {
         result("5 field", err < 2 && Math.abs(headErr) < 3 ? "PASS: off by " + fmt(err) + " in, heading " + fmt(headErr) + " deg"
                 : "CHECK: off by " + fmt(err) + " in (mostly " + why + "), heading " + fmt(headErr) + " deg. "
                 + "If it went the WRONG WAY, a direction is flipped (steps 1-2). If it's just short or long, "
-                + "re-check the back-to-center number and the push.");
+                + "re-check the face-to-center numbers and that both faces are flat on the walls.");
         RobotLog.ii("OdometrySetup", String.format(Locale.US, "field %s start %.1f,%.1f want %.1f,%.1f got %.1f,%.1f,%.1f err %.2f",
                 alliance.get(), sx, sy, ex, ey, end.x(), end.y(), Math.toDegrees(end.heading()), err));
     }
 
     /** Odometry starts at a field pose; shows it live on the dashboard against the expected spot. */
-    static class FieldStep extends TuningOpMode<Pose> {
+    static class FieldStep extends SetupOpMode<Pose> {
         final Pose start;
         final double ex, ey;
 
@@ -206,7 +210,7 @@ public class OdometrySetup extends Procedure {
     }
 
     /** Push by hand, stop: returns how far it moved. */
-    static class PushStep extends TuningOpMode<Pose> {
+    static class PushStep extends SetupOpMode<Pose> {
         PushStep(String name, String description) { super(name, description, true); }
 
         @Override
@@ -226,10 +230,11 @@ public class OdometrySetup extends Procedure {
     }
 
     /** Drives forward, then left, at low power: returns the two moves. */
-    static class DriveStep extends TuningOpMode<Pose[]> {
+    static class DriveStep extends SetupOpMode<Pose[]> {
         static final double POWER = 0.3, SECONDS = 0.6;
 
-        DriveStep() { super("Motors drive forward, then left", "Drives a short way forward, then a short way left.", false); }
+        DriveStep() { super("Motors drive forward, then left", "Clear about 3 ft around the robot. It drives forward a "
+                + "little, then left a little, on its own.", false); }
 
         @Override
         protected Pose[] runTuningOpMode() {
@@ -260,7 +265,7 @@ public class OdometrySetup extends Procedure {
      * center sits from the real center of rotation (robot frame), from a least-squares fit of
      * measured = (R(heading) - I) d over the whole spin.
      */
-    static class SpinStep extends TuningOpMode<double[]> {
+    static class SpinStep extends SetupOpMode<double[]> {
         final double turns, power;
 
         SpinStep(double turns, double power) {

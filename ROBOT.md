@@ -60,7 +60,7 @@ Tools: the **Pedro tuner page** `192.168.43.1:10158`: a web page the robot serve
 |---|---|---|---|
 | 0 | Config names match the table above | Driver Station | |
 | 1 | Drive motor directions | Tuner page: **Mecanum Tuner** | done 2026-12-10 (old drive) |
-| 2 | Odometry: pod directions, distance, motors agree, heading sign, pod offsets, **field position** (start against the alliance wall on a tile seam, push one tile forward + one left, compare to where it really is; run it once for red and once for blue) | Tuner page: **1. Odometry setup** | to do on the new robot |
+| 2 | Odometry: pod directions, distance, motors agree, heading sign, pod offsets, **field position** (start in one corner of the alliance wall, push it along the wall into the other corner, compare to where it really is; run it once for red and once for blue) | Tuner page: **1. Odometry setup** | to do on the new robot |
 | 3 | Field check while driving: drive around in MainDrive, the dashboard robot should match the real one | MainDrive + dashboard | |
 | 4 | Intake, then transfer: each alone (directions), then together (current when empty and when full) | Tuner page: **2. Intake + transfer setup** | |
 | 5 | Turret: each servo alone (direction), center (middle of range = facing forward), right-servo offset, both together (no fighting), range | Tuner page: **3. Turret setup** | |

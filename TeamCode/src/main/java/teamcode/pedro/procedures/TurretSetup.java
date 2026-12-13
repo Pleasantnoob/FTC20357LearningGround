@@ -2,8 +2,6 @@ package teamcode.pedro.procedures;
 
 import com.pedropathing.tuning.autotune.DisplayName;
 import com.pedropathing.tuning.autotune.Inputs;
-import com.pedropathing.tuning.autotune.Procedure;
-import com.pedropathing.tuning.autotune.TuningOpMode;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.util.RobotLog;
 
@@ -26,7 +24,7 @@ import teamcode.Subsystems.Turret;
  * Uses Turret's own write path (same PWM range, same reverseRight), so what you see is what
  * MainDrive will do.
  */
-public class TurretSetup extends Procedure {
+public class TurretSetup extends SetupProcedure {
     enum Turn {
         @DisplayName("Counterclockwise (turret turned LEFT, seen from above)") CCW,
         @DisplayName("Clockwise (turned RIGHT)") CW,
@@ -61,11 +59,11 @@ public class TurretSetup extends Procedure {
         double range = Math.abs(Turret.servoRangeDeg == 0 ? 355 : Turret.servoRangeDeg);
 
         // 1. left alone: which way does + position turn it?
-        runOpMode(new Hold("Left servo alone", "Left servo moves from center to center + " + STEP
+        step(new Hold("Left servo alone", "Left servo moves from center to center + " + STEP
                 + ". Right servo stays limp. Watch which way the turret turns.", true, false, center, center + STEP, 0));
         Turn left = askTurn("Left servo", "When the left servo's position went UP, the turret turned:");
         // 2. right alone, same move
-        runOpMode(new Hold("Right servo alone", "Same move with the RIGHT servo; left stays limp.",
+        step(new Hold("Right servo alone", "Same move with the RIGHT servo; left stays limp.",
                 false, true, center, center + STEP, 0));
         Turn right = askTurn("Right servo", "When the right servo's position went UP, the turret turned:");
 
@@ -84,7 +82,7 @@ public class TurretSetup extends Procedure {
 
         // 3. center with the left servo alone
         for (int i = 0; i < 8; i++) {
-            runOpMode(new Hold("Center (left servo)", "Left servo holds " + f3(center)
+            step(new Hold("Center (left servo)", "Left servo holds " + f3(center)
                     + ". Right stays limp. The turret should point straight FORWARD.", true, false, center, center, 0));
             Inputs in = inputs("Is it forward?", "How many degrees off forward is the turret? 0 = forward. "
                     + "If it's way off (more than ~20 deg), loosen the turret gear and re-mesh it so it faces forward "
@@ -101,7 +99,7 @@ public class TurretSetup extends Procedure {
                 ? "  (far from 0.5: re-meshing the gear would give more travel one way)" : ""));
 
         // 4. right alone at center: how far off is it?
-        runOpMode(new Hold("Center (right servo)", "Now the RIGHT servo alone holds " + f3(center)
+        step(new Hold("Center (right servo)", "Now the RIGHT servo alone holds " + f3(center)
                 + ". Left limp. How far is it from forward?", false, true, center, center, 0));
         Inputs in4 = inputs("Right servo offset", "Degrees off forward with the right servo holding center (0 = forward).");
         Inputs.Field<Double> off4 = in4.d("Degrees off").withDefault(0.0);
@@ -112,11 +110,11 @@ public class TurretSetup extends Procedure {
         result("4 rightOffsetPos", f3(rightOffset));
 
         // 5. both together
-        double[] alone = runOpMode(new Hold("Left alone (current baseline)", "Left servo holds center, for a current baseline.",
+        double[] alone = step(new Hold("Left alone (current baseline)", "Left servo holds center, for a current baseline.",
                 true, false, center, center, 0));
         double[] both = new double[]{0};
         for (int i = 0; i < 6; i++) {
-            both = runOpMode(new Hold("Both together", "Both servos hold center (right gets the offset). "
+            both = step(new Hold("Both together", "Both servos hold center (right gets the offset). "
                     + "Listen: they should be quiet.", true, true, center, center, rightOffset));
             Inputs in5 = inputs("Both servos", String.format(Locale.US,
                     "Hub current: left alone %.2f A, both %.2f A. A big jump or buzzing = fighting.", alone[0], both[0]));
@@ -135,7 +133,7 @@ public class TurretSetup extends Procedure {
         awaitInputs(in6);
         double newRange = range;
         if (doRange.get()) {
-            runOpMode(new Hold("Range test", "Both servos move a quarter of their range. Measure the angle turned.",
+            step(new Hold("Range test", "Both servos move a quarter of their range. Measure the angle turned.",
                     true, true, center, center + 0.25 * (invert ? -1 : 1), rightOffset));
             Inputs in7 = inputs("Measured angle", "Degrees the turret turned.");
             Inputs.Field<Double> measured = in7.d("Degrees").withDefault(range / 4);
@@ -165,12 +163,12 @@ public class TurretSetup extends Procedure {
      * Powers the chosen servo(s), writes `from`, then `to` after 1 s, and holds until stopped.
      * Returns {average Control Hub current while holding `to`}.
      */
-    static class Hold extends TuningOpMode<double[]> {
+    static class Hold extends SetupOpMode<double[]> {
         final boolean left, right;
         final double from, to, rightOffset;
 
         Hold(String name, String description, boolean left, boolean right, double from, double to, double rightOffset) {
-            super(name, description + " Stop when you've seen it.", true);
+            super(name, description + " Press Stop on this page when you've seen it.", true);
             this.left = left;
             this.right = right;
             this.from = from;

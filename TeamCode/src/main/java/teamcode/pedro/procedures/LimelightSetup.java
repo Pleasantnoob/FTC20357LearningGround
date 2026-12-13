@@ -2,8 +2,6 @@ package teamcode.pedro.procedures;
 
 import com.pedropathing.tuning.autotune.DisplayName;
 import com.pedropathing.tuning.autotune.Inputs;
-import com.pedropathing.tuning.autotune.Procedure;
-import com.pedropathing.tuning.autotune.TuningOpMode;
 import com.qualcomm.robotcore.util.RobotLog;
 
 import java.util.EnumSet;
@@ -19,7 +17,7 @@ import teamcode.Subsystems.Vision;
  *   3. From where you shoot: which CELLS it sees vs which are really up ("seen = up" check).
  *   4. Camera mount: measure and type in where the camera is on the robot.
  */
-public class LimelightSetup extends Procedure {
+public class LimelightSetup extends SetupProcedure {
     enum Up {
         @DisplayName("Audience-side cell is up") AUDIENCE,
         @DisplayName("Far-side cell is up") FAR
@@ -39,7 +37,7 @@ public class LimelightSetup extends Procedure {
         awaitInputs(pin);
 
         // 2. connection
-        Look conn = runOpMode(new Look("Connection", "Runs the Limelight for 5 s. Point it at any tag if you can.",
+        Look conn = step(new Look("Connection", "Runs the Limelight for 5 s. Point it at any tag if you can.",
                 pipeline.get(), 5));
         result("2 connection", !conn.started ? "FAIL: no 'limelight' in the robot config."
                 : conn.frames == 0 ? "FAIL: no frames. Check the USB cable and that the pipeline slot is right."
@@ -50,7 +48,7 @@ public class LimelightSetup extends Procedure {
         confirmation("Seen vs up", "Put the robot where it shoots from, facing the hives. The tags are under each cell, "
                 + "facing down. Whether the camera sees the UP cells' tags or the DOWN cells' tags depends on how "
                 + "it's mounted; this step finds out.");
-        Look shoot = runOpMode(new Look("From the shooting spot", "Runs the Limelight for 5 s.", pipeline.get(), 5));
+        Look shoot = step(new Look("From the shooting spot", "Runs the Limelight for 5 s.", pipeline.get(), 5));
         Inputs upIn = inputs("Which cells are up?", "Look at the hives: which cell is up on each?");
         Inputs.Field<Up> redUp = upIn.e("Red hive", Up.class).withDefault(Up.AUDIENCE);
         Inputs.Field<Up> blueUp = upIn.e("Blue hive", Up.class).withDefault(Up.FAR);
@@ -87,7 +85,7 @@ public class LimelightSetup extends Procedure {
     }
 
     /** Runs the Limelight for some seconds; collects frames, tag IDs and cells seen. */
-    static class Look extends TuningOpMode<Look> {
+    static class Look extends SetupOpMode<Look> {
         final int pipeline;
         final double seconds;
         boolean started;
