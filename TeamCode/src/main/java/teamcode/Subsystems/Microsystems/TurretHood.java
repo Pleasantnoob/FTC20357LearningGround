@@ -3,6 +3,7 @@ package teamcode.Subsystems.Microsystems;
 import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
@@ -12,6 +13,7 @@ import com.qualcomm.robotcore.util.Range;
  * Position = base (default or regression) + offset (gamepad 2 nudges), clipped to min/max.
  */
 @Config
+@Configurable // also editable in Panels (Configurables widget)
 public class TurretHood {
     // PLACEHOLDERS - keep min/max inside the real travel so the torque servo never stalls on a hard stop
     public static double minPos = 0.3;

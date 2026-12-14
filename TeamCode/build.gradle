@@ -59,3 +59,33 @@ dependencies {
 
 
 }
+
+// Team look for Panels (192.168.43.1:8001): copy Panels' own page out of its library at build
+// time and add our stylesheet + script (TeamCode/src/main/assets/web/biobuzz/). Done at build
+// time, not as a saved copy, because Panels' page names change with every Panels version.
+// Our assets win over the library's, so this index.html is the one the robot serves.
+def biobuzzPanelsOut = layout.buildDirectory.dir('generated/biobuzzPanels')
+def biobuzzPanelsPage = tasks.register('biobuzzPanelsPage') {
+    def outDir = biobuzzPanelsOut
+    def aars = configurations.named('debugRuntimeClasspath').get().incoming.artifactView {
+        attributes { attribute(Attribute.of('artifactType', String), 'aar') }
+        lenient(true)
+    }.artifacts
+    inputs.files(aars.artifactFiles)
+    outputs.dir(outDir)
+    doLast {
+        def aar = aars.find {
+            def id = it.id.componentIdentifier
+            id instanceof ModuleComponentIdentifier && id.group == 'com.bylazar' && id.module == 'panels'
+        }?.file
+        if (aar == null) throw new GradleException('Panels library not found (com.bylazar:panels)')
+        def html = zipTree(aar).matching { include 'assets/web/index.html' }.singleFile.text
+        def tags = '<link rel="stylesheet" href="/biobuzz/theme.css" />\n    <script src="/biobuzz/theme.js"></script>\n  </head>'
+        if (!html.contains('</head>')) throw new GradleException('Panels page changed: no </head> to add our theme to')
+        def out = outDir.get().file('web/index.html').asFile
+        out.parentFile.mkdirs()
+        out.text = html.replace('</head>', tags)
+    }
+}
+android.sourceSets.main.assets.srcDir(biobuzzPanelsOut)
+tasks.named('preBuild') { dependsOn biobuzzPanelsPage }

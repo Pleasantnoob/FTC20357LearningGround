@@ -2,6 +2,7 @@ package teamcode.OpModes.TeleOp;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
+import com.bylazar.configurables.annotations.Configurable;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
@@ -37,6 +38,7 @@ import teamcode.pedro.Constants;
  * corner (RED/BLUE_CORNER) and press Back.
  */
 @Config
+@Configurable // also editable in Panels (Configurables widget)
 @TeleOp
 public class MainDrive extends LinearOpMode {
     /**

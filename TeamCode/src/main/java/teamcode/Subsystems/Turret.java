@@ -3,6 +3,7 @@ package teamcode.Subsystems;
 import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -31,6 +32,7 @@ import teamcode.Utility.Field;
  * Everything public static can be tuned live in FTC Dashboard.
  */
 @Config
+@Configurable // also editable in Panels (Configurables widget)
 public class Turret {
     public enum AimMode { IDLE, AUTO, MANUAL, HOLD_ZERO }
 

@@ -57,7 +57,8 @@ Useful while debugging:
 - FTC SDK 12.0. Pedro Pathing 3.0.1 (core, revhub, tuning) plus Ivy commands for the autos.
 - goBILDA Pinpoint odometry.
 - FTC Dashboard (the slothboard fork) at `192.168.43.1:8080/dash`.
-- Panels (`com.bylazar:fullpanels`) at `192.168.43.1:8001`. It runs next to FTC Dashboard; `DashboardField` sends every field drawing to both.
+- Panels (`com.bylazar:fullpanels`) at `192.168.43.1:8001`. It runs next to FTC Dashboard; `DashboardField` sends every field drawing to both. `PanelsDraw` does nothing unless a browser has Panels open, so it costs the loop nothing in a match. The Driver Station OpMode "Enable/Disable Panels" turns Panels' servers off completely.
+- Team look for Panels: `TeamCode/src/main/assets/web/biobuzz/` (colors at the top of `theme.css`, logo `logo.svg`). The `biobuzzPanelsPage` task in `TeamCode/build.gradle` adds them to Panels' page at build time. Colors and logo are PLACEHOLDERS until the team sends the real ones.
 - Pedro's auto-tuner is a web page at `192.168.43.1:10158`. The tuners are registered with `@Tuner` in `pedro/Tuning.java`.
 
 ## Layout
@@ -147,7 +148,7 @@ To make the other alliance's version of an auto, rotate it 180° about the cente
 - The reset poses in MainDrive.
 
 ## Conventions
-- Tunable values are `public static` in `@Config` classes so they show up in FTC Dashboard. Dashboard edits are lost on restart, so copy final numbers into the code.
+- Tunable values are `public static` in `@Config` classes so they show up in FTC Dashboard. Add `@Configurable` next to `@Config` so they also show in Panels. Dashboard edits are lost on restart, so copy final numbers into the code.
 - Comments: short and plain. Say what a thing does and why, and mark placeholders clearly.
 - Check that it compiles before committing.
 - Ask before pushing.

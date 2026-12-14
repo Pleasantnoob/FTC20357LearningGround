@@ -4,6 +4,7 @@ import com.bylazar.field.CanvasRotation;
 import com.bylazar.field.FieldManager;
 import com.bylazar.field.FieldPresetParams;
 import com.bylazar.field.PanelsField;
+import com.bylazar.panels.Panels;
 import com.bylazar.telemetry.PanelsTelemetry;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
@@ -24,8 +25,23 @@ import teamcode.ComplexMath.Storage.PoseStorage;
 public final class PanelsDraw {
     private PanelsDraw() {}
 
-    /** Off = skip Panels entirely (if it ever causes trouble in a match). */
+    /** Off = skip Panels drawing entirely. */
     public static boolean ENABLED = true;
+
+    /**
+     * Only does any work while a browser has the Panels page open. With nobody watching (a
+     * match), every call here returns right away, so Panels costs our loop nothing. Panels' own
+     * servers run on their own threads either way; to stop those too, run "Enable/Disable
+     * Panels" from the Driver Station (it remembers the setting across restarts).
+     */
+    private static boolean watching() {
+        if (!ENABLED) return false;
+        try {
+            return Panels.INSTANCE.getClientsCount() > 0;
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
 
     private static final double K = 144.0 / Field.SIZE;
     private static final double LINE_IN = 0.8;
@@ -41,7 +57,7 @@ public final class PanelsDraw {
     }
 
     public static void robot(double x, double y, double headingRad) {
-        if (!ENABLED) return;
+        if (!watching()) return;
         try {
             FieldManager f = field();
             double r = DashboardField.ROBOT_RADIUS_IN;
@@ -56,7 +72,7 @@ public final class PanelsDraw {
 
     /** Hollow ring, e.g. where the robot should end up. */
     public static void ring(double x, double y, double radius, String color) {
-        if (!ENABLED) return;
+        if (!watching()) return;
         try {
             FieldManager f = field();
             f.setStyle("transparent", color, LINE_IN);
@@ -68,7 +84,7 @@ public final class PanelsDraw {
 
     /** Filled dot, e.g. the target. */
     public static void dot(double x, double y, double radius, String color) {
-        if (!ENABLED) return;
+        if (!watching()) return;
         try {
             FieldManager f = field();
             f.setStyle(color, color, 0.0);
@@ -79,7 +95,7 @@ public final class PanelsDraw {
     }
 
     public static void data(String key, Object value) {
-        if (!ENABLED) return;
+        if (!watching()) return;
         try {
             PanelsTelemetry.INSTANCE.getTelemetry().addData(key, value);
         } catch (RuntimeException ignored) {
@@ -88,7 +104,7 @@ public final class PanelsDraw {
 
     /** Send what was drawn since the last send. Call once per loop, after drawing. */
     public static void send() {
-        if (!ENABLED) return;
+        if (!watching()) return;
         try {
             FieldManager f = field();
             f.setOffsets(preset());

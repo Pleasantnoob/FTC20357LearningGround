@@ -3,6 +3,7 @@ package teamcode.Subsystems;
 import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -35,6 +36,7 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  * Nothing talks to the Limelight until start(), so OpModes that don't use it pay nothing.
  */
 @Config
+@Configurable // also editable in Panels (Configurables widget)
 public class Vision {
     /** The four CELLS and their tag IDs. */
     public enum Cell {

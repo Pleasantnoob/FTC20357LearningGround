@@ -3,6 +3,7 @@ package teamcode.Utility;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.canvas.Canvas;
 import com.acmerobotics.dashboard.config.Config;
+import com.bylazar.configurables.annotations.Configurable;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
@@ -19,6 +20,7 @@ import teamcode.Subsystems.Turret;
  * VIEW = PEDRO: the Pedro visualizer's layout ((0, 0) bottom-left, +x right, +y up), using ROTATION_DEG.
  */
 @Config
+@Configurable // also editable in Panels (Configurables widget)
 public class DashboardField {
     public enum View { DRIVER, PEDRO }
     public static View VIEW = View.DRIVER;

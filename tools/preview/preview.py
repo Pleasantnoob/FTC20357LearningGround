@@ -404,6 +404,16 @@ def plugins_response():
 
 PLUGINS_JSON = plugins_response()
 
+# Our team look, straight from the repo so edits show on reload (same as TeamCode/build.gradle
+# does for the robot: Panels' page plus our stylesheet and script).
+TEAM_WEB = os.path.join(os.path.dirname(os.path.dirname(HERE)), "TeamCode", "src", "main", "assets", "web")
+
+def panels_index():
+    with open(os.path.join(PANELS_WEB, "index.html"), encoding="utf-8") as f:
+        html = f.read()
+    return html.replace("</head>", '<link rel="stylesheet" href="/biobuzz/theme.css" />\n'
+                        '    <script src="/biobuzz/theme.js"></script>\n  </head>').encode()
+
 class PanelsHttp(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=PANELS_WEB, **k)
     def log_message(self, *a): pass
@@ -433,8 +443,16 @@ class PanelsHttp(http.server.SimpleHTTPRequestHandler):
                 return self.reply(hashlib.sha256(plugin_file(pid, "svelte.js")).hexdigest().encode(), "text/plain")
             if uri == "api/configs/" + pid:
                 return self.reply(plugin_file(pid, "config.json"), "application/json")
-        if not os.path.isfile(os.path.join(PANELS_WEB, *uri.split("/"))) and "." not in uri.split("/")[-1]:
-            self.path = "/index.html"  # page routes
+        if uri.startswith("biobuzz/"):
+            path = os.path.join(TEAM_WEB, *uri.split("/"))
+            if os.path.isfile(path):
+                with open(path, "rb") as f:
+                    body = f.read()
+                kind = {"css": "text/css", "js": "application/javascript", "svg": "image/svg+xml",
+                        "png": "image/png"}.get(uri.rsplit(".", 1)[-1], "application/octet-stream")
+                return self.reply(body, kind)
+        if uri in ("", "index.html") or (not os.path.isfile(os.path.join(PANELS_WEB, *uri.split("/"))) and "." not in uri.split("/")[-1]):
+            return self.reply(panels_index(), "text/html")  # page routes all get the page
         super().do_GET()
 
 def panels_canvas(x, y, h):
