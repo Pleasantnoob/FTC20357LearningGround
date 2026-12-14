@@ -451,8 +451,10 @@ class PanelsHttp(http.server.SimpleHTTPRequestHandler):
                 kind = {"css": "text/css", "js": "application/javascript", "svg": "image/svg+xml",
                         "png": "image/png"}.get(uri.rsplit(".", 1)[-1], "application/octet-stream")
                 return self.reply(body, kind)
-        if uri in ("", "index.html") or (not os.path.isfile(os.path.join(PANELS_WEB, *uri.split("/"))) and "." not in uri.split("/")[-1]):
-            return self.reply(panels_index(), "text/html")  # page routes all get the page
+        # Like the robot: anything that isn't a file gets the page (routes such as
+        # /docs/com.bylazar.docs have dots in them, so don't go by the name).
+        if uri in ("", "index.html") or not os.path.isfile(os.path.join(PANELS_WEB, *uri.split("/"))):
+            return self.reply(panels_index(), "text/html")
         super().do_GET()
 
 def panels_canvas(x, y, h):
