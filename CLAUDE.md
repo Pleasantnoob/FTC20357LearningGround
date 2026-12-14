@@ -58,7 +58,7 @@ Useful while debugging:
 - goBILDA Pinpoint odometry.
 - FTC Dashboard (the slothboard fork) at `192.168.43.1:8080/dash`.
 - Panels (`com.bylazar:fullpanels`) at `192.168.43.1:8001`. It runs next to FTC Dashboard; `DashboardField` sends every field drawing to both. `PanelsDraw` does nothing unless a browser has Panels open, so it costs the loop nothing in a match. The Driver Station OpMode "Enable/Disable Panels" turns Panels' servers off completely.
-- Team look for Panels (Kill-A-Watt): `TeamCode/src/main/assets/web/team/`. Colors at the top of `theme.css` (from teamkillawatt.org and the logo sheet), skull `logo.svg`, lettering `wordmark.svg` (cut from the lockup). The `teamPanelsPage` task in `TeamCode/build.gradle` adds them to Panels' page at build time.
+- Team look for Panels (Kill-A-Watt): `TeamCode/src/main/assets/web/team/`. Colors at the top of `theme.css` (from teamkillawatt.org and the logo sheet), skull `logo.svg` (top bar, tab icon, faint background mark). The `teamPanelsPage` task in `TeamCode/build.gradle` adds them to Panels' page at build time.
 - Pedro's auto-tuner is a web page at `192.168.43.1:10158`. The tuners are registered with `@Tuner` in `pedro/Tuning.java`.
 
 ## Layout

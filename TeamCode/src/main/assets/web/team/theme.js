@@ -1,8 +1,7 @@
-// Kill-A-Watt (20357) additions to the Panels page: skull + wordmark in the top bar, tab title
+// Kill-A-Watt (20357) additions to the Panels page: the skull in the top bar, tab title
 // and icon. Colors are in theme.css. Runs before Panels' own code.
 (function () {
   var SKULL = "/team/logo.svg";        // skull only (team logo sheet)
-  var WORDMARK = "/team/wordmark.svg"; // "20357 / KILL-A-WATT" lettering from the lockup
   var TITLE = "20357 Kill-A-Watt | Panels";
 
   document.title = TITLE;
@@ -25,8 +24,7 @@
     a.className = "kaw-logo";
     a.href = "/";
     a.title = "20357 Kill-A-Watt";
-    a.appendChild(img(SKULL, "kaw-skull", ""));
-    a.appendChild(img(WORDMARK, "kaw-wordmark", "20357 Kill-A-Watt"));
+    a.appendChild(img(SKULL, "kaw-skull", "20357 Kill-A-Watt"));
     nav.insertBefore(a, nav.firstChild);
   }
 
