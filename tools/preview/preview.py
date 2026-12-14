@@ -411,8 +411,8 @@ TEAM_WEB = os.path.join(os.path.dirname(os.path.dirname(HERE)), "TeamCode", "src
 def panels_index():
     with open(os.path.join(PANELS_WEB, "index.html"), encoding="utf-8") as f:
         html = f.read()
-    return html.replace("</head>", '<link rel="stylesheet" href="/biobuzz/theme.css" />\n'
-                        '    <script src="/biobuzz/theme.js"></script>\n  </head>').encode()
+    return html.replace("</head>", '<link rel="stylesheet" href="/team/theme.css" />\n'
+                        '    <script src="/team/theme.js"></script>\n  </head>').encode()
 
 class PanelsHttp(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=PANELS_WEB, **k)
@@ -443,7 +443,7 @@ class PanelsHttp(http.server.SimpleHTTPRequestHandler):
                 return self.reply(hashlib.sha256(plugin_file(pid, "svelte.js")).hexdigest().encode(), "text/plain")
             if uri == "api/configs/" + pid:
                 return self.reply(plugin_file(pid, "config.json"), "application/json")
-        if uri.startswith("biobuzz/"):
+        if uri.startswith("team/"):
             path = os.path.join(TEAM_WEB, *uri.split("/"))
             if os.path.isfile(path):
                 with open(path, "rb") as f:
