@@ -94,8 +94,9 @@ button.tab.selected {
   box-shadow: 0 2px 0 var(--kaw-shadow);
 }
 
-/* ---- normal buttons (Initialize, Start, Stop, Update All, ...) ---- */
-button:not(.icon):not(.tab):not(.transparent) {
+/* ---- normal buttons (Initialize, Start, Stop, Update All, ...). :not(:empty) skips the
+   invisible hit areas laid over pictures, like the gamepad widget's buttons. ---- */
+button:not(.icon):not(.tab):not(.transparent):not(:empty) {
   background: var(--kaw-raised) !important;
   border: 1px solid rgba(190, 9, 245, 0.35) !important;
   border-radius: var(--kaw-radius) !important;
@@ -105,12 +106,12 @@ button:not(.icon):not(.tab):not(.transparent) {
   box-shadow: 0 2px 0 var(--kaw-shadow);
   transition: background 0.15s, transform 0.05s, box-shadow 0.05s;
 }
-button:not(.icon):not(.tab):not(.transparent):hover:not(:disabled) {
+button:not(.icon):not(.tab):not(.transparent):not(:empty):hover:not(:disabled) {
   background: var(--kaw-gradient) !important;
   border-color: transparent !important;
   color: #ffffff !important;
 }
-button:not(.icon):not(.tab):not(.transparent):active:not(:disabled) {
+button:not(.icon):not(.tab):not(.transparent):not(:empty):active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: none;
 }

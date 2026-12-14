@@ -412,7 +412,8 @@ def panels_index():
     with open(os.path.join(PANELS_WEB, "index.html"), encoding="utf-8") as f:
         html = f.read()
     return html.replace("</head>", '<link rel="stylesheet" href="/team/theme.css" />\n'
-                        '    <script src="/team/theme.js"></script>\n  </head>').encode()
+                        '    <script src="/team/theme.js"></script>\n'
+                        '    <script src="/team/layouts.js"></script>\n  </head>').encode()
 
 class PanelsHttp(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=PANELS_WEB, **k)

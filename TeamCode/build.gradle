@@ -80,7 +80,7 @@ def teamPanelsPage = tasks.register('teamPanelsPage') {
         }?.file
         if (aar == null) throw new GradleException('Panels library not found (com.bylazar:panels)')
         def html = zipTree(aar).matching { include 'assets/web/index.html' }.singleFile.text
-        def tags = '<link rel="stylesheet" href="/team/theme.css" />\n    <script src="/team/theme.js"></script>\n  </head>'
+        def tags = '<link rel="stylesheet" href="/team/theme.css" />\n    <script src="/team/theme.js"></script>\n    <script src="/team/layouts.js"></script>\n  </head>'
         if (!html.contains('</head>')) throw new GradleException('Panels page changed: no </head> to add our theme to')
         def out = outDir.get().file('web/index.html').asFile
         out.parentFile.mkdirs()
