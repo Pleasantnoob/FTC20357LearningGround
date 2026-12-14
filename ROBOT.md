@@ -54,7 +54,7 @@ Fill in the port column as things get wired. The names live in `RobotMap.java`.
 
 ## Setup order (do them in order; each needs the ones before it)
 
-Tools: the **Pedro tuner page** `192.168.43.1:10158`: a web page the robot serves, separate from FTC Dashboard. Open it in a browser with the laptop on the robot's Wi-Fi. Pick a step, follow the instructions, press start and stop on the page, and answer the questions. Each step ends with PASS / FAIL lines and a code box to copy into the code. Live numbers also show on the Driver Station while a step runs. FTC Dashboard is `192.168.43.1:8080/dash`.
+Tools: the **Pedro tuner page** `192.168.43.1:10158`: a web page the robot serves, separate from FTC Dashboard. Open it in a browser with the laptop on the robot's Wi-Fi. Pick a step, follow the instructions, press start and stop on the page, and answer the questions. Each step ends with PASS / FAIL lines and a code box to copy into the code. Live numbers also show on the Driver Station while a step runs. FTC Dashboard is `192.168.43.1:8080/dash`. To see the steps without the robot: `python tools/preview/preview.py` (see `tools/preview/README.md`).
 
 | # | Step | Where | Status |
 |---|---|---|---|

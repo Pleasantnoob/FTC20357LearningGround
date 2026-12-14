@@ -78,9 +78,10 @@ Useful while debugging:
 | `OpModes/Auto/` (rest) | `EMERGENCY/` backup autos, `Solo/Meet3_1Tip_Blue_Garden_Solo_Auto`, `TimedParkAuto` |
 | `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Hood + gate", "3 Flower mech". Intake runs full power on gamepad 1 |
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (tuned on this robot 2026-12-12) |
-| `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. `OdometrySetup` is ours (step-by-step odometry check) |
+| `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. Ours are the four setup steps (Odometry, Intake, Turret, Limelight), built on `SetupProcedure` |
 | `Tests/LimelightTest.java` | Limelight check |
 | `TeamCode/archive/` | Old code, not built (fixed-shooter autos, old tests, old tuners) |
+| `tools/preview/` | Pretend robot for the laptop: the real tuner page and FTC Dashboard with scripted setup steps (`python tools/preview/preview.py`). Update its script when a setup step changes |
 
 ## Hardware config names (must match the Driver Station config)
 | Device | Name |
