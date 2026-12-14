@@ -54,7 +54,7 @@ Fill in the port column as things get wired. The names live in `RobotMap.java`.
 
 ## Setup order (do them in order; each needs the ones before it)
 
-Tools: the **Pedro tuner page** `192.168.43.1:10158`: a web page the robot serves, separate from FTC Dashboard. Open it in a browser with the laptop on the robot's Wi-Fi. Pick a step, follow the instructions, press start and stop on the page, and answer the questions. Each step ends with PASS / FAIL lines and a code box to copy into the code. Live numbers also show on the Driver Station while a step runs. FTC Dashboard is `192.168.43.1:8080/dash`. To see the steps without the robot: `python tools/preview/preview.py` (see `tools/preview/README.md`).
+Tools: the **Pedro tuner page** `192.168.43.1:10158`: a web page the robot serves, separate from FTC Dashboard. Open it in a browser with the laptop on the robot's Wi-Fi. Pick a step, follow the instructions, press start and stop on the page, and answer the questions. Each step ends with PASS / FAIL lines and a code box to copy into the code. Live numbers also show on the Driver Station while a step runs. FTC Dashboard is `192.168.43.1:8080/dash`; Panels (same field drawing, on the BioBuzz field picture) is `192.168.43.1:8001`. To see the steps without the robot: `python tools/preview/preview.py` (see `tools/preview/README.md`).
 
 | # | Step | Where | Status |
 |---|---|---|---|
@@ -111,5 +111,6 @@ trusting one of these, **check it on the robot** with the step listed.
 16. **Turret + degrees = counterclockwise (left).** Whether "servo position up" turns it left or right depends on how the servos are mounted; `Turret.invertDirection` fixes it. *Check:* Turret setup steps 1-2.
 17. **Does the Limelight see the UP cells' tags or the DOWN cells'?** The tags are under the cells facing down, so it depends on camera height and angle. `Vision` assumes seen = up. *Check:* Limelight setup step 3, from the shooting spot.
 18. **Far-from-audience cells are the high-y ones** (`Vision.FAR_CELL_IS_HIGH_Y = true`). This follows from our frame (audience along y = 0) and the manual's tag list, so it isn't a guess anymore.
+19. **Panels' field is 144 in, ours is 141.5.** Panels' built-in Pedro preset just shifts by 72, so things near the walls land up to 1.25 in off. `PanelsDraw` scales every position by 144 / 141.5 instead and uses its own preset. Checked on the laptop preview that the BioBuzz picture's hives and cells line up with `Field.java` (red hive lower, at x 58). *Check:* field check step on the robot: the robot circle should touch the picture's walls in the corners.
 
 Add to this list whenever something turns out backwards.

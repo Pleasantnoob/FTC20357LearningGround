@@ -81,6 +81,10 @@ public class DashboardField {
      * it's aiming at (a dot in our alliance color, green when the robot is locked on).
      */
     public static void draw(Canvas c, double x, double y, double headingRad, HeadingAim aim) {
+        boolean blueTarget = aim.getTargetX() == Turret.blueHighX || aim.getTargetX() == Turret.blueLowX;
+        PanelsDraw.dot(aim.getTargetX(), aim.getTargetY(), 3, aim.isOnTarget() ? "#00C853" : (blueTarget ? "#4488ff" : "#ff4444"));
+        PanelsDraw.robot(x, y, headingRad);
+        PanelsDraw.send();
         drawBorder(c);
         drawRobot(c, x, y, headingRad);
         double[] t = p(aim.getTargetX(), aim.getTargetY());
@@ -95,6 +99,10 @@ public class DashboardField {
      * should be. If the two line up on the dashboard, odometry knows where it is on the field.
      */
     public static void sendCheck(double x, double y, double headingRad, double expectX, double expectY) {
+        PanelsDraw.ring(expectX, expectY, 3, "#00C853");
+        PanelsDraw.robot(x, y, headingRad);
+        PanelsDraw.data("off by in", String.format(java.util.Locale.US, "%.1f", Math.hypot(x - expectX, y - expectY)));
+        PanelsDraw.send();
         TelemetryPacket packet = newPacket();
         Canvas c = packet.fieldOverlay();
         double[] e = p(expectX, expectY);
@@ -136,6 +144,8 @@ public class DashboardField {
     }
 
     public static void draw(Canvas c, double x, double y, double headingRad, Turret turret) {
+        PanelsDraw.robot(x, y, headingRad);
+        PanelsDraw.send();
         // field border
         c.setStroke("#888888").setStrokeWidth(1);
         double[] a = p(0, 0), b = p(Field.SIZE, 0), d = p(Field.SIZE, Field.SIZE), e = p(0, Field.SIZE);

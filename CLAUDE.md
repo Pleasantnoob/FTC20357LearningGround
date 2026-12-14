@@ -50,13 +50,14 @@ Useful while debugging:
 - TuningStation saves a CSV of every run (flywheel, intake amps, turret, flower mech, battery, loop time) to `/sdcard/FIRST/data/`. Pull with `adb pull /sdcard/FIRST/data`, watch live with `adb logcat -s DATA`. `Utility/DataLog.java` adds the same to any OpMode.
 - Live log of the robot app: `adb logcat -s RobotCore`. Crashes show up as `FATAL EXCEPTION` or `AndroidRuntime`, so grep for those.
 - Pull the full log: `adb pull /sdcard/robotControllerLog.txt`
-- Web pages on the robot Wi-Fi: FTC Dashboard at `192.168.43.1:8080/dash`, Pedro tuner at `192.168.43.1:10158`, robot config / manage page at `192.168.43.1:8080`.
+- Web pages on the robot Wi-Fi: FTC Dashboard at `192.168.43.1:8080/dash`, Pedro tuner at `192.168.43.1:10158`, Panels at `192.168.43.1:8001`, robot config / manage page at `192.168.43.1:8080`.
 - If the code installed but an OpMode is missing from the list, check it isn't `@Disabled` and has `@TeleOp` / `@Autonomous`.
 
 ## Stack
 - FTC SDK 12.0. Pedro Pathing 3.0.1 (core, revhub, tuning) plus Ivy commands for the autos.
 - goBILDA Pinpoint odometry.
 - FTC Dashboard (the slothboard fork) at `192.168.43.1:8080/dash`.
+- Panels (`com.bylazar:fullpanels`) at `192.168.43.1:8001`. It runs next to FTC Dashboard; `DashboardField` sends every field drawing to both.
 - Pedro's auto-tuner is a web page at `192.168.43.1:10158`. The tuners are registered with `@Tuner` in `pedro/Tuning.java`.
 
 ## Layout
@@ -72,7 +73,8 @@ Useful while debugging:
 | `ComplexMath/Storage/PoseStorage.java` | Static pose and alliance handed from auto to TeleOp |
 | `Utility/Field.java` | Every field element's position, with its source |
 | `Utility/LoopStats.java` | Loop timing and the "send telemetry every 50 ms" throttle |
-| `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
+| `Utility/DashboardField.java` | Field drawing for FTC Dashboard (also hands it to `PanelsDraw`) |
+| `Utility/PanelsDraw.java` | Field drawing for Panels, scaled from our 141.5 in field onto Panels' 144 in BioBuzz picture. `PanelsDraw.ENABLED = false` turns Panels drawing off |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
 | `OpModes/Auto/Park/` | Short Pedro park autos (red + blue, by flowers / by gardens). `PathParkAuto` holds the red poses; blue rotates them 180°. `TimedParkAuto` (in `OpModes/Auto/`) is the no-path timed version |
 | `OpModes/Auto/` (rest) | `EMERGENCY/` backup autos, `Solo/Meet3_1Tip_Blue_Garden_Solo_Auto`, `TimedParkAuto` |
@@ -81,7 +83,7 @@ Useful while debugging:
 | `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. Ours are the four setup steps (Odometry, Intake, Turret, Limelight), built on `SetupProcedure` |
 | `Tests/LimelightTest.java` | Limelight check |
 | `TeamCode/archive/` | Old code, not built (fixed-shooter autos, old tests, old tuners) |
-| `tools/preview/` | Pretend robot for the laptop: the real tuner page and FTC Dashboard with scripted setup steps (`python tools/preview/preview.py`). Update its script when a setup step changes |
+| `tools/preview/` | Pretend robot for the laptop: the real tuner page, FTC Dashboard and Panels with scripted setup steps (`python tools/preview/preview.py`). Update its script when a setup step changes |
 
 ## Hardware config names (must match the Driver Station config)
 | Device | Name |

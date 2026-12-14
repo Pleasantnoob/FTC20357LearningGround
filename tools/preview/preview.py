@@ -6,9 +6,11 @@ Preview the setup steps with NO robot: a pretend robot on this laptop.
 Then open (use 127.0.0.1, not localhost):
     Pedro tuner page:  http://127.0.0.1:10158
     FTC Dashboard:     http://127.0.0.1:8080/dash
+    Panels:            http://127.0.0.1:8001
 
 The pages are the real ones, taken from the Pedro tuning and FTC Dashboard libraries in the
-Gradle cache (build the project once so they're there). Everything behind them is pretend:
+Gradle cache (build the project once so they're there). They're unpacked to
+%TEMP%/biobuzz-preview; delete that folder after a library update. Everything behind them is pretend:
 - The tuner page plays a script of our setup steps (pedro/procedures/). Buttons work and move
   to the next screen, but your answers don't change anything, and the numbers are examples.
   Keep the script in step with the Java when the steps change.
@@ -16,10 +18,11 @@ Gradle cache (build the project once so they're there). Everything behind them i
   from the red wall's audience corner to its far corner, and the green ring where it should end.
 It doesn't run our Java code. Ctrl+C to stop. Only standard Python, nothing to install.
 """
-import base64, glob, hashlib, http.server, json, math, os, socket, socketserver, struct, sys, threading, time, zipfile
+import base64, glob, hashlib, http.server, io, json, math, os, socket, socketserver, struct, sys, tempfile, threading, time, uuid, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.path.join(HERE, ".cache")
+# Short path outside the repo: Panels' file names are long enough to hit Windows' path limit.
+CACHE = os.path.join(tempfile.gettempdir(), "biobuzz-preview")
 GRADLE = os.path.join(os.path.expanduser("~"), ".gradle", "caches", "modules-2", "files-2.1")
 
 # ---------------------------------------------------------------------------------------------
@@ -46,6 +49,35 @@ def unpack(pattern, inside, out):
 
 TUNER_PAGE = unpack(os.path.join("com.pedropathing", "tuning", "*", "*", "tuning-*.aar"), "pedro", "pedro")
 DASH_PAGE = unpack(os.path.join("com.acmerobotics.slothboard", "dashboard", "*", "*", "dashboard-*.aar"), "dash", "dash")
+
+def unpack_panels():
+    """Panels is split over several libraries (core + one per plugin): merge their web/ folders,
+    and take the BioBuzz field picture out of the field plugin."""
+    dest = os.path.join(CACHE, "panels")
+    if os.path.isfile(os.path.join(dest, "web", "index.html")):
+        return dest
+    newest = {}
+    for aar in glob.glob(os.path.join(GRADLE, "com.bylazar", "*", "*", "*", "*.aar")):
+        name = aar.split(os.sep)[-4]
+        if name not in newest or os.path.getmtime(aar) > os.path.getmtime(newest[name]):
+            newest[name] = aar
+    if "panels" not in newest:
+        sys.exit("Can't find Panels in the Gradle cache. Build the project once, then run this again.")
+    for name, aar in newest.items():
+        with zipfile.ZipFile(aar) as z:
+            for n in z.namelist():
+                if n.startswith("assets/web/") and not n.endswith("/"):
+                    path = os.path.join(dest, *n[len("assets/"):].split("/"))
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with open(path, "wb") as f:
+                        f.write(z.read(n))
+            if name == "field":
+                with zipfile.ZipFile(io.BytesIO(z.read("classes.jar"))) as cj:
+                    with open(os.path.join(dest, "biobuzz-dark.png"), "wb") as f:
+                        f.write(cj.read("biobuzz-dark.png"))
+    return dest
+
+PANELS = unpack_panels()
 
 # ---------------------------------------------------------------------------------------------
 # Tuner page script (keep in step with pedro/procedures/*.java)
@@ -346,6 +378,112 @@ class DashHttp(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
 # ---------------------------------------------------------------------------------------------
+# ---------------------------------------------------------------------------------------------
+# Panels backend (192.168.43.1:8001 on the robot): the same field check, drawn the way
+# Utility/PanelsDraw.java draws it (positions x 144/141.5 onto Panels' 144 in BioBuzz picture,
+# red drivers' view).
+# ---------------------------------------------------------------------------------------------
+PANELS_WEB = os.path.join(PANELS, "web")
+PLUGIN_IDS = sorted(d for d in os.listdir(os.path.join(PANELS_WEB, "plugins"))) if os.path.isdir(os.path.join(PANELS_WEB, "plugins")) else []
+PLUGIN_CONFIG = {"com.bylazar.telemetry": {"telemetryUpdateInterval": 75}, "com.bylazar.lights": {"lightsUpdateInterval": 100},
+                 "com.bylazar.battery": {"test": "test"}}
+BG_ID = str(uuid.uuid4())
+K = 144.0 / SIZE
+
+def plugin_file(pid, name):
+    with open(os.path.join(PANELS_WEB, "plugins", pid, name), "rb") as f:
+        return f.read()
+
+def plugins_response():
+    plugins = []
+    for pid in PLUGIN_IDS:
+        details = json.loads(plugin_file(pid, "config.json"))
+        config = dict({"isDev": False, "isEnabled": True}, **PLUGIN_CONFIG.get(pid, {}))
+        plugins.append({"config": config, "details": details})
+    return json.dumps({"messageID": "pluginsDetails", "pluginID": "core", "data": {"plugins": plugins, "skippedPlugins": []}})
+
+PLUGINS_JSON = plugins_response()
+
+class PanelsHttp(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k): super().__init__(*a, directory=PANELS_WEB, **k)
+    def log_message(self, *a): pass
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        super().end_headers()
+    def reply(self, body, ctype, gzip=False):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        if gzip:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def do_GET(self):
+        uri = self.path.split("?")[0].strip("/")
+        if uri == "api/plugins":
+            return self.reply(PLUGINS_JSON.encode(), "text/html")
+        if uri == "api/sha256":
+            return self.reply(hashlib.sha256(PLUGINS_JSON.encode()).hexdigest().encode(), "text/html")
+        if uri == "api/shas":
+            return self.reply(json.dumps({p: hashlib.sha256(plugin_file(p, "svelte.js")).hexdigest() for p in PLUGIN_IDS}).encode(), "application/json")
+        for pid in PLUGIN_IDS:
+            if uri == "api/svelte/" + pid:
+                return self.reply(plugin_file(pid, "svelte.js"), "application/javascript", gzip=True)  # stored gzipped
+            if uri == "api/svelte/" + pid + "/sha256":
+                return self.reply(hashlib.sha256(plugin_file(pid, "svelte.js")).hexdigest().encode(), "text/plain")
+            if uri == "api/configs/" + pid:
+                return self.reply(plugin_file(pid, "config.json"), "application/json")
+        if not os.path.isfile(os.path.join(PANELS_WEB, *uri.split("/"))) and "." not in uri.split("/")[-1]:
+            self.path = "/index.html"  # page routes
+        super().do_GET()
+
+def panels_canvas(x, y, h):
+    style = lambda fill, line, w: {"fill": fill, "outlineFill": line, "outlineWidth": w}
+    r = 9.0
+    items = [
+        {"type": "CIRCLE", "x": END[0] * K, "y": END[1] * K, "r": 3 * K, "style": style("transparent", "#00C853", 0.8)},
+        {"type": "CIRCLE", "x": x * K, "y": y * K, "r": r * K, "style": style("transparent", "#3F51B5", 0.8)},
+        {"type": "LINE", "x1": x * K, "y1": y * K, "x2": (x + math.cos(h) * r) * K, "y2": (y + math.sin(h) * r) * K,
+         "style": style("transparent", "#3F51B5", 0.8)},
+    ]
+    preset = {"name": "BioBuzz 141.5", "offsetX": -72.0, "offsetY": -72.0, "rotation": "DEG_0",
+              "flipX": False, "flipY": True, "reverseXY": False}
+    return {"preset": preset, "items": items, "bgID": BG_ID}
+
+def panels_session(c):
+    lock = threading.Lock()
+    send = lambda pid, mid, data: ws_send(c, {"pluginID": pid, "messageID": mid, "data": data}, lock)
+    with open(os.path.join(PANELS, "biobuzz-dark.png"), "rb") as f:
+        bg = base64.b64encode(f.read()).decode()
+    presets = [{"name": n, "offsetX": ox, "offsetY": oy, "rotation": rot, "flipX": False, "flipY": fy, "reverseXY": rev}
+               for n, ox, oy, rot, fy, rev in (("Panels", 0, 0, "DEG_0", False, True), ("Pedro Pathing", -72, -72, "DEG_90", True, False))]
+    op = {"name": "Field position", "group": "Pedro Tuning", "flavour": "TELEOP", "source": "ANDROID_STUDIO",
+          "defaultGroup": "$$$$$$$", "autoTransition": ""}
+    send("com.bylazar.field", "canvasImages", {BG_ID: bg})
+    send("com.bylazar.field", "canvasPresets", presets)
+    send("com.bylazar.opmodecontrol", "opModesList", {"opModes": [op]})
+    send("com.bylazar.opmodecontrol", "activeOpMode", {"opMode": op, "status": "RUNNING", "startTimestamp": int(time.time() * 1000)})
+    alive = [True]
+    def loop():
+        t0, last_clock = time.time(), 0
+        while alive[0]:
+            t = ((time.time() - t0) % 12) / 9
+            x, y, h = robot_at(min(t, 1))
+            send("com.bylazar.field", "canvasPacket", panels_canvas(x, y, h))
+            send("com.bylazar.telemetry", "telemetryPacket",
+                 [f"x: {x:.1f}", f"y: {y:.1f}", f"heading deg: {math.degrees(h):.1f}",
+                  f"off by in: {math.dist((x, y), END):.1f}", "PREVIEW: pretend robot, not real data"])
+            if time.time() - last_clock >= 1:
+                send("core", "time", {"time": time.strftime("%H:%M:%S")})
+                last_clock = time.time()
+            time.sleep(0.1)
+    threading.Thread(target=loop, daemon=True).start()
+    try:
+        while ws_recv(c) is not None:
+            pass
+    finally:
+        alive[0] = False
+
 def http_server(port, handler):
     socketserver.ThreadingTCPServer.allow_reuse_address = True
     socketserver.ThreadingTCPServer.daemon_threads = True
@@ -353,11 +491,13 @@ def http_server(port, handler):
 
 if __name__ == "__main__":
     for target, args in ((ws_server, (12649, tuner_session)), (ws_server, (8000, dash_session)),
-                         (http_server, (8080, DashHttp)), (http_server, (10158, TunerHttp))):
+                         (http_server, (8080, DashHttp)), (http_server, (10158, TunerHttp)),
+                         (ws_server, (8002, panels_session)), (http_server, (8001, PanelsHttp))):
         threading.Thread(target=target, args=args, daemon=True).start()
     print("Pretend robot running (Ctrl+C to stop):", flush=True)
     print("  Pedro tuner page:  http://127.0.0.1:10158")
-    print("  FTC Dashboard:     http://127.0.0.1:8080/dash", flush=True)
+    print("  FTC Dashboard:     http://127.0.0.1:8080/dash")
+    print("  Panels:            http://127.0.0.1:8001", flush=True)
     try:
         while True:
             time.sleep(1)
