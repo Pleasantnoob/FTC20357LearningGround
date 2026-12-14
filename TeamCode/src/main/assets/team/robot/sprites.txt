@@ -1,0 +1,2 @@
+step_deg=5
+size_in=29

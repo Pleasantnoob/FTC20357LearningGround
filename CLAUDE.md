@@ -75,7 +75,7 @@ Useful while debugging:
 | `Utility/Field.java` | Every field element's position, with its source |
 | `Utility/LoopStats.java` | Loop timing and the "send telemetry every 50 ms" throttle |
 | `Utility/DashboardField.java` | Field drawing for FTC Dashboard (also hands it to `PanelsDraw`) |
-| `Utility/PanelsDraw.java` | Field drawing for Panels, scaled from our 141.5 in field onto Panels' 144 in BioBuzz picture. `PanelsDraw.ENABLED = false` turns Panels drawing off |
+| `Utility/PanelsDraw.java` | Field drawing for Panels (robot = our CAD render from `assets/team/robot/`, made by `tools/robot-sprites/make_sprites.py`), scaled from our 141.5 in field onto Panels' 144 in BioBuzz picture. `PanelsDraw.ENABLED = false` turns Panels drawing off |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
 | `OpModes/Auto/Park/` | Short Pedro park autos (red + blue, by flowers / by gardens). `PathParkAuto` holds the red poses; blue rotates them 180°. `TimedParkAuto` (in `OpModes/Auto/`) is the no-path timed version |
 | `OpModes/Auto/` (rest) | `EMERGENCY/` backup autos, `Solo/Meet3_1Tip_Blue_Garden_Solo_Auto`, `TimedParkAuto` |

@@ -319,7 +319,8 @@ def background(ops):
 START, END = (9.0, 9.0), (9.0, SIZE - 9.0)
 PATH = [START, (9, 30), (24, 40), (24, 56), (9, 66), END]
 def robot_at(t):
-    """t from 0 to 1 along the path; odometry drifts to (9.4, 131.6, 0.8 deg) at the end."""
+    """t from 0 to 1 along the path; odometry drifts to (9.4, 131.6, 0.8 deg) at the end.
+    The heading swings up to 90 deg mid-path (so turning shows) and is back to straight at the end."""
     segs = [math.dist(a, b) for a, b in zip(PATH, PATH[1:])]
     d = t * sum(segs)
     for (a, b), L in zip(zip(PATH, PATH[1:]), segs):
@@ -330,7 +331,7 @@ def robot_at(t):
         d -= L
     else:
         x, y = END
-    return x + 0.4 * t, y - 0.9 * t, math.radians(0.8 * t)
+    return x + 0.4 * t, y - 0.9 * t, math.radians(0.8 * t + 90 * math.sin(math.pi * t) ** 2)
 
 def dash_packet(x, y, h):
     ops = []
@@ -458,15 +459,40 @@ class PanelsHttp(http.server.SimpleHTTPRequestHandler):
             return self.reply(panels_index(), "text/html")
         super().do_GET()
 
+# The robot pictures PanelsDraw uses (TeamCode/src/main/assets/team/robot, made by
+# tools/robot-sprites/make_sprites.py): one per STEP degrees, SIZE inches square, centered on the pose.
+SPRITE_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), "TeamCode", "src", "main", "assets", "team", "robot")
+
+def load_sprites():
+    try:
+        with open(os.path.join(SPRITE_DIR, "sprites.txt"), encoding="utf-8") as f:
+            cfg = dict(line.strip().split("=") for line in f if "=" in line)
+        step, size = int(cfg["step_deg"]), float(cfg["size_in"])
+        ids = []
+        for deg in range(0, 360, step):
+            with open(os.path.join(SPRITE_DIR, "robot_%03d.png" % deg), "rb") as f:
+                ids.append((str(uuid.uuid4()), base64.b64encode(f.read()).decode()))
+        return step, size, ids
+    except (OSError, KeyError, ValueError):
+        return None
+
+SPRITES = load_sprites()
+
 def panels_canvas(x, y, h):
     style = lambda fill, line, w: {"fill": fill, "outlineFill": line, "outlineWidth": w}
-    r = 9.0
-    items = [
-        {"type": "CIRCLE", "x": END[0] * K, "y": END[1] * K, "r": 3 * K, "style": style("transparent", "#00C853", 0.8)},
-        {"type": "CIRCLE", "x": x * K, "y": y * K, "r": r * K, "style": style("transparent", "#3F51B5", 0.8)},
-        {"type": "LINE", "x1": x * K, "y1": y * K, "x2": (x + math.cos(h) * r) * K, "y2": (y + math.sin(h) * r) * K,
-         "style": style("transparent", "#3F51B5", 0.8)},
-    ]
+    items = [{"type": "CIRCLE", "x": END[0] * K, "y": END[1] * K, "r": 3 * K, "style": style("transparent", "#00C853", 0.8)}]
+    if SPRITES:
+        step, size, ids = SPRITES
+        i = round((math.degrees(h) % 360) / step) % len(ids)
+        items.append({"type": "IMAGE", "x": (x - size / 2) * K, "y": (y - size / 2) * K, "w": size * K, "h": size * K,
+                      "id": ids[i][0]})
+    else:
+        r = 9.0
+        items += [
+            {"type": "CIRCLE", "x": x * K, "y": y * K, "r": r * K, "style": style("transparent", "#3F51B5", 0.8)},
+            {"type": "LINE", "x1": x * K, "y1": y * K, "x2": (x + math.cos(h) * r) * K, "y2": (y + math.sin(h) * r) * K,
+             "style": style("transparent", "#3F51B5", 0.8)},
+        ]
     preset = {"name": "BioBuzz 141.5", "offsetX": -72.0, "offsetY": -72.0, "rotation": "DEG_0",
               "flipX": False, "flipY": True, "reverseXY": False}
     return {"preset": preset, "items": items, "bgID": BG_ID}
@@ -480,7 +506,10 @@ def panels_session(c):
                for n, ox, oy, rot, fy, rev in (("Panels", 0, 0, "DEG_0", False, True), ("Pedro Pathing", -72, -72, "DEG_90", True, False))]
     op = {"name": "Field position", "group": "Pedro Tuning", "flavour": "TELEOP", "source": "ANDROID_STUDIO",
           "defaultGroup": "$$$$$$$", "autoTransition": ""}
-    send("com.bylazar.field", "canvasImages", {BG_ID: bg})
+    images = {BG_ID: bg}
+    if SPRITES:
+        images.update(dict(SPRITES[2]))
+    send("com.bylazar.field", "canvasImages", images)
     send("com.bylazar.field", "canvasPresets", presets)
     send("com.bylazar.opmodecontrol", "opModesList", {"opModes": [op]})
     send("com.bylazar.opmodecontrol", "activeOpMode", {"opMode": op, "status": "RUNNING", "startTimestamp": int(time.time() * 1000)})
