@@ -3,6 +3,7 @@ package teamcode.CustomTuning;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.PwmControl;
@@ -23,6 +24,7 @@ import teamcode.Utility.DataLog;
  *
  * Gamepad 1:
  *   A            flywheel on / off (same as FLYWHEEL_ON)
+ *   B            auto-fit kS and kV (about 15 s; B again stops it)
  *   dpad up/down target rpm +/- RPM_STEP
  *   right trigger feed balls into the shooter (intake + transfer)
  *   right bumper rollers out
@@ -31,13 +33,16 @@ import teamcode.Utility.DataLog;
  * After each shot "last dip rpm" (how far it sagged) and "last recovery ms" (time back to
  * within READY_RPM of target) update. Every run is saved to /sdcard/FIRST/data/ShooterTuner_*.csv.
  *
- * Tuning (kS / kV / kP start at the values in Shooter.java, fitted 2026-12-12):
- *   1. Flywheel on, no balls. "rpm" should settle on "target rpm" with power under ~0.9.
- *      Sits below target: raise KV a little. Above: lower it. Try 2000, 3000, 4000 rpm.
- *   2. Feed balls. Raise KP until "last recovery ms" stops improving or rpm starts bouncing
- *      around target, then back off a bit.
- *   3. Copy KS / KV / KP into Shooter.java (dashboard edits are lost on restart).
- * RAW_POWER above 0 skips all of that and sends straight power (checks the wheel spins freely).
+ * Tuning:
+ *   1. Direction: RAW_POWER = 0.3. The wheel must spin the shooting way and "rpm" must read
+ *      positive. Then RAW_POWER back to 0.
+ *   2. kS / kV: press B with no balls. It runs the wheel at FIT_STEPS powers from FIT_MIN_POWER
+ *      to FIT_MAX_POWER, measures the speed at each, fits power = kS + kV * rpm and puts the
+ *      result in KS / KV. Don't hand-tune them: with the flywheel ON, kP pushes it to the target
+ *      whatever kS is, so changing kS alone looks like it does nothing.
+ *   3. kP: flywheel on, feed balls. Raise KP until "last recovery ms" stops improving or rpm
+ *      bounces around target, then back off a bit.
+ *   4. Copy KS / KV / KP into Shooter.java (dashboard edits are lost on restart).
  */
 @TeleOp(name = "ShooterTuner", group = "Tuning")
 public class ShooterTuner extends LinearOpMode {
@@ -66,6 +71,14 @@ public class ShooterTuner extends LinearOpMode {
         /** Hold the turret pointing straight forward (left Axon only, like MainDrive). */
         public static boolean LOCK_TURRET = true;
 
+        /** Auto-fit (gamepad B): powers tried, and how long each is held. */
+        public static double FIT_MIN_POWER = 0.25;
+        public static double FIT_MAX_POWER = 0.85;
+        public static int FIT_STEPS = 7;
+        public static double FIT_HOLD_S = 2.0;
+        /** Only the last this-many seconds of each hold are averaged (the rest is spin-up). */
+        public static double FIT_AVERAGE_S = 0.8;
+
         /** Within this many rpm of target counts as "ready". */
         public static int READY_RPM = 50;
         /** A drop this far below target while ready counts as a shot. */
@@ -74,6 +87,8 @@ public class ShooterTuner extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        // bulk reads: rpm is read a few times per loop, this makes those one hub call
+        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         Shooter shooter = new Shooter(hardwareMap);
         Intake intake = new Intake(hardwareMap);
         intake.setFullStop(false);
@@ -88,9 +103,16 @@ public class ShooterTuner extends LinearOpMode {
         FtcDashboard dashboard = FtcDashboard.getInstance();
         DataLog log = new DataLog("ShooterTuner",
                 "loop_ms", "battery_v", "flywheel_on", "raw_power", "target_rpm", "rpm", "power",
-                "kS", "kV", "kP", "feeding", "gate_pos", "hood_pos", "dip_rpm", "recovery_ms");
+                "kS", "kV", "kP", "feeding", "gate_pos", "hood_pos", "dip_rpm", "recovery_ms", "raw_rpm", "fit_step");
 
-        boolean lastA = false, lastUp = false, lastDown = false, lastOn = false, lastFeed = false;
+        boolean lastA = false, lastB = false, lastUp = false, lastDown = false, lastOn = false, lastFeed = false;
+        // auto-fit: step = -1 when not fitting
+        int fitStep = -1;
+        long fitStepStartNs = 0;
+        double fitSum = 0, fitSumV = 0;
+        int fitN = 0;
+        double[] fitPower = new double[0], fitRpm = new double[0];
+        String fitResult = "not run (press B)";
         boolean turretLocked = false;
         // shot tracking
         boolean ready = false, inShot = false;
@@ -110,7 +132,21 @@ public class ShooterTuner extends LinearOpMode {
                 if (gamepad1.a && !lastA) S.FLYWHEEL_ON = !S.FLYWHEEL_ON;
                 if (gamepad1.dpad_up && !lastUp) S.TARGET_RPM += S.RPM_STEP;
                 if (gamepad1.dpad_down && !lastDown) S.TARGET_RPM = Math.max(0, S.TARGET_RPM - S.RPM_STEP);
-                lastA = gamepad1.a; lastUp = gamepad1.dpad_up; lastDown = gamepad1.dpad_down;
+                if (gamepad1.b && !lastB) {
+                    if (fitStep < 0) {
+                        int n = Math.max(2, S.FIT_STEPS);
+                        fitPower = new double[n]; fitRpm = new double[n];
+                        fitStep = 0; fitStepStartNs = System.nanoTime(); fitSum = 0; fitSumV = 0; fitN = 0;
+                        S.FLYWHEEL_ON = false; S.RAW_POWER = 0;
+                        fitResult = "running...";
+                        log.event("fit start");
+                    } else {
+                        fitStep = -1; fitResult = "stopped";
+                        log.event("fit stopped");
+                    }
+                }
+                if (gamepad1.a && fitStep >= 0) { fitStep = -1; fitResult = "stopped"; }
+                lastA = gamepad1.a; lastB = gamepad1.b; lastUp = gamepad1.dpad_up; lastDown = gamepad1.dpad_down;
 
                 // ---------- flywheel ----------
                 Shooter.kS = S.KS;
@@ -118,7 +154,32 @@ public class ShooterTuner extends LinearOpMode {
                 Shooter.kP = S.KP;
                 Shooter.VOLTAGE_COMP = S.VOLTAGE_COMP;
                 double rpm;
-                if (S.RAW_POWER > 0) {
+                if (fitStep >= 0) {
+                    int n = fitPower.length;
+                    double power = S.FIT_MIN_POWER + (S.FIT_MAX_POWER - S.FIT_MIN_POWER) * fitStep / (n - 1);
+                    shooter.setBaseTargetRPM(0);
+                    shooter.setShooterMotorPowers(power);
+                    rpm = shooter.getRPM();
+                    double heldS = (System.nanoTime() - fitStepStartNs) / 1e9;
+                    if (heldS >= S.FIT_HOLD_S - S.FIT_AVERAGE_S) {
+                        fitSum += rpm; fitSumV += shooter.getBatteryVoltage(); fitN++;
+                    }
+                    if (heldS >= S.FIT_HOLD_S) {
+                        double v = fitSumV / Math.max(1, fitN);
+                        // the controller scales feedforward by NOMINAL / battery, so fit the power
+                        // it would have to ask for at nominal voltage
+                        fitPower[fitStep] = S.VOLTAGE_COMP ? power * v / Shooter.NOMINAL_VOLTAGE : power;
+                        fitRpm[fitStep] = fitSum / Math.max(1, fitN);
+                        log.event(String.format("fit power %.3f rpm %.0f battery %.2f", power, fitRpm[fitStep], v));
+                        fitStep++; fitStepStartNs = System.nanoTime(); fitSum = 0; fitSumV = 0; fitN = 0;
+                        if (fitStep >= n) {
+                            fitStep = -1;
+                            fitResult = fitLine(fitPower, fitRpm);
+                            log.event("fit result " + fitResult);
+                            shooter.setShooterMotorPowers(0);
+                        }
+                    }
+                } else if (S.RAW_POWER > 0) {
                     shooter.setBaseTargetRPM(0);
                     shooter.setShooterMotorPowers(S.RAW_POWER);
                     rpm = shooter.getRPM();
@@ -131,7 +192,7 @@ public class ShooterTuner extends LinearOpMode {
                 double error = target - rpm;
 
                 // ---------- shot dip / recovery ----------
-                if (target > 0 && S.RAW_POWER <= 0) {
+                if (target > 0 && S.RAW_POWER <= 0 && fitStep < 0) {
                     if (!inShot) {
                         if (Math.abs(error) <= S.READY_RPM) ready = true;
                         if (ready && error > S.SHOT_DROP_RPM) {
@@ -174,7 +235,7 @@ public class ShooterTuner extends LinearOpMode {
                 log.start().add(loopMs).add(battery).add(S.FLYWHEEL_ON).add(S.RAW_POWER).add(target).add(rpm)
                         .add(shooter.getLastPower()).add(S.KS).add(S.KV).add(S.KP).add(feeding)
                         .add(S.GATE_ON ? S.GATE_POS : -1).add(S.HOOD_ON ? S.HOOD_POS : -1)
-                        .add(lastDip).add(lastRecoveryMs).end();
+                        .add(lastDip).add(lastRecoveryMs).add(shooter.getRawRPM()).add(fitStep).end();
 
                 // ---------- dashboard ----------
                 TelemetryPacket p = new TelemetryPacket();
@@ -186,8 +247,14 @@ public class ShooterTuner extends LinearOpMode {
                 p.put("last dip rpm", lastDip);
                 p.put("last recovery ms", lastRecoveryMs);
                 p.put("shots", shots);
+                p.put("raw rpm (unsmoothed)", shooter.getRawRPM());
+                p.put("fit", fitStep >= 0 ? "step " + (fitStep + 1) + " of " + fitPower.length : fitResult);
                 dashboard.sendTelemetryPacket(p);
 
+                if (fitStep >= 0 || !fitResult.startsWith("not run"))
+                    telemetry.addData("kS/kV fit", fitStep >= 0 ? "step " + (fitStep + 1) + " of " + fitPower.length : fitResult);
+                if (shooter.getLastPower() > 0.15 && rpm < -100)
+                    telemetry.addLine("!! rpm reads NEGATIVE while powered: flip Shooter.ENCODER_REVERSED");
                 telemetry.addData("flywheel", S.RAW_POWER > 0 ? "RAW POWER " + S.RAW_POWER : S.FLYWHEEL_ON ? "ON" : "off");
                 telemetry.addData("rpm / target", "%.0f / %d", rpm, target);
                 telemetry.addData("power", "%.2f   battery %.1f V", shooter.getLastPower(), battery);
@@ -203,5 +270,20 @@ public class ShooterTuner extends LinearOpMode {
             axonL.setPwmDisable();
             axonR.setPwmDisable();
         }
+    }
+
+    /** Least-squares power = kS + kV * rpm over the steps that actually spun; puts it in KS / KV. */
+    private static String fitLine(double[] power, double[] rpm) {
+        double n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+        for (int i = 0; i < power.length; i++) {
+            if (rpm[i] < 300) continue; // didn't really spin: friction, not the line
+            n++; sx += rpm[i]; sy += power[i]; sxx += rpm[i] * rpm[i]; sxy += rpm[i] * power[i];
+        }
+        if (n < 2) return "failed: the wheel didn't spin (or rpm reads negative)";
+        double kV = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+        double kS = (sy - kV * sx) / n;
+        S.KS = Math.round(kS * 1e4) / 1e4;
+        S.KV = Math.round(kV * 1e7) / 1e7;
+        return String.format("kS %.4f  kV %.7f  (%d steps)", S.KS, S.KV, (int) n);
     }
 }

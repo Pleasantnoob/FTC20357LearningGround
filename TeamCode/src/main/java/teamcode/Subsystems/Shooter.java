@@ -44,6 +44,13 @@ public class Shooter {
         /** Tune kS / kV with VOLTAGE_COMP on; they're then "power at this voltage". */
         public static double NOMINAL_VOLTAGE = 12.5;
         public static double VOLTAGE_READ_MS = 200;
+        /**
+         * Smooths the RPM reading. The hub reports velocity in steps of 20 counts/s, and with
+         * only 28 counts per rev that's 43 rpm per step, so the raw reading jumps between levels
+         * (428 / 471 / 514 ...) and kP turned every jump into a power kick. Bigger = smoother but
+         * slower to see a shot. 0 = raw.
+         */
+        public static double RPM_FILTER_MS = 40;
 
     //Objects
         //put tuning constants in class parameters when I make the PIDController class
@@ -122,7 +129,8 @@ public class Shooter {
             return lastPower;
         }
 
-        public double getRPM(){
+        /** Unsmoothed RPM straight from the hub (43 rpm steps). */
+        public double getRawRPM(){
             // goBILDA 6000 RPM motor on the flywheel. 28 counts per motor revolution.
             // The 435 RPM motor (384.5 counts) is the turret, not this shooter.
             double gearRatio = 1;
@@ -130,6 +138,19 @@ public class Shooter {
 
             double TICKS_PER_FLYWHEEL_REVOLUTION = ticksPerRev * gearRatio;
             return (getTicksPerSec()/ TICKS_PER_FLYWHEEL_REVOLUTION) * 60;
+        }
+
+        private double filteredRpm = 0;
+        private long lastFilterNs = 0;
+        /** Smoothed RPM (see RPM_FILTER_MS). Reads the motor, so call it once per loop. */
+        public double getRPM(){
+            double raw = getRawRPM();
+            long now = System.nanoTime();
+            double dtMs = lastFilterNs == 0 ? 1e9 : (now - lastFilterNs) / 1e6;
+            lastFilterNs = now;
+            if (RPM_FILTER_MS <= 0 || dtMs > 500) filteredRpm = raw; // first read or long gap: no history to smooth
+            else filteredRpm += (raw - filteredRpm) * dtMs / (RPM_FILTER_MS + dtMs);
+            return filteredRpm;
         }
 
         public void calculateShooterPID(){
@@ -148,7 +169,9 @@ public class Shooter {
             double feedBack = error * kP;
             double targetPower = feedForward + feedBack;
 
-            setShooterMotorPowers(Range.clip(targetPower, -1, 1));
+            // never below 0: negative power drives the wheel backwards to slow it down, which
+            // slams the motor (seen when the target dropped 4000 -> 3000). It coasts down instead.
+            setShooterMotorPowers(Range.clip(targetPower, 0, 1));
         }
 
     // --------------

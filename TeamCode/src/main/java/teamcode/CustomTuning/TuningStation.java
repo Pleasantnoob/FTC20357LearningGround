@@ -25,6 +25,7 @@ import teamcode.Utility.DataLog;
 @TeleOp(name = "TuningStation", group = "Tuning")
 public class TuningStation extends LinearOpMode {
     /**
+     * For the flywheel, use the ShooterTuner OpMode instead: it fits kS / kV for you (gamepad B).
      * Graph "rpm" against "target rpm".
      * First: RAW_POWER = 0.3. "rpm" should be positive and around 1500. If it's much lower,
      * something is rubbing or the encoder is wrong; fix that before tuning.

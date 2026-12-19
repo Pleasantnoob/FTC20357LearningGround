@@ -47,8 +47,11 @@ public final class RobotMap {
     // ---------------- Shooter ----------------
     // +power = flywheel spins the way that shoots a ball OUT. Its encoder reads backwards
     // (Shooter.ENCODER_REVERSED), so RPM is flipped in code to read + while shooting.
+    // FORWARD since 2026-12-18: the shooter was rebuilt to shoot from UNDER the wheel, so the
+    // wheel turns the other way (it was REVERSE for the over-the-top shooter). setDirection
+    // flips the encoder too, so ENCODER_REVERSED stays true.
     public static final String SHOOTER = "shooter_motor";
-    public static final Direction SHOOTER_DIR = Direction.REVERSE;
+    public static final Direction SHOOTER_DIR = Direction.FORWARD;
 
     // ---------------- Turret (two Axon MAX, 1:1 on one center gear) ----------------
     // Both servos drive the same gear, so both turn the same way (no reversing; reversing one

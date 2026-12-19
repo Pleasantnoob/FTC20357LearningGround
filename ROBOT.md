@@ -24,7 +24,7 @@ Code homes: hardware names and directions in `TeamCode/.../RobotMap.java`, field
 | `Drivetrain.updateDriveMotorPowers(vertical, turn, strafe)` | vertical **negative** = forward, turn **+** = clockwise, strafe **+** = right |
 | Drive motors | +power on each = that wheel rolls the robot forward (directions in RobotMap) |
 | Intake / transfer | +power = balls go in / up toward the shooter |
-| Shooter | +power = shoots out. Its encoder reads backwards (`Shooter.ENCODER_REVERSED`) |
+| Shooter | +power = shoots out. Its encoder reads backwards (`Shooter.ENCODER_REVERSED`). Shoots from UNDER the wheel since 2026-12-18, so `SHOOTER_DIR` = FORWARD (was REVERSE) |
 | Turret | two Axons on one gear, both turn the same way. Never reverse one (they fight) |
 
 ## Hardware config names (must match the Driver Station config)
@@ -64,7 +64,7 @@ Tools: the **Pedro tuner page** `192.168.43.1:10158`: a web page the robot serve
 | 3 | Field check while driving: drive around in MainDrive, the dashboard robot should match the real one | MainDrive + dashboard | |
 | 4 | Intake, then transfer: each alone (directions), then together (current when empty and when full) | Tuner page: **2. Intake + transfer setup** | |
 | 5 | Turret: each servo alone (direction), center (middle of range = facing forward), right-servo offset, both together (no fighting), range | Tuner page: **3. Turret setup** | |
-| 6 | Shooter: direction, RPM sign, kS / kV / kP | TuningStation "1 Flywheel" | |
+| 6 | Shooter: direction, RPM sign, kS / kV / kP | ShooterTuner (B = kS / kV auto-fit) | redo after the 2026-12-18 under-shooter rebuild |
 | 7 | Limelight: pipeline, connection, which cells it sees from the shooting spot, camera mount | Tuner page: **4. Limelight setup** | |
 | 8 | Foresight (Pedro speed / braking). **Changes with weight**, so last | Tuner page: **Foresight Tuner** | redo when weight is close to final |
 
@@ -106,7 +106,7 @@ trusting one of these, **check it on the robot** with the step listed.
 12. **Pedro (Ivy) starts a path the moment it's scheduled.** If the INIT loop calls `follower.update()`, the robot drives before START. Schedule paths after START. Also `holdEnd` makes a path hold its end point forever; set it false to stop there.
 13. **Nothing moves before START.** Servos included (the turret lock happens in `robot.start()`).
 14. **Turret servos: same direction, Axon loss-of-signal = Release.** Reversing one, or Hold, makes them fight.
-15. **Shooter encoder reads backwards** (`Shooter.ENCODER_REVERSED = true`).
+15. **Shooter encoder reads backwards** (`Shooter.ENCODER_REVERSED = true`). When the shooter was rebuilt to shoot from under the wheel (2026-12-18), `SHOOTER_DIR` flipped to FORWARD; setDirection flips the encoder with it, so this stays true. *Check:* ShooterTuner with RAW_POWER 0.3: wheel spins the shooting way and rpm reads positive.
 
 16. **Turret + degrees = counterclockwise (left).** Whether "servo position up" turns it left or right depends on how the servos are mounted; `Turret.invertDirection` fixes it. *Check:* Turret setup steps 1-2.
 17. **Does the Limelight see the UP cells' tags or the DOWN cells'?** The tags are under the cells facing down, so it depends on camera height and angle. `Vision` assumes seen = up. *Check:* Limelight setup step 3, from the shooting spot.
