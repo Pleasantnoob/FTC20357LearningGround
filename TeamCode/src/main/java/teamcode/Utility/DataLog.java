@@ -55,7 +55,7 @@ public class DataLog {
     }
 
     public DataLog add(double v) {
-        row.append(',').append(Double.isNaN(v) ? "" : String.format(Locale.US, "%.4f", v));
+        row.append(',').append(Double.isNaN(v) ? "" : String.format(Locale.US, "%.6g", v));
         return this;
     }
 
