@@ -21,14 +21,10 @@
     gamepad2: { pluginID: "com.bylazar.gamepad", widgetID: "Second Gamepad" },
     capture: { pluginID: "com.bylazar.capture", widgetID: "Capture" },
     lights: { pluginID: "com.bylazar.lights", widgetID: "Lights" },
-    llCamera: { pluginID: "com.bylazar.limelightproxy", widgetID: "CameraStream" },
-    llDash: { pluginID: "com.bylazar.limelightproxy", widgetID: "Dashboard" },
-    llStats: { pluginID: "com.bylazar.limelightproxy", widgetID: "Stats" },
   };
   var NAV = {
     battery: { pluginID: "com.bylazar.battery", navletID: "Battery" },
     ping: { pluginID: "com.bylazar.pinger", navletID: "Ping" },
-    llTemp: { pluginID: "com.bylazar.limelightproxy", navletID: "Temperature" },
   };
   function box(x, y, w, h, widgets) {
     return { x: x, y: y, w: w, h: h, widgets: widgets };
@@ -61,16 +57,17 @@
       ],
     },
     {
-      // Limelight: camera, its settings page and stats, next to where the robot thinks it is.
+      // Vision checks: telemetry and settings next to where the robot thinks it is.
+      // No Limelight widgets: Panels' Limelight relay is left out (it fights FTC Dashboard's
+      // for the same ports and crashes the app). The camera page is at 192.168.43.1:5801.
       name: "KAW Vision",
-      navlets: [NAV.battery, NAV.llTemp, NAV.ping],
+      navlets: [NAV.battery, NAV.ping],
       widgets: [
         box(0, 0, 4, 4, [W.opModes]),
         box(0, 4, 4, 8, [W.telemetry]),
-        box(4, 0, 8, 8, [W.llCamera, W.llDash]),
-        box(4, 8, 8, 4, [W.llStats]),
-        box(12, 0, 4, 6, [W.field]),
-        box(12, 6, 4, 6, [W.graph]),
+        box(4, 0, 6, 12, [W.field]),
+        box(10, 0, 6, 6, [W.configurables]),
+        box(10, 6, 6, 6, [W.graph]),
       ],
     },
     {

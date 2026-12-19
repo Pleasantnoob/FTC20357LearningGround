@@ -27,7 +27,12 @@ dependencies {
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
 
     // Panels dashboard (192.168.43.1:8001), next to FTC Dashboard while we move over
-    implementation 'com.bylazar:fullpanels:1.0.20'
+    // Without Panels' Limelight relay: FTC Dashboard already forwards the Limelight's ports
+    // (5800/5801/5805/5807), and with both, the second one to start crashes the robot app
+    // whenever the Limelight is plugged in (BindException: Address already in use).
+    implementation('com.bylazar:fullpanels:1.0.20') {
+        exclude group: 'com.bylazar', module: 'limelightproxy'
+    }
 
     //implementation 'com.acmerobotics.dashboard:dashboard:0.6.0'
 
