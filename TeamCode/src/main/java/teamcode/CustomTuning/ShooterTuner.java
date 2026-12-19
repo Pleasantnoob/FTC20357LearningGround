@@ -21,8 +21,11 @@ import teamcode.Utility.DataLog;
 /**
  * Shooter only. Open FTC Dashboard (http://192.168.43.1:8080/dash), settings group
  * "0 Shooter tuner". The drive, flower mech and Limelight aren't touched.
+ * Everything works from the dashboard alone, no Driver Station or controller needed: pick
+ * ShooterTuner in the dashboard's OpMode list, INIT, START, then use the switches
+ * (FLYWHEEL_ON, RUN_FIT, FEED, EJECT). Changes take effect when you press Enter / save.
  *
- * Gamepad 1:
+ * Gamepad 1 (optional, same things):
  *   A            flywheel on / off (same as FLYWHEEL_ON)
  *   B            auto-fit kS and kV (about 15 s; B again stops it)
  *   dpad up/down target rpm +/- RPM_STEP
@@ -50,6 +53,12 @@ public class ShooterTuner extends LinearOpMode {
     @Config("0 Shooter tuner")
     public static class S {
         public static boolean FLYWHEEL_ON = false;
+        /** Turn on to run the kS / kV auto-fit (no balls). Turns itself off when done; turn off to stop. */
+        public static boolean RUN_FIT = false;
+        /** Rollers feed balls into the shooter while on. */
+        public static boolean FEED = false;
+        /** Rollers run out while on. */
+        public static boolean EJECT = false;
         public static int TARGET_RPM = 3000;
         public static int RPM_STEP = 100;
         public static double KS = Shooter.kS;
@@ -132,20 +141,22 @@ public class ShooterTuner extends LinearOpMode {
                 if (gamepad1.a && !lastA) S.FLYWHEEL_ON = !S.FLYWHEEL_ON;
                 if (gamepad1.dpad_up && !lastUp) S.TARGET_RPM += S.RPM_STEP;
                 if (gamepad1.dpad_down && !lastDown) S.TARGET_RPM = Math.max(0, S.TARGET_RPM - S.RPM_STEP);
-                if (gamepad1.b && !lastB) {
-                    if (fitStep < 0) {
+                if (gamepad1.b && !lastB) S.RUN_FIT = !S.RUN_FIT;
+                if (gamepad1.a && fitStep >= 0) S.RUN_FIT = false;
+                if (S.RUN_FIT != (fitStep >= 0)) {
+                    if (S.RUN_FIT) {
                         int n = Math.max(2, S.FIT_STEPS);
                         fitPower = new double[n]; fitRpm = new double[n];
                         fitStep = 0; fitStepStartNs = System.nanoTime(); fitSum = 0; fitSumV = 0; fitN = 0;
                         S.FLYWHEEL_ON = false; S.RAW_POWER = 0;
                         fitResult = "running...";
                         log.event("fit start");
+                        dashboard.updateConfig(); // show FLYWHEEL_ON off
                     } else {
                         fitStep = -1; fitResult = "stopped";
                         log.event("fit stopped");
                     }
                 }
-                if (gamepad1.a && fitStep >= 0) { fitStep = -1; fitResult = "stopped"; }
                 lastA = gamepad1.a; lastB = gamepad1.b; lastUp = gamepad1.dpad_up; lastDown = gamepad1.dpad_down;
 
                 // ---------- flywheel ----------
@@ -174,7 +185,9 @@ public class ShooterTuner extends LinearOpMode {
                         fitStep++; fitStepStartNs = System.nanoTime(); fitSum = 0; fitSumV = 0; fitN = 0;
                         if (fitStep >= n) {
                             fitStep = -1;
+                            S.RUN_FIT = false;
                             fitResult = fitLine(fitPower, fitRpm);
+                            dashboard.updateConfig(); // show the new KS / KV and RUN_FIT off
                             log.event("fit result " + fitResult);
                             shooter.setShooterMotorPowers(0);
                         }
@@ -213,8 +226,8 @@ public class ShooterTuner extends LinearOpMode {
 
                 // ---------- feed ----------
                 intake.setPowerScale(S.FEED_POWER, S.FEED_POWER);
-                boolean feeding = gamepad1.right_trigger > 0.1;
-                if (gamepad1.right_bumper) intake.eject();
+                boolean feeding = (gamepad1.right_trigger > 0.1 || S.FEED) && fitStep < 0;
+                if (gamepad1.right_bumper || S.EJECT) intake.eject();
                 else if (feeding) intake.feed();
                 else intake.stop();
 
