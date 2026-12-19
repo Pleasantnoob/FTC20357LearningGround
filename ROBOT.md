@@ -76,7 +76,7 @@ Odometry (step 2) depends only on where the pods are mounted, not on weight. Red
 |---|---|---|
 | Pod directions / offsets | `pedro/Constants.java` | X FORWARD, Y REVERSED, offsets −0.889 / −5.185 (2026-12-12). **Y direction unconfirmed**, see below |
 | Foresight | `pedro/Constants.java` | old robot weight (2026-12-12) |
-| Flywheel kS / kV / kP | `Subsystems/Shooter.java` | fitted 2026-12-12 |
+| Flywheel kS / kV / kP | `Subsystems/Shooter.java` | kS / kV for the under shooter 2026-12-18 (0.080 / 0.000179); kP needs real shots |
 | Match loader | `MatchLoader.java` | left 0.58 / 0.82, right 0.05 / 0.30 (stowed / deployed) |
 | Turret center / range | `Subsystems/Turret.java` | not tuned |
 | Hood / gate | `TurretHood.java`, `TurretGate.java` | not tuned |

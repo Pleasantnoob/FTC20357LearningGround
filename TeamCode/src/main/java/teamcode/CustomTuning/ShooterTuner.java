@@ -27,7 +27,7 @@ import teamcode.Utility.DataLog;
  *
  * Gamepad 1 (optional, same things):
  *   A            flywheel on / off (same as FLYWHEEL_ON)
- *   B            auto-fit kS and kV (about 15 s; B again stops it)
+ *   B            auto-fit kS and kV (about 45 s; B again stops it)
  *   dpad up/down target rpm +/- RPM_STEP
  *   right trigger feed balls into the shooter (intake + transfer)
  *   right bumper rollers out
@@ -84,9 +84,10 @@ public class ShooterTuner extends LinearOpMode {
         public static double FIT_MIN_POWER = 0.25;
         public static double FIT_MAX_POWER = 0.85;
         public static int FIT_STEPS = 7;
-        public static double FIT_HOLD_S = 2.0;
+        /** The wheel takes ~1.3 s to settle (time constant), so 6 s gets within ~5 rpm; 2 s read 200 rpm low. */
+        public static double FIT_HOLD_S = 6.0;
         /** Only the last this-many seconds of each hold are averaged (the rest is spin-up). */
-        public static double FIT_AVERAGE_S = 0.8;
+        public static double FIT_AVERAGE_S = 1.0;
 
         /** Within this many rpm of target counts as "ready". */
         public static int READY_RPM = 50;
