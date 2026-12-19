@@ -46,6 +46,8 @@ ADB (Android Debug Bridge) is how the laptop talks to the Control Hub. It comes 
    ```
 4. Pick the OpMode on the Driver Station as usual.
 
+No internet on the robot Wi-Fi? Build first while online, then on the robot Wi-Fi run `powershell -ExecutionPolicy Bypass -File tools\install-robot.ps1` (installs the built app with ADB, no Gradle).
+
 Useful while debugging:
 - TuningStation saves a CSV of every run (flywheel, intake amps, turret, flower mech, battery, loop time) to `/sdcard/FIRST/data/`. Pull with `adb pull /sdcard/FIRST/data`, watch live with `adb logcat -s DATA`. `Utility/DataLog.java` adds the same to any OpMode.
 - Live log of the robot app: `adb logcat -s RobotCore`. Crashes show up as `FATAL EXCEPTION` or `AndroidRuntime`, so grep for those.
@@ -79,6 +81,7 @@ Useful while debugging:
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
 | `OpModes/Auto/Park/` | Short Pedro park autos (red + blue, by flowers / by gardens). `PathParkAuto` holds the red poses; blue rotates them 180°. `TimedParkAuto` (in `OpModes/Auto/`) is the no-path timed version |
 | `OpModes/Auto/` (rest) | `EMERGENCY/` backup autos, `Solo/Meet3_1Tip_Blue_Garden_Solo_Auto`, `TimedParkAuto` |
+| `CustomTuning/ShooterTuner.java` | Shooter-only tuner: dashboard group "0 Shooter tuner" (kS/kV/kP, target rpm, gate/hood), A = flywheel on/off, RT = feed. Shows each shot's rpm dip and recovery time |
 | `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Hood + gate", "3 Flower mech". Intake runs full power on gamepad 1 |
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (tuned on this robot 2026-12-12) |
 | `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. Ours are the four setup steps (Odometry, Intake, Turret, Limelight), built on `SetupProcedure` |
