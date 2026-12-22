@@ -60,7 +60,7 @@ Tools: the **Pedro tuner page** `192.168.43.1:10158`: a web page the robot serve
 |---|---|---|---|
 | 0 | Config names match the table above | Driver Station | |
 | 1 | Drive motor directions | Tuner page: **Mecanum Tuner** | done 2026-12-10 (old drive) |
-| 2 | Odometry: pod directions, distance, motors agree, heading sign, pod offsets, **field position** (start in one corner of the alliance wall, push it along the wall into the other corner, compare to where it really is; run it once for red and once for blue) | Tuner page: **1. Odometry setup** | to do on the new robot |
+| 2 | Odometry: pod directions, distance, motors agree, heading sign, pod offsets, **field position** (start in one corner of the alliance wall, push it along the wall into the other corner, compare to where it really is; run it once for red and once for blue) | Tuner page: **1. Odometry setup** | done 2026-12-22 except field position |
 | 3 | Field check while driving: drive around in MainDrive, the dashboard robot should match the real one | MainDrive + dashboard | |
 | 4 | Intake, then transfer: each alone (directions), then together (current when empty and when full) | Tuner page: **2. Intake + transfer setup** | |
 | 5 | Turret: each servo alone (direction), center (middle of range = facing forward), right-servo offset, both together (no fighting), range | Tuner page: **3. Turret setup** | |
@@ -74,7 +74,7 @@ Odometry (step 2) depends only on where the pods are mounted, not on weight. Red
 
 | What | Where | Status |
 |---|---|---|
-| Pod directions / offsets | `pedro/Constants.java` | X FORWARD, Y REVERSED, offsets −0.889 / −5.185 (2026-12-12). **Y direction unconfirmed**, see below |
+| Pod directions / offsets | `pedro/Constants.java` | X FORWARD, Y REVERSED, offsets −0.889 / −5.185 (2026-12-12). **Both directions confirmed on the robot 2026-12-22** (hand pushes: x +23.8, y +23.9; motors agree; 3-turn spin circle 0.19 in, so offsets kept) |
 | Foresight | `pedro/Constants.java` | old robot weight (2026-12-12) |
 | Flywheel kS / kV / kP | `Subsystems/Shooter.java` | kS / kV for the under shooter 2026-12-18 (0.106 / 0.000169, auto-fit); kP needs real shots |
 | Match loader | `MatchLoader.java` | left 0.58 / 0.82, right 0.05 / 0.30 (stowed / deployed) |
@@ -92,6 +92,7 @@ trusting one of these, **check it on the robot** with the step listed.
    FORWARD" from "pod behind, REVERSED". On 2026-12-12 Pedro's Pinpoint Tuner said FORWARD, then
    TeleOp looked mirrored left/right and it was switched to REVERSED with the offset sign flipped.
    The drivers said that looked better, but it was never confirmed with a measured push.
+   **Confirmed 2026-12-22:** pushing left raised y, so REVERSED with offset −5.185 is right.
    *Check:* Odometry setup step 2 (push left two tiles, y must go up).
 2. **"Left" means the robot's left**, not the driver's. A blue driver faces the other way, so their left is the field's right.
 3. **Field-centric depends on alliance:** red drivers look along +x (heading 0), blue along −x (180). It's in `Drivetrain.RED/BLUE_DRIVER_HEADING_DEG`.
