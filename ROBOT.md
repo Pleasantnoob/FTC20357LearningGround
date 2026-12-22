@@ -115,4 +115,6 @@ trusting one of these, **check it on the robot** with the step listed.
 20. **Only one Limelight relay.** FTC Dashboard and Panels' `limelightproxy` plugin both forward the Limelight's ports (5800/5801/5805/5807). With both in the app, the robot app crash-loops whenever the Limelight is plugged in (Control Hub light blinks blue, log says `BindException: Address already in use`). Panels' one is excluded in `build.dependencies.gradle`. *Check:* after adding or updating a Panels plugin, boot with the Limelight plugged in.
 21. **Nothing but real libraries in the hub's OnBot External Libraries** (`/sdcard/FIRST/ExternalLibraries`). Sloth tries to load every jar there, and a 2023 `gradle_wrapper.jar` crashed the app at the first OpMode init (`ClassNotFoundException: gradle_wrapper.jar`). It was moved to `/sdcard/FIRST/old_ExternalLibraries` on 2026-12-18.
 
+22. **A spin that counts turns with the Pinpoint never ends if the Pinpoint is dead.** The Odometry setup spin now has a Stop button, gives up if the heading stops changing for 1 s, and has a time limit. Pushes that read under 3 in say "pod not reading" instead of "flip the direction". Do the same in any new step that drives until a sensor says stop.
+
 Add to this list whenever something turns out backwards.

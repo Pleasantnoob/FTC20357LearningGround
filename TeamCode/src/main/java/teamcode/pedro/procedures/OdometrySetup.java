@@ -57,6 +57,10 @@ public class OdometrySetup extends SetupProcedure {
         double fwdScale = Math.abs(fwd.x()) / d;
         result("1 forward: x moved", fmt(fwd.x()) + " in (want +" + fmt(d) + ")");
         result("1 forward: y drift", fmt(fwd.y()) + " in (want about 0)");
+        if (Math.abs(fwd.x()) < DEAD_POD_IN) {
+            abort("The forward (X) pod barely moved (" + fmt(fwd.x()) + " in). That's not a direction problem: check its "
+                    + "cable, that it's in the Pinpoint's X port, and that its wheel touches the floor.");
+        }
         result("1 forward", !fwdSign ? "FAIL: x went DOWN. Flip xPodDirection in pedro/Constants.java."
                 : Math.abs(fwdScale - 1) > 0.05 ? "CHECK: distance off by " + pct(fwdScale) + ". Re-measure the push; 4-bar pods don't need a scale."
                 : "PASS");
@@ -68,6 +72,10 @@ public class OdometrySetup extends SetupProcedure {
         double leftScale = Math.abs(left.y()) / d;
         result("2 left: y moved", fmt(left.y()) + " in (want +" + fmt(d) + ")");
         result("2 left: x drift", fmt(left.x()) + " in (want about 0)");
+        if (Math.abs(left.y()) < DEAD_POD_IN) {
+            abort("The strafe (Y) pod barely moved (" + fmt(left.y()) + " in). That's not a direction problem: check its "
+                    + "cable, that it's in the Pinpoint's Y port, and that its wheel touches the floor.");
+        }
         result("2 left", !leftSign
                 ? "FAIL: y went DOWN. Flip yPodDirection AND change the sign of yPodOffset in pedro/Constants.java "
                 + "(both together, or the spin step breaks)."
@@ -86,6 +94,7 @@ public class OdometrySetup extends SetupProcedure {
                 : moved[1].y() <= 0.5 ? "FAIL: strafing left didn't raise y. Check the drive motor directions in RobotMap (Mecanum Tuner)."
                 : "PASS";
         result("3 motors", motors);
+        if (!motors.equals("PASS")) abort("Fix step 3 before the robot spins on its own.");
 
         // 4. spin
         Inputs spinIn = inputs("Spin", "The robot spins in place, clockwise, on its own.");
@@ -93,6 +102,10 @@ public class OdometrySetup extends SetupProcedure {
         Inputs.Field<Double> power = spinIn.d("Power").withDefault(0.3);
         awaitInputs(spinIn);
         double[] spin = step(new SpinStep(turns.get(), power.get()));
+        if (Math.abs(spin[0]) < 360) {
+            abort("The spin stopped after " + fmt(spin[0]) + " deg, too little to use. If you didn't press Stop, "
+                    + "the heading wasn't changing: check the Pinpoint's I2C cable, or raise the power a little if the robot didn't move.");
+        }
         double turnedDeg = spin[0], dx = spin[1], dy = spin[2], radius = Math.hypot(dx, dy);
         result("4 heading while turning clockwise", fmt(turnedDeg) + " deg (want negative)");
         result("4 heading sign", turnedDeg < 0 ? "PASS" : "FAIL: clockwise read as +. The Pinpoint is upside down "
@@ -114,6 +127,9 @@ public class OdometrySetup extends SetupProcedure {
         // 5. field position
         fieldCheck();
     }
+
+    /** A two-tile push that reads less than this means the pod isn't reading at all. */
+    private static final double DEAD_POD_IN = 3;
 
     enum Alliance {
         @DisplayName("Red (start on the red wall)") RED,
@@ -234,7 +250,7 @@ public class OdometrySetup extends SetupProcedure {
         static final double POWER = 0.3, SECONDS = 0.6;
 
         DriveStep() { super("Motors drive forward, then left", "Clear about 3 ft around the robot. It drives forward a "
-                + "little, then left a little, on its own.", false); }
+                + "little, then left a little, on its own. Press Stop any time.", true); }
 
         @Override
         protected Pose[] runTuningOpMode() {
@@ -264,12 +280,17 @@ public class OdometrySetup extends SetupProcedure {
      * Spins clockwise in place. Returns {turned deg, dx, dy}: (dx, dy) is how far the tracked
      * center sits from the real center of rotation (robot frame), from a least-squares fit of
      * measured = (R(heading) - I) d over the whole spin.
+     *
+     * The turn count comes from the Pinpoint, so a dead Pinpoint would spin forever. It gives up
+     * if the heading moves under 10 deg in STUCK_SEC, or after MAX_SEC_PER_TURN per turn.
      */
     static class SpinStep extends SetupOpMode<double[]> {
+        static final double STUCK_SEC = 1.0, MAX_SEC_PER_TURN = 6;
         final double turns, power;
 
         SpinStep(double turns, double power) {
-            super("Spin in place", "Spins clockwise in place and fits the drift circle.", false);
+            super("Spin in place", "Clear about 3 ft around the robot. It spins clockwise in place on its own. "
+                    + "Press Stop any time; it also stops itself if the heading stops changing.", true);
             this.turns = turns;
             this.power = power;
         }
@@ -280,8 +301,17 @@ public class OdometrySetup extends SetupProcedure {
             Drivetrain drive = new Drivetrain(hardwareMap);
             waitForStart();
             double sumAx = 0, sumAy = 0, sumW = 0, turned = 0, last = 0;
+            long start = System.nanoTime(), checkAt = start;
+            double turnedAtCheck = 0;
             drive.updateDriveMotorPowers(0, power, 0); // + turn = clockwise
             while (!isStopRequested() && Math.abs(turned) < turns * 2 * Math.PI) {
+                long now = System.nanoTime();
+                if (now - start > turns * MAX_SEC_PER_TURN * 1e9) break;
+                if (now - checkAt > STUCK_SEC * 1e9) {
+                    if (Math.abs(turned - turnedAtCheck) < Math.toRadians(10)) break;
+                    checkAt = now;
+                    turnedAtCheck = turned;
+                }
                 l.update();
                 Pose p = l.pose();
                 double h = p.heading();
