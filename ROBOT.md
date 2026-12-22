@@ -117,4 +117,6 @@ trusting one of these, **check it on the robot** with the step listed.
 
 22. **A spin that counts turns with the Pinpoint never ends if the Pinpoint is dead.** The Odometry setup spin now has a Stop button, gives up if the heading stops changing for 1 s, and has a time limit. Pushes that read under 3 in say "pod not reading" instead of "flip the direction". Do the same in any new step that drives until a sensor says stop.
 
+23. **Pressing Stop makes the last Pinpoint read come back as 0, 0, 0.** Until 2026-12-22 every hand push on the tuner page was thrown away: Odometry setup said "0.0 in", and Pedro's Pinpoint Tuner always answered FORWARD for both pods whatever way they turned (probably why the 2026-12-12 strafe direction came out wrong). Steps now keep the last real pose. In a new step, check `isStopRequested()` after `update()` before using the pose.
+
 Add to this list whenever something turns out backwards.

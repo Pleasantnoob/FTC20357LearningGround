@@ -202,9 +202,11 @@ public class OdometrySetup extends SetupProcedure {
             PinpointLocalizer l = new PinpointLocalizer(hardwareMap, Constants.localizerConfig);
             l.setPose(start);
             waitForStart();
+            Pose p = l.pose();
             while (!isStopRequested()) {
                 l.update();
-                Pose p = l.pose();
+                if (isStopRequested()) break;
+                p = realPose(l, p);
                 DashboardField.sendCheck(p.x(), p.y(), p.heading(), ex, ey);
                 telemetry.addData("field position", "%.1f, %.1f, %.1f deg", p.x(), p.y(), Math.toDegrees(p.heading()));
                 telemetry.addData("should end at", "%.1f, %.1f", ex, ey);
@@ -212,7 +214,7 @@ public class OdometrySetup extends SetupProcedure {
                 telemetry.update();
                 sleep(20);
             }
-            return l.pose();
+            return p;
         }
     }
 
@@ -225,6 +227,16 @@ public class OdometrySetup extends SetupProcedure {
         return l;
     }
 
+    /**
+     * This loop's pose, or the last one if the read failed. Pressing Stop cuts off the read that's
+     * in progress and it comes back as exactly 0, 0, 0 (so does a cable dropout). Loops must also
+     * check isStopRequested() right after update(), or a push always ends up as 0.0 in.
+     */
+    static Pose realPose(PinpointLocalizer l, Pose last) {
+        Pose p = l.pose();
+        return p.x() == 0 && p.y() == 0 && p.heading() == 0 ? last : p;
+    }
+
     /** Push by hand, stop: returns how far it moved. */
     static class PushStep extends SetupOpMode<Pose> {
         PushStep(String name, String description) { super(name, description, true); }
@@ -233,15 +245,19 @@ public class OdometrySetup extends SetupProcedure {
         protected Pose runTuningOpMode() {
             PinpointLocalizer l = localizer(hardwareMap);
             waitForStart();
+            Pose p = l.pose();
             while (!isStopRequested()) {
                 l.update();
-                Pose p = l.pose();
+                if (isStopRequested()) break;
+                p = realPose(l, p);
                 telemetry.addData("x (forward)", "%.2f in", p.x());
                 telemetry.addData("y (left)", "%.2f in", p.y());
                 telemetry.addData("heading", "%.1f deg", Math.toDegrees(p.heading()));
                 telemetry.update();
             }
-            return l.pose();
+            RobotLog.ii("OdometrySetup", String.format(Locale.US, "%s: x %.2f y %.2f heading %.1f",
+                    title, p.x(), p.y(), Math.toDegrees(p.heading())));
+            return p;
         }
     }
 
@@ -313,6 +329,7 @@ public class OdometrySetup extends SetupProcedure {
                     turnedAtCheck = turned;
                 }
                 l.update();
+                if (isStopRequested()) break;
                 Pose p = l.pose();
                 double h = p.heading();
                 turned += Math.atan2(Math.sin(h - last), Math.cos(h - last));

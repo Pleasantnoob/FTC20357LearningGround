@@ -97,10 +97,13 @@ class PinpointCustomPodScalar extends TuningOpMode<Double> {
         PinpointLocalizer localizer = new PinpointLocalizer(hardwareMap, config);
         localizer.setPose(new Pose(0, 0));
         waitForStart();
+        // Stop cuts off the read in progress and it comes back as 0, 0, 0, so keep the last real pose.
+        Pose last = localizer.pose();
         while (!isStopRequested()) {
             localizer.update();
+            last = OdometrySetup.realPose(localizer, last);
         }
-        return Math.abs((localizer.pose().x() / distance));
+        return Math.abs((last.x() / distance));
     }
 }
 
@@ -138,11 +141,14 @@ class PinpointForwardDirection extends TuningOpMode<Boolean> {
         localizer.setPose(new Pose(0, 0));
         waitForStart();
 
+        // Stop cuts off the read in progress and it comes back as 0, 0, 0, so keep the last real pose.
+        Pose last = localizer.pose();
         while (!isStopRequested()) {
             localizer.update();
+            last = OdometrySetup.realPose(localizer, last);
         }
 
-        return localizer.pose().x() < 0;
+        return last.x() < 0;
     }
 }
 
@@ -179,11 +185,14 @@ class PinpointStrafeDirection extends TuningOpMode<Boolean> {
         PinpointLocalizer localizer = new PinpointLocalizer(hardwareMap, config);
         localizer.setPose(new Pose(0, 0));
         waitForStart();
+        // Stop cuts off the read in progress and it comes back as 0, 0, 0, so keep the last real pose.
+        Pose last = localizer.pose();
         while (!isStopRequested()) {
             localizer.update();
+            last = OdometrySetup.realPose(localizer, last);
         }
 
-        return localizer.pose().y() < 0;
+        return last.y() < 0;
     }
 }
 
