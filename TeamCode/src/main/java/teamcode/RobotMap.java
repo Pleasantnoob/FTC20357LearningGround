@@ -75,4 +75,8 @@ public final class RobotMap {
     // ---------------- Camera ----------------
     /** Limelight 3A on USB. */
     public static final String LIMELIGHT = "limelight";
+
+    // ---------------- Size (inches from the center of rotation, which is Pedro's "robot position") ----------------
+    // 14 x 14 base plus the intake sticking out the front. The visualizer files use the same numbers.
+    public static final double FRONT_IN = 12.1, BACK_IN = 7, HALF_WIDTH_IN = 7;
 }

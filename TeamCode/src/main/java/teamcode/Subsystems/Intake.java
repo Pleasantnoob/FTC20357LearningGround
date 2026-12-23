@@ -190,37 +190,18 @@ public class Intake {
         transferMotor.setPower(0);
     }
 
-    // Single-roller helpers (older control scheme, still used by autos/commands).
-    public void justFrontIntake() {
-        setIntakePower(1);
-    }
-
-    public void justFrontEject() {
-        setIntakePower(-1);
-    }
-
-    public void justTransIntake() {
-        setTransferPower(1);
-    }
-
-    public void justTransEject() {
-        setTransferPower(-1);
-    }
-
-    public void fullIntake() {
-        collect();
-    }
-
-    public void fullEject() {
-        eject();
-    }
-
-    public void zeroTransfer() {
+    /** Front roller in, back roller off: holds pollen without pushing it at the flywheel. */
+    public void frontOnly() {
+        collecting = false;
+        setIntakePower(intakeScale);
         setTransferPower(0);
     }
 
-    public void zeroIntake() {
+    /** Back (transfer) roller in, front roller off. */
+    public void backOnly() {
+        collecting = false;
         setIntakePower(0);
+        setTransferPower(transferScale);
     }
 
     // Only talk to the motor when the power actually changes. setPower is a hub call,

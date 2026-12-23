@@ -63,11 +63,6 @@ public class Drivetrain {
         cutPower();
     }
 
-    /** Meet-3.1 name for updateDriveMotorPowers, still used by its autos and tests. */
-    public void manualDriveUpdate(double vertical, double horizontal, double strafe){
-        updateDriveMotorPowers(vertical, horizontal, strafe);
-    }
-
     /**
      * Standard mecanum mix.
      * @param vertical   left stick Y (up on the stick is negative, so it gets flipped below)

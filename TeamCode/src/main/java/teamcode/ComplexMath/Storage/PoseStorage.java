@@ -11,16 +11,26 @@ public class PoseStorage {
     private static volatile double PosX = 0;
     private static volatile double PosY = 0;
     private static volatile double robotHeading = 0;
-    //use this so the turretHeading also saves across autos to teleOps, or I could just set the position as 0 at the end of auto.
-    private static volatile double turretHeading = 0;
 
     public enum Alliance {RED, BLUE, NONE}
     private static volatile Alliance alliance = Alliance.NONE;
 
+    /**
+     * Saves where the robot is. Exactly 0, 0, 0 is ignored: that's what the Pinpoint reads when a
+     * read fails or Stop was pressed, and saving it would throw away where auto ended.
+     */
     public void savePoseToStorage(double updatedX, double updatedY, double updatedHeading){
+        if (updatedX == 0 && updatedY == 0 && updatedHeading == 0) return;
         PosX = updatedX;
         PosY = updatedY;
         robotHeading = updatedHeading;
+    }
+
+    /** Forget the pose, so the next TeleOp uses its default start spot. */
+    public void clearPose(){
+        PosX = 0;
+        PosY = 0;
+        robotHeading = 0;
     }
 
     public double getPosX(){

@@ -63,7 +63,7 @@ Everything is on the **setup page**, `192.168.43.1:10158`: laptop on the robot's
 | 1 | Drive motors: each wheel, wheels off the floor | Setup page 1 | done 2026-12-10 (old drive) |
 | 2 | Odometry: push 1 tile forward, 1 tile left, then it checks the rest itself; out-and-back drift check | Setup page 2 | done 2026-12-22 (out-and-back is new, not run) |
 | 3 | Intake + transfer: directions, stall current, stops at 4 | Setup page 3 | |
-| 4 | Flywheel: direction, kS / kV, holds speed, recovery between shots | Setup page 4 (or ShooterTuner with a controller) | kS / kV done 2026-12-18 |
+| 4 | Flywheel: direction, kS / kV, holds speed, then "Shoot 4" (every volley is saved to `/sdcard/FIRST/data/volleys.csv`) | Setup page 4 (or ShooterTuner with a controller) | kS / kV done 2026-12-18. Shoot 4 is new, not run |
 | 5 | Turret: gear off, center the servos, gear on facing forward, line up the servos, sweep. Program the Axons first: [AXON.md](AXON.md) | Setup page 5 | |
 | 6 | Camera: where it's mounted (one tag on a wall), drift test, which hive cells it sees | Setup page 6 | |
 | 7 | Path following (Pedro speed / braking). **Changes with weight**, so last | Setup page 7 | redo when weight is close to final |
@@ -77,7 +77,8 @@ Odometry (step 2) depends only on where the pods are mounted, not on weight. Red
 |---|---|---|
 | Pod directions / offsets | `pedro/Constants.java` | X FORWARD, Y REVERSED, offsets −0.889 / −5.185 (2026-12-12). **Both directions confirmed on the robot 2026-12-22** (hand pushes: x +23.8, y +23.9; motors agree; 3-turn spin circle 0.19 in, so offsets kept) |
 | Foresight | `pedro/Constants.java` | old robot weight (2026-12-12) |
-| Flywheel kS / kV / kP | `Subsystems/Shooter.java` | kS / kV for the under shooter 2026-12-18 (0.106 / 0.000169, auto-fit); kP needs real shots |
+| Flywheel kS / kV / kP | `Subsystems/Shooter.java` | kS / kV for the under shooter 2026-12-18 (0.106 / 0.000169, auto-fit); kP and `BOOST` (0.40, from simulation) need real shots |
+| Shot speed | `DriveProcesses.DEFAULT_RPM`, `GardenAuto.SHOT_RPM` | 3350, a guess. `tools/shot_table.py` agrees for about 68 to 72 degrees, but launch angle, exit height and wheel grip aren't measured |
 | Match loader | `MatchLoader.java` | left 0.58 / 0.82, right 0.05 / 0.30 (stowed / deployed) |
 | Turret center / range | `Subsystems/Turret.java`, `Tuned.TURRET_LOCK_LEFT_POS` | not tuned. Forward sits at 0.85 until the gear is moved so forward = 0.5 |
 | Hood / gate | `TurretHood.java`, `TurretGate.java` | not tuned |
@@ -101,9 +102,9 @@ trusting one of these, **check it on the robot** with the step listed.
 5. **Other alliance = rotate 180°, never mirror.** The BioBuzz field only has rotational symmetry, so a mirror swaps the robot's left and right. That includes the visualizer's mirror button.
 6. **Sign flips in the drive math:** stick up is negative, drive +turn is clockwise, but heading + is counterclockwise. The aim and heading-hold code negate on purpose; read the comment before changing a sign.
 7. **Don't use the Pedro visualizer's hive / cell positions.** They didn't match the manual. Use `Utility/Field.java`.
-8. **Where to aim in the tipped-up cell isn't known.** The opening is tipped 30°, so its center isn't over the cell center, and the manual doesn't give the number. We aim at the cell centers for now. *Check:* on a real field, or in the official CAD.
+8. **Where to aim in the tipped-up cell is worked out, not measured.** From the manual's sizes the middle of the opening is 15.8 in out from the pivot and 59.5 in up, within half an inch of the cell centers we aim at. *Check:* on a real field, or in the official CAD.
 9. **Field is 141.5 in, not 144.** The manual says about 144; the visualizer and real fields are about 141.5 inside the walls.
-10. **Pinpoint dropouts.** When the hub or the Pinpoint's I2C cable glitches, a read comes back as 0, 0, 0, and on blue that flips the aim. `PinpointGuard` covers short ones. The real fix is the cable (log: `I2C_TIMEOUT_SDA_STUCK`) and power wiring.
+10. **Pinpoint dropouts.** When the hub or the Pinpoint's I2C cable glitches, a read comes back as 0, 0, 0, and on blue that flips the aim. `PinpointGuard` sits between the Pinpoint and Pedro and covers short ones (one bad read used to end a path early). If it stays dead 0.3 s, autos stop driving and TeleOp goes robot-centric with no aim. The real fix is the cable (log: `I2C_TIMEOUT_SDA_STUCK`) and power wiring.
 11. **The Pinpoint recalibrates its gyro at INIT.** Keep the robot still while INIT runs, or the heading drifts.
 12. **Pedro (Ivy) starts a path the moment it's scheduled.** If the INIT loop calls `follower.update()`, the robot drives before START. Schedule paths after START. Also `holdEnd` makes a path hold its end point forever; set it false to stop there.
 13. **Nothing moves before START.** Servos included (the turret lock happens in `robot.start()`).
@@ -126,5 +127,11 @@ trusting one of these, **check it on the robot** with the step listed.
 25. **Camera drift fix is off** (`Vision.FIX_DRIFT = false`). It remembers where a tag was while odometry was fresh, and corrects x / y when it sees that tag again. It needs the camera mount from setup page 6 first, and a hive tag moves when the hive tips (a tag at a different height counts as a different tag). *Check:* the drift test on setup page 6 agrees within 2 in, then turn it on.
 
 26. **The indicator lights can't make pink.** They only do rainbow colors, red to violet, plus white. Violet (0.722) is the closest. They need the servo port's full 500 to 2500 µs range (the default).
+
+27. **The odometry center isn't the middle of the robot.** It's 12.1 in from the front (intake) and 7 in from the back. Older drawings used a 14 in robot and put the intake about 5 in into the wall. `RobotMap.FRONT_IN / BACK_IN / HALF_WIDTH_IN` and the `PedroPaths` files have the real sizes. *Check:* measure from the odometry center to each edge.
+
+28. **The transfer's push doesn't raise the top ball speed.** Pollen can't leave faster than half the wheel's edge speed, whatever speed it goes in at. The push helps it get closer to that (worth roughly 200 rpm in `tools/shot_table.py`). *Check:* one test shot with `--fit`.
+
+29. **The pretend robot (`tools/sim`) assumes every pickup and shot works.** It's good for timing, clearances and crashes only.
 
 Add to this list whenever something turns out backwards.

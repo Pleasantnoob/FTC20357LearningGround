@@ -228,6 +228,7 @@ public class ShooterTuner extends LinearOpMode {
                 // ---------- feed ----------
                 intake.setPowerScale(S.FEED_POWER, S.FEED_POWER);
                 boolean feeding = (gamepad1.right_trigger > 0.1 || S.FEED) && fitStep < 0;
+                shooter.setFeeding(feeding); // same power boost as in a match (Shooter.BOOST, 0 = none)
                 if (gamepad1.right_bumper || S.EJECT) intake.eject();
                 else if (feeding) intake.feed();
                 else intake.stop();

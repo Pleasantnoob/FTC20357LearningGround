@@ -216,17 +216,17 @@
   ],
   "fieldPoints": [],
   "robot": {
-    "forwardVelocity": 50,
-    "strafeVelocity": 50,
+    "forwardVelocity": 75.2,
+    "strafeVelocity": 59.3,
     "aVelocity": 3.141592653589793,
     "kFriction": 0.1,
-    "rLength": 14,
+    "rLength": 19.1,
     "rWidth": 14,
-    "drivetrainOffsetX": 0,
+    "drivetrainOffsetX": -2.55,
     "drivetrainOffsetY": 0,
     "safetyMargin": 1,
-    "maxAcceleration": 50,
-    "maxDeceleration": 50
+    "maxAcceleration": 55,
+    "maxDeceleration": 55
   },
   "activePaths": []
 }

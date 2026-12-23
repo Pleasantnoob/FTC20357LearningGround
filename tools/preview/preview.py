@@ -213,14 +213,16 @@ def hold_speed(target=3000):
         yield {"status": "At speed" if abs(target - rpm) < 50 else "Speeding up", "progress": j / 140, "speed (rpm)": rpm + noise(9), "limit: target (rpm)": target, "power (%)": pw * 100}
 
 def shots(target=3000):
-    rpm, fed, n, nxt, t = 0.0, False, 0, 0.0, 0.0
-    while True:
+    """Shoot 4: spins up, waits for it to be steady, feeds 4 with the boost, stops by itself."""
+    rpm, fed, n, nxt, steady, t, last = 0.0, False, 0, 0.0, 0.0, 0.0, 0.0
+    while n < 4 or t - last < .4:
         t += DT
-        pw = clamp(.106 + .000169 * target + .0015 * (target - rpm), 0, 1); rpm += ((pw - .106) / .000169 - rpm) * DT / .9
-        if not fed and abs(target - rpm) < 50: fed, nxt = True, t + .6
-        if fed and n < 4 and t > nxt: rpm -= 520; n += 1; nxt = t + 1.1
-        yield {"status": "Speeding up" if not fed else "Shot! Recovering" if target - rpm > 150 else "At speed, feeding", "shots": n,
-               "speed (rpm)": rpm + noise(9), "limit: target (rpm)": target, "power (%)": pw * 100}
+        pw = clamp(.106 + .000169 * target + .0015 * (target - rpm) + (.4 if fed and target - rpm > 20 else 0), 0, 1)
+        rpm += ((pw - .106) / .000169 - rpm) * DT / 1.36
+        steady = steady + DT if abs(target - rpm) < 60 else 0
+        if not fed and steady > .4: fed, nxt = True, t + .15
+        if fed and n < 4 and t > nxt: rpm -= 300; n += 1; nxt, last = t + .3, t
+        yield {"status": "Feeding" if fed else "Speeding up", "shots": n, "speed (rpm)": rpm + noise(9), "limit: target (rpm)": target, "power (%)": pw * 100}
 
 def turret(a, b, status):
     t = 0.0
@@ -332,11 +334,13 @@ TUNERS = [
         inputs("Test speed", text("What speed should it hold?", "Use one you really shoot at.", "flywheel"), num("Speed (rpm)", 3000, "INT")),
         step("Hold 3000 rpm", "Nothing loaded. It should climb to the dashed line and stay there.",
              "Past the line and back is overshoot. Never reaching it means too little power (kV). Bouncing around it means kP is too high.", "flywheel", hold_speed),
-        step("Shoot pollen", "It shoots! Point it somewhere safe and load pollen. The rollers feed once it's at speed. Press Stop when it's empty.",
-             "Each pollen slows the wheel a little. The dip and how long it takes to recover say how fast you can shoot. No pollen? Press Start, then Stop, to skip.", "flywheel", shots),
+        step("Shoot 4", "It shoots! Aim it at the hive from where you'd really shoot, load 4 pollen, press Start.",
+             "It spins up to 3000 rpm, then both rollers feed with 40% extra power. The speed line should stay near the dashed one. No pollen? Press Start, then Stop, to skip.", "flywheel", shots),
+        inputs("How many went in?", text("Counted 4 in 0.86 s. Wheel speed at each: 2990, 2935, 2918, 2907 rpm.", "Each volley is saved with its speeds, times and your answer, so keep going: about 5 at each setting is enough to see which is best.", "flywheel"),
+               num("Went in", 0, "INT"), pick("Then", "DONE", ("AGAIN", "Shoot 4 more"), ("DONE", "Done")), num("Speed (rpm)", 3000, "INT"), num("Boost (%)", 40, "DOUBLE")),
         done({"Speed sensor": "PASS: 1148 rpm at 30% power", "Power fit": "PASS: all speeds within 0.8% power of the line", "Gets up to speed": "PASS: in 1.6 s",
-              "Holds speed": "PASS: average 3001 rpm, wobbles 38 rpm", "Pollen through it": "4 shots, dips 520 rpm, back in 0.29 s"},
-             "// Subsystems/Shooter.java\npublic static double kV = 0.0001690;\npublic static double kS = 0.1060;"),
+              "Holds speed": "PASS: average 3001 rpm, wobbles 38 rpm", "Volleys": "1 shot, 3 of 4 went in", "Fastest 4": "0.86 s at 3000 rpm with 40% boost, slowest pollen 93 rpm under"},
+             "// Subsystems/Shooter.java\npublic static double kV = 0.0001690;\npublic static double kS = 0.1060;\npublic static double BOOST = 0.40;"),
     ]),
     ("turret", "5. Turret", "Centers it so forward is the middle of its range, then lines up the two servos.", [
         step("Center the servos", "Take the big turret gear off first. Both servos go to the middle and hold. Put the gear on with the turret facing straight forward, then press Stop.",

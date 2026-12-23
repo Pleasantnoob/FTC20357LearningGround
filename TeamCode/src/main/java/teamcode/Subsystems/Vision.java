@@ -28,7 +28,7 @@ import teamcode.Utility.TagMemory;
  * The tags are on the BOTTOM of each CELL, facing down. A CELL that is up shows its tags to a
  * camera looking up at the hive; a CELL that is down has its tags low and turned away. So
  * "we can see this CELL's tags" means "this CELL is up". Check that on the real field with
- * LimelightTest before turning on Vision.AIM_AT_UP_CELL.
+ * setup page 6 ("Which hive cells it sees") before turning on Vision.AIM_AT_UP_CELL.
  *
  * Tag IDs (manual): 30-33 red far from audience, 34-37 red audience side,
  *                   38-41 blue audience side, 42-45 blue far from audience.

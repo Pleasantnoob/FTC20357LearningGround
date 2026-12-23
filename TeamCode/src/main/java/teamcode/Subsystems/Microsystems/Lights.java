@@ -16,8 +16,7 @@ import teamcode.RobotMap;
  *
  * Not in the config = nothing happens, so the code is ready before the lights are.
  *
- * These lights can't make our hot pink. They only do the colors of a rainbow, red to violet, plus
- * white; pink isn't in a rainbow. VIOLET is the closest to the logo.
+ * They only do the colors of a rainbow, red to violet, plus white. No pink; VIOLET is the closest.
  */
 @Config
 public class Lights {

@@ -59,13 +59,6 @@ public class TurretHood {
         lastCommand = Double.NaN;
     }
 
-    /** Direct set (clears the offset). */
-    public void setHoodAngle(double position) {
-        basePos = position;
-        offset = 0;
-        hold();
-    }
-
     private void write(double position) {
         if (!enabled || position == lastCommand) return;
         turretHood.setPosition(position);

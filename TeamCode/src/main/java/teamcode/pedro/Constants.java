@@ -1,6 +1,7 @@
 package teamcode.pedro;
 
 import teamcode.RobotMap;
+import teamcode.Utility.PinpointGuard;
 
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
@@ -81,7 +82,7 @@ public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
     /** Makes a follower from the configs above. Every OpMode that needs position calls this. */
     public static Follower create(HardwareMap h) {
         return new Follower(
-                new PinpointLocalizer(h, localizerConfig),
+                new PinpointGuard(new PinpointLocalizer(h, localizerConfig)),
                 new Mecanum(h, drivetrainConfig),
                 new Foresight(foresightConfig)
         );

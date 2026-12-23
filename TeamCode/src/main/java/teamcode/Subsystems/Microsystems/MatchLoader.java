@@ -53,10 +53,6 @@ public class MatchLoader {
     public void toggle() { if (deployed) stow(); else deploy(); }
     public boolean isDeployed() { return deployed; }
 
-    // old names, still used by SubsystemCommands
-    public void lowerMatchLoader() { deploy(); }
-    public void raiseMatchLoader() { stow(); }
-
     private void command(boolean down) {
         if (!enabled || Boolean.valueOf(down).equals(lastCommand)) return;
         if (leftPowered) left.setPosition(down ? leftDeployedPos : leftStowedPos);

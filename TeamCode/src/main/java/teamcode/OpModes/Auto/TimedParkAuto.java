@@ -26,15 +26,16 @@ import teamcode.pedro.Constants;
  *   FORWARD_POWER  + = forward, - = backward (0..1)
  *   STRAFE_POWER   + = right,   - = left     (0..1)
  *   DRIVE_SEC      how long to drive
- * PLACEHOLDERS: check on the field how far 1 second goes at these powers.
+ * From that spot the loading zone is on the robot's left (both alliances), so it slides left.
+ * Straight ahead is the hive frame. Not tried on the robot: check how far it goes.
  */
 @Config
 @Autonomous(name = "Timed Park", group = "Timed")
 public class TimedParkAuto extends LinearOpMode {
     public static double START_DELAY_SEC = 0;
-    public static double FORWARD_POWER = 0.4;
-    public static double STRAFE_POWER = 0;
-    public static double DRIVE_SEC = 1.0;
+    public static double FORWARD_POWER = 0;
+    public static double STRAFE_POWER = -0.4;
+    public static double DRIVE_SEC = 0.8;
 
     private final PoseStorage poseStorage = new PoseStorage();
 

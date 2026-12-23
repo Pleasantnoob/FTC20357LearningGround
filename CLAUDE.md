@@ -1,17 +1,13 @@
 # FTC 20357 BioBuzz robot (2026-27)
 
-Robot code for the BioBuzz season. Branch `BIOBUZZ2627` is the turret robot.
-
-**Branch `meet-fixed-shooter`** is this meet's robot: the shooter is fixed, pointing out the front, and there's no turret. `Tuned.HAS_TURRET = false`, so the turret is never built or updated (`robot.turret` is null) and its code stays for later. The turret is still on the robot: MainDrive and the autos lock the left turret Axon at `Tuned.TURRET_LOCK_LEFT_POS` (0.85, straight forward) from init, and leave the right one limp. To aim, the whole robot turns (`Subsystems/HeadingAim.java`):
-- TeleOp: hold LB and the robot turns to face our CELL using the Pinpoint heading (Pedro pose). You can still drive with the left stick. The controller rumbles once when it's locked on. LT shoots. Everything is on gamepad 1; the button list is at the top of `RobotContainer/DriveProcesses.java`.
-- Autos: before each volley the robot turns in place to the aim heading with Pedro's `follower.hold()` (`SubsystemCommands.faceTarget`; the fixed-shooter autos that used it are in `TeamCode/archive/`).
-- Target: our alliance's CELL on the robot's half of the field (cell positions are still `Turret.redHighX` etc.). Alliance is picked during init with X (blue) / B (red).
-- `HeadingAim` KP / KD / KS / TOLERANCE_DEG are placeholders. Tune them in MainDrive holding LB (dashboard group "HeadingAim").
-- TuningStation groups on this branch: "1 Flywheel", "2 Hood + gate", "3 Flower mech", "4 Axon pair" (the two Axons on Control Hub servo ports 0 and 1). Everything we write lives in `TeamCode/src/main/java/teamcode/`; `FtcRobotController/` is the stock FTC SDK, so don't edit it.
+Robot code for the BioBuzz season. Everything we write lives in `TeamCode/src/main/java/teamcode/`; `FtcRobotController/` is the stock FTC SDK, so don't edit it.
 
 **`ROBOT.md`** is the robot facts sheet: directions, config names, field numbers, setup order, what's tuned, and the "Hard to get right" list. Read it before touching anything about directions or the field, and add to it whenever something turns out backwards.
 
-**Robot refresh (branch `robot-refresh`, 2026-12-12):** old and unused code is in `TeamCode/archive/` (not built; see its README). Every hardware name and direction is in `RobotMap.java`; every field number is in `Utility/Field.java`. Setup is step by step on the Pedro tuner page, in the order in ROBOT.md.
+**The robot now:** the shooter is fixed, pointing out the front. `Tuned.HAS_TURRET = false`, so the turret is never built or updated (`robot.turret` is null) and its code stays for later. The turret is still on the robot: from START the left turret Axon holds `Tuned.TURRET_LOCK_LEFT_POS` (straight forward) and the right one is limp. To aim, the whole robot turns (`Subsystems/HeadingAim.java`):
+- TeleOp: hold LB and the robot turns to face our CELL. The left stick still drives. Rumbles once when locked on. LT spins up and feeds by itself. Buttons are listed at the top of `RobotContainer/DriveProcesses.java`. Alliance is picked during INIT with X (blue) / B (red).
+- Target: our alliance's CELL on the robot's half of the field.
+- `HeadingAim` KP / KD / KS / TOLERANCE_DEG are placeholders. Tune them in MainDrive holding LB (dashboard group "HeadingAim").
 
 ## Build
 Check it compiles (no robot needed):
@@ -21,9 +17,10 @@ Check it compiles (no robot needed):
 On Windows, clone with `git config core.longpaths true` or the checkout fails.
 
 ## Git
-- Work on `BIOBUZZ2627`. Commit with a short summary line, then a few plain sentences on what changed and why.
-- Compile before every commit.
-- Ask before pushing. Push with `git push origin BIOBUZZ2627`.
+- Work on `robot-refresh` and push it with `git push origin robot-refresh` after each change. Never merge without being asked.
+- Commit with a short summary line, then a few plain sentences on what changed and why.
+- Compile before every commit. After a change to an auto, TeleOp or the shooter, also run `python tools/sim/sim.py` and `--teleop`.
+- Old OpModes are deleted, not archived. Git history has them (last commit with all of them: `c3ef783`).
 
 ## Getting code onto the robot (ADB)
 ADB (Android Debug Bridge) is how the laptop talks to the Control Hub. It comes with Android Studio, in `<Android SDK>/platform-tools/adb` (the SDK path is in `local.properties`). Add that folder to PATH or use the full path.
@@ -68,12 +65,13 @@ Useful while debugging:
 | `RobotMap.java` | Every hardware config name and every motor direction (Pedro and TeleOp both read the drive directions from here) |
 | `RobotContainer/Robot.java` | Builds every subsystem: `new Robot(hardwareMap)` |
 | `RobotContainer/DriveProcesses.java` | TeleOp controls (button map at the top of the file) |
-| `RobotContainer/SubsystemCommands.java` | Ivy commands the autos use |
 | `Subsystems/` | Drivetrain, Intake, Shooter, Turret, Vision |
 | `Subsystems/Microsystems/` | TurretGate, MatchLoader (flower ramp), TurretHood |
 | `ComplexMath/ShotRegression.java` | Distance → flywheel RPM + hood (coefficients from Desmos) |
 | `ComplexMath/Storage/PoseStorage.java` | Static pose and alliance handed from auto to TeleOp |
 | `Utility/Field.java` | Every field element's position, with its source |
+| `Utility/ShotCounter.java` | Counts pollen from how the flywheel slows down |
+| `Utility/PinpointGuard.java` | Sits between the Pinpoint and Pedro and hides failed (0, 0, 0) reads |
 | `Utility/LoopStats.java` | Loop timing and the "send telemetry every 50 ms" throttle |
 | `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
 | `pedro/procedures/` + `pedro/Tuning.java` | The setup page's steps, one file per part of the robot. Text = brief, more (the i button), picture name |
@@ -81,14 +79,15 @@ Useful while debugging:
 | `Utility/CameraMount.java`, `TagMemory.java` | Works out where the camera is mounted; fixes odometry drift from a tag seen earlier |
 | `Subsystems/Microsystems/Lights.java` | Two optional goBILDA lights: 4 pollen held, flywheel ready; team colors in auto |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
-| `OpModes/Auto/Park/` | Short Pedro park autos (red + blue, by flowers / by gardens). `PathParkAuto` holds the red poses; blue rotates them 180°. `TimedParkAuto` (in `OpModes/Auto/`) is the no-path timed version |
-| `OpModes/Auto/` (rest) | `EMERGENCY/` backup autos, `Solo/Meet3_1Tip_Blue_Garden_Solo_Auto`, `TimedParkAuto` |
+| `OpModes/Auto/Park/` | Short Pedro park autos (red + blue, by flowers / by gardens). `PathParkAuto` does the work with red poses; blue rotates them 180° |
+| `OpModes/Auto/Garden/` | `RedGarden` / `BlueGarden`: preload, garden, two flowers, park. `GardenAuto` has the red poses and the routine; blue rotates them 180° |
+| `OpModes/Auto/TimedParkAuto.java` | Backup park that needs no odometry |
 | `CustomTuning/ShooterTuner.java` | Shooter-only tuner: dashboard group "0 Shooter tuner" (kS/kV/kP, target rpm, gate/hood), A = flywheel on/off, RT = feed. Shows each shot's rpm dip and recovery time |
 | `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Hood + gate", "3 Flower mech". Intake runs full power on gamepad 1 |
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (tuned on this robot 2026-12-12) |
-| `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. Ours are the four setup steps (Odometry, Intake, Turret, Limelight), built on `SetupProcedure` |
-| `Tests/LimelightTest.java` | Limelight check |
-| `TeamCode/archive/` | Old code, not built (fixed-shooter autos, old tests, old tuners) |
+| `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. Ours are built on `SetupProcedure` |
+| `tools/sim/` | Runs the real autos and TeleOp on this laptop with pretend motors and Pinpoint; times steps, checks walls and hive frame, makes a replay page |
+| `tools/shot_table.py` | Estimated rpm for each distance and launch angle, including the transfer's push |
 | `tools/preview/` | Pretend robot for the laptop: the real setup page with pretend live numbers (`python tools/preview/preview.py`, add `--crash` to see a crash stop). Update its script when a setup step changes |
 
 ## Hardware config names (must match the Driver Station config)
@@ -105,35 +104,26 @@ Useful while debugging:
 The turret is two Axon MAX servos, 1:1. Both servo gears drive one center gear, so both servos spin the same way and `reverseRight = false`. Setting it to `true` makes them fight. Travel is ±175°. The turret pivot is 15.021 mm forward of the robot center (from CAD).
 
 ## Tuned switches (`RobotContainer/Tuned.java`)
-`TURRET`, `HOOD`, `GATE`, `MATCH_LOADER`, `FLYWHEEL`, `INTAKE_FULL_STOP` are all `false` until the real values are in the code. While one is false, MainDrive and the autos leave that mechanism off: its servos stay limp, the flywheel gets 0 power. TuningStation ignores them and has its own on/off switches (everything starts off there too; the turret and flower mech have a `MODE` with LEFT_ONLY / RIGHT_ONLY so one servo can be tuned while the other is limp). Only flip a switch after the user gives the tuned values.
+`MATCH_LOADER` and `FLYWHEEL` are on; `TURRET`, `HOOD`, `GATE` and `INTAKE_FULL_STOP` are `false` until the real values are in the code. While one is false, MainDrive and the autos leave that mechanism off: its servos stay limp. TuningStation ignores them and has its own on/off switches. Only flip a switch after the user gives the tuned values.
 
 ## How the main pieces work
 - **Turret:** jumps straight to the target, leads the target by `latencySec`, and aims from the pivot point. There's no aim dead zone. `isOnTarget()` gates shooting.
 - **Shoot on the move:** aims at a "virtual goal" shifted by robot velocity × (feed time + flight time). Toggle with `Turret.SHOOT_ON_THE_MOVE` or gamepad 2 right bumper. `FEED_TIME_SEC` and `TOF_A`/`TOF_B` are placeholders.
-- **Shooter:** feedforward (kS + kV·rpm, scaled by battery voltage) plus a P term. The gate opens only when RPM and turret are both ready, then stays open for the volley.
+- **Shooter:** feedforward (kS + kV·rpm, scaled by battery voltage) plus a P term. While feeding (`setFeeding(true)`) and under target it adds `BOOST` power so 4 in a row lose less speed. If the encoder reads nothing it runs on feedforward alone. The turret and shoot-on-the-move parts above only apply once `HAS_TURRET` is true.
 - **Intake full stop:** with the gate closed, 4 balls jam the rollers and the motor current jumps. `Intake.update()` reads the current while collecting; over `*_STALL_AMPS` for `STALL_MS` = full, and `collect()` stays off until `feed()` (gate open, shooting) or `eject()`. Use `feed()`, not `collect()`, when the gate is open. Current reads aren't in the bulk read, so they only happen while collecting.
-- **Targets:** by default the turret picks our alliance's cell on the robot's half of the field (y = 70.75 split). With `Vision.AIM_AT_UP_CELL` on, MainDrive runs the Limelight and aims at our cell that's up instead (a cell whose tags the Limelight can see counts as up), falling back to the field-side rule while it doesn't know. Off until checked with the Limelight Test OpMode. `Vision.FAR_CELL_IS_HIGH_Y` is a placeholder.
+- **Targets:** by default the turret picks our alliance's cell on the robot's half of the field (y = 70.75 split). With `Vision.AIM_AT_UP_CELL` on, MainDrive runs the Limelight and aims at our cell that's up instead (a cell whose tags the Limelight can see counts as up), falling back to the field-side rule while it doesn't know. Off until checked on setup page 6.
 
 ## Axon servo setup (turret)
-Set with the Axon programmer (MAX MK2 needs the Programmer MK2 + Axon Software MK2; the old programmer doesn't work with MK2):
-- Loss-of-signal behavior ("Lose PPM protection" / "Loose PWM Protection") = **Release**. The code turns a servo's signal off to make it limp (TuningStation one-servo modes, Tuned switches). On Hold or Neutral the "off" servo keeps pushing and the pair fights.
-- Range / left-right limits = full travel, then measure `Turret.servoRangeDeg` in TuningStation. PWM range in code is 500-2500 us (matches the MAX MK2 spec).
-- Power limit: about 66% when powered from hub servo ports (4.8 V), about 85% on a REV Servo Power Module (6 V). Two MAX servos can each stall at 3.6-4 A, more than the hub servo rail supplies.
-- Sensitivity (dead band) as fine as it goes without the servo humming or twitching while holding still.
-- Both servos same direction (no inversion); left/right matching is done in code (`reverseRight`, `rightOffsetPos`).
-- Leave damping and overload protection at default.
-- Programmer power: USB-C 5 V or XT60 up to 9 V. Never the 12 V robot battery (the programmer alarms and shuts off above 9 V).
-
-Analog feedback (MAX MK2 4th wire): config it as an Analog Input named `turretEncoder`. Axon hasn't published the voltage range, so check it with a multimeter stays at or under 3.3 V before plugging into the hub. Calibrate from (FullTuningStation is archived; bring it back or add a turret step to the tuner page) the "turret encoder V" graph: volts at center -> `encoderVoltsAtCenter`, change over a known angle -> `encoderServoDegPerVolt`.
+Settings and steps are in `AXON.md`. Analog feedback (4th wire) would be an Analog Input named `turretEncoder`; check with a multimeter that it stays at or under 3.3 V before plugging it into the hub.
 
 ## Field coordinates
 Use the Pedro visualizer's frame (visualizer.pedropathing.com). Its BioBuzz field is **141.5 in** wall to wall (not 144), so the center is (70.75, 70.75). (0, 0) is the corner by the RED garden. `Utility/Field.java` holds these numbers; use it instead of typing 144 or 72.
 
 In this frame the RED HIVE is the low-x one (x ≈ 58) and the blue HIVE the high-x one (x ≈ 83.5). Every auto, the reset poses and the turret targets use this frame. (The older autos were drawn with red on the high-x side; they were rotated into this frame on 2026-11-20.)
 
-To make the other alliance's version of an auto, rotate it 180° about the center: x → 141.5 − x, y → 141.5 − y, heading + 180°. Don't mirror across one axis (that includes the visualizer's own mirror option, which was made for DECODE): the BioBuzz field isn't mirror-symmetric, and a mirror flips the robot left-right. `GardenFlowersAuto` rotates in code: one set of red poses, and the blue subclass rotates them.
+To make the other alliance's version of an auto, rotate it 180° about the center: x → 141.5 − x, y → 141.5 − y, heading + 180°. Don't mirror across one axis (that includes the visualizer's own mirror option, which was made for DECODE): the BioBuzz field isn't mirror-symmetric, and a mirror flips the robot left-right. `GardenAuto` and `PathParkAuto` rotate in code: one set of red poses, and the blue subclass rotates them.
 
-`PedroPaths/` has the visualizer files (`.pp.json`) for the autos, red and blue. Load them with File → Open in the visualizer.
+`PedroPaths/` has the visualizer files (`.pp.json`) for the autos. Load them with File → Open. The robot settings are inside each file. For a new file use: forward 75.2, strafe 59.3 in/s, turn 3.14 rad/s, acceleration and deceleration 55, length 19.1, width 14, drivetrain offset X −2.55 (odometry center is 12.1 in from the front, 7 from the back). With those the garden auto is 20.3 s there and 19.9 s in `tools/sim`.
 
 ## Game facts that matter for code (manual TU09: https://ftc-resources.firstinspires.org/ftc/game/manual)
 - Each alliance has a HIVE in the field center: a see-saw with 2 CELLS, and exactly one CELL faces up. Launching into the up CELL tips it, and then the other one is up. Only the up CELL scores.
@@ -145,16 +135,15 @@ To make the other alliance's version of an auto, rotate it 180° about the cente
 - `AprilTagGameDatabase.getBioBuzzTagLibrary()` has these clusters but no field positions.
 
 ## Values still to measure or tune
-- Flywheel kS/kV/kP (TuningStation).
+- Flywheel `BOOST` and kP (setup page 4, "Shoot 4"), launch angle and exit height (`tools/shot_table.py`).
+- Garden auto: flower pickup, shooting spots, how many pollen tip the hive.
 - Gate and hood positions (placeholders). Match loader is tuned.
 - The ShotRegression Desmos coefficients.
 - Shoot-on-the-move feed time and flight time.
-- Limelight: AprilTag 36h11 pipeline (tag size 82.55 mm) in slot `Vision.PIPELINE`, then `FAR_CELL_IS_HIGH_Y` and whether "visible = up" holds on the field.
+- Limelight: AprilTag 36h11 pipeline (tag size 82.55 mm) in slot `Vision.PIPELINE`, then whether "visible = up" holds on the field.
 - The reset poses in MainDrive.
 
 ## Conventions
 - Tunable values are `public static` in `@Config` classes so they show up in FTC Dashboard. Dashboard edits are lost on restart, so copy final numbers into the code.
 - Comments: short and plain. Say what a thing does and why, and mark placeholders clearly.
-- Check that it compiles before committing.
-- Ask before pushing.
 - Keep this file and code comments free of other teams' names and private info (emails, passwords, keys).

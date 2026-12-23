@@ -1,0 +1,612 @@
+{
+  "version": "2.0.0",
+  "timestamp": "2026-12-12T17:09:17.872Z",
+  "startPoint": {
+    "x": 54,
+    "y": 7.4,
+    "headingDeg": 90,
+    "locked": false
+  },
+  "lines": [
+    {
+      "id": "garden-1",
+      "color": "#ffc516",
+      "name": "to shoot",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 58.0,
+        "y": 25.31
+      },
+      "controlPoints": [],
+      "heading": {
+        "type": "linear",
+        "startDeg": 90,
+        "endDeg": 90,
+        "degrees": 0,
+        "reverse": false,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": 90,
+                "endDeg": 90
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "garden-2",
+      "color": "#76b7b2",
+      "name": "to garden",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 38,
+        "y": 10.4
+      },
+      "controlPoints": [],
+      "heading": {
+        "type": "linear",
+        "startDeg": 90,
+        "endDeg": -180,
+        "degrees": 0,
+        "reverse": false,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": 90,
+                "endDeg": -180
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "garden-3",
+      "color": "#59a14f",
+      "name": "garden",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 13.6,
+        "y": 7.4
+      },
+      "controlPoints": [],
+      "heading": {
+        "type": "linear",
+        "startDeg": -180,
+        "endDeg": -180,
+        "degrees": 0,
+        "reverse": false,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": -180,
+                "endDeg": -180
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "garden-4",
+      "color": "#e15759",
+      "name": "back to shoot",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 43.92,
+        "y": 28.82
+      },
+      "controlPoints": [],
+      "heading": {
+        "type": "linear",
+        "startDeg": -180,
+        "endDeg": 62,
+        "degrees": 0,
+        "reverse": false,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": -180,
+                "endDeg": 62
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "garden-5",
+      "color": "#4e79a7",
+      "name": "to flower 1",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 16.1,
+        "y": 47.17
+      },
+      "controlPoints": [
+        {
+          "x": 34,
+          "y": 47.17
+        }
+      ],
+      "heading": {
+        "type": "linear",
+        "startDeg": 62,
+        "endDeg": -180,
+        "degrees": 0,
+        "reverse": false,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": 62,
+                "endDeg": -180
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "garden-6",
+      "color": "#f28e2b",
+      "name": "around to shoot",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 43.92,
+        "y": 112.68
+      },
+      "controlPoints": [
+        {
+          "x": 27,
+          "y": 88
+        }
+      ],
+      "heading": {
+        "type": "linear",
+        "startDeg": -180,
+        "endDeg": -62,
+        "degrees": 0,
+        "reverse": false,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": -180,
+                "endDeg": -62
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "garden-7",
+      "color": "#b07aa1",
+      "name": "to flower 2",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 47.17,
+        "y": 125.4
+      },
+      "controlPoints": [],
+      "heading": {
+        "type": "linear",
+        "startDeg": -62,
+        "endDeg": 90,
+        "degrees": 0,
+        "reverse": false,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": -62,
+                "endDeg": 90
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "garden-8",
+      "color": "#9c755f",
+      "name": "back to shoot",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 43.92,
+        "y": 112.68
+      },
+      "controlPoints": [],
+      "heading": {
+        "type": "linear",
+        "startDeg": 90,
+        "endDeg": -62,
+        "degrees": 0,
+        "reverse": false,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": 90,
+                "endDeg": -62
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "garden-9",
+      "color": "#edc948",
+      "name": "park",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 15.1,
+        "y": 106.1
+      },
+      "controlPoints": [],
+      "heading": {
+        "type": "linear",
+        "startDeg": -62,
+        "endDeg": -180,
+        "degrees": 0,
+        "reverse": false,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": -62,
+                "endDeg": -180
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "shapes": [
+    {
+      "id": "biobuzz-red-hive",
+      "name": "Red HIVE",
+      "vertices": [
+        {
+          "x": 46,
+          "y": 50
+        },
+        {
+          "x": 48.6,
+          "y": 50
+        },
+        {
+          "x": 48.6,
+          "y": 91.4
+        },
+        {
+          "x": 46,
+          "y": 91.4
+        }
+      ],
+      "color": "#dc2626",
+      "fillColor": "#ff6b6b"
+    },
+    {
+      "id": "biobuzz-blue-hive",
+      "name": "Blue HIVE",
+      "vertices": [
+        {
+          "x": 96.5,
+          "y": 91.4
+        },
+        {
+          "x": 93.9,
+          "y": 91.4
+        },
+        {
+          "x": 93.9,
+          "y": 50
+        },
+        {
+          "x": 96.5,
+          "y": 50
+        }
+      ],
+      "color": "#2563eb",
+      "fillColor": "#60a5fa"
+    },
+    {
+      "id": "biobuzz-flower-top",
+      "name": "Scoring-Side FLOWER",
+      "vertices": [
+        {
+          "x": 43.4,
+          "y": 141.5
+        },
+        {
+          "x": 50.1,
+          "y": 141.5
+        },
+        {
+          "x": 50.1,
+          "y": 139.4
+        },
+        {
+          "x": 46.75,
+          "y": 137.7
+        },
+        {
+          "x": 43.4,
+          "y": 139.4
+        }
+      ],
+      "color": "#dc2626",
+      "fillColor": "#ff6b6b"
+    },
+    {
+      "id": "biobuzz-flower-right",
+      "name": "Blue Alliance FLOWER",
+      "vertices": [
+        {
+          "x": 141.5,
+          "y": 98.1
+        },
+        {
+          "x": 139.4,
+          "y": 98.1
+        },
+        {
+          "x": 137.7,
+          "y": 94.75
+        },
+        {
+          "x": 139.4,
+          "y": 91.4
+        },
+        {
+          "x": 141.5,
+          "y": 91.4
+        }
+      ],
+      "color": "#2563eb",
+      "fillColor": "#60a5fa"
+    },
+    {
+      "id": "biobuzz-flower-bottom",
+      "name": "Audience-Side FLOWER",
+      "vertices": [
+        {
+          "x": 91.15,
+          "y": 0
+        },
+        {
+          "x": 97.8,
+          "y": 0
+        },
+        {
+          "x": 97.8,
+          "y": 2.1
+        },
+        {
+          "x": 94.5,
+          "y": 3.8
+        },
+        {
+          "x": 91.15,
+          "y": 2.1
+        }
+      ],
+      "color": "#2563eb",
+      "fillColor": "#60a5fa"
+    },
+    {
+      "id": "biobuzz-flower-left",
+      "name": "Red Alliance FLOWER",
+      "vertices": [
+        {
+          "x": 0,
+          "y": 50.35
+        },
+        {
+          "x": 2.1,
+          "y": 50.35
+        },
+        {
+          "x": 3.8,
+          "y": 47
+        },
+        {
+          "x": 2.1,
+          "y": 43.65
+        },
+        {
+          "x": 0,
+          "y": 43.65
+        }
+      ],
+      "color": "#dc2626",
+      "fillColor": "#ff6b6b"
+    }
+  ],
+  "sequence": [
+    {
+      "kind": "path",
+      "lineId": "garden-1"
+    },
+    {
+      "kind": "wait",
+      "id": "wait-1",
+      "name": "shoot preload",
+      "durationMs": 1700,
+      "locked": false
+    },
+    {
+      "kind": "path",
+      "lineId": "garden-2"
+    },
+    {
+      "kind": "path",
+      "lineId": "garden-3"
+    },
+    {
+      "kind": "path",
+      "lineId": "garden-4"
+    },
+    {
+      "kind": "wait",
+      "id": "wait-4",
+      "name": "shoot garden",
+      "durationMs": 1300,
+      "locked": false
+    },
+    {
+      "kind": "path",
+      "lineId": "garden-5"
+    },
+    {
+      "kind": "wait",
+      "id": "wait-5",
+      "name": "flower pickup",
+      "durationMs": 1000,
+      "locked": false
+    },
+    {
+      "kind": "path",
+      "lineId": "garden-6"
+    },
+    {
+      "kind": "wait",
+      "id": "wait-6",
+      "name": "shoot flower 1",
+      "durationMs": 1300,
+      "locked": false
+    },
+    {
+      "kind": "path",
+      "lineId": "garden-7"
+    },
+    {
+      "kind": "wait",
+      "id": "wait-7",
+      "name": "flower pickup",
+      "durationMs": 1000,
+      "locked": false
+    },
+    {
+      "kind": "path",
+      "lineId": "garden-8"
+    },
+    {
+      "kind": "wait",
+      "id": "wait-8",
+      "name": "shoot flower 2",
+      "durationMs": 1200,
+      "locked": false
+    },
+    {
+      "kind": "path",
+      "lineId": "garden-9"
+    }
+  ],
+  "fieldPoints": [],
+  "robot": {
+    "forwardVelocity": 75.2,
+    "strafeVelocity": 59.3,
+    "aVelocity": 3.141592653589793,
+    "kFriction": 0.1,
+    "rLength": 19.1,
+    "rWidth": 14,
+    "drivetrainOffsetX": -2.55,
+    "drivetrainOffsetY": 0,
+    "safetyMargin": 1,
+    "maxAcceleration": 55,
+    "maxDeceleration": 55
+  },
+  "activePaths": []
+}

@@ -1,25 +1,32 @@
 package teamcode.pedro.procedures;
 
+import com.pedropathing.tuning.autotune.DisplayName;
 import com.pedropathing.tuning.autotune.Inputs;
 import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.RobotLog;
 
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import teamcode.RobotContainer.Tuned;
 import teamcode.Subsystems.Intake;
 import teamcode.Subsystems.Shooter;
 import teamcode.Subsystems.Turret;
+import teamcode.Utility.DataLog;
 
 /**
  * Flywheel: is the speed sensor right, how much power each speed needs (kS, kV), does it hold a
- * speed, and how fast it recovers when pollen goes through. ShooterTuner on FTC Dashboard does the
+ * speed, and what 4 pollen in a row do to it. ShooterTuner on FTC Dashboard does the
  * same by hand, with every number adjustable.
  */
 public class FlywheelSetup extends SetupProcedure {
-    static final int READY_RPM = 50, SHOT_DROP_RPM = 150;
+    static final int READY_RPM = 50;
 
     public FlywheelSetup() {
         super("4. Flywheel", "Gets it to hold the right speed. About 2 minutes.");
@@ -48,14 +55,13 @@ public class FlywheelSetup extends SetupProcedure {
         result("Holds speed", (Math.abs(hold[1]) < 30 && hold[2] < 60 ? "PASS" : "CHECK") + ": average "
                 + Math.round(t + hold[1]) + " rpm, wobbles " + Math.round(hold[2]) + " rpm");
 
-        double[] shots = runOpMode(new Shots(t));
-        result("Pollen through it", shots[0] < 1 ? "none this time"
-                : (int) shots[0] + " shots, dips " + Math.round(shots[1]) + " rpm, back in " + f2(shots[2]) + " s");
-        RobotLog.ii("FlywheelSetup", String.format(Locale.US, "kS %.4f kV %.7f err %.4f hold %d: %.2fs %.0f %.0f shots %.0f dip %.0f rec %.2f",
-                Shooter.kS, Shooter.kV, fit[3], t, hold[0], hold[1], hold[2], shots[0], shots[1], shots[2]));
+        volleys(t);
+        RobotLog.ii("FlywheelSetup", String.format(Locale.US, "kS %.4f kV %.7f err %.4f hold %d: %.2fs %.0f %.0f",
+                Shooter.kS, Shooter.kV, fit[3], t, hold[0], hold[1], hold[2]));
         code(Language.JAVA, "// Subsystems/Shooter.java\n"
                 + "public static double kV = " + String.format(Locale.US, "%.7f", Shooter.kV) + ";\n"
-                + "public static double kS = " + String.format(Locale.US, "%.4f", Shooter.kS) + ";");
+                + "public static double kS = " + String.format(Locale.US, "%.4f", Shooter.kS) + ";\n"
+                + "public static double BOOST = " + f2(Shooter.BOOST) + ";");
     }
 
     static class SpinCheck extends SetupOpMode<Double> {
@@ -161,22 +167,95 @@ public class FlywheelSetup extends SetupProcedure {
         }
     }
 
-    /** Real shots. Returns {shots, average dip rpm, average recovery s}. */
-    static class Shots extends SetupOpMode<double[]> {
+    enum Next {
+        @DisplayName("Shoot 4 more") AGAIN,
+        @DisplayName("Done") DONE
+    }
+
+    /** Shoot 4, say how many went in, change a number, repeat. Every volley is a line in volleys.csv. */
+    private void volleys(int rpm) throws InterruptedException {
+        double boost = Shooter.BOOST * 100, best = 1e9, bestDrop = 0;
+        int volleys = 0, in = 0, shot = 0, bestRpm = rpm;
+        double bestBoost = boost;
+        while (true) {
+            Shooter.BOOST = boost / 100;
+            Volley v = runOpMode(new Shoot4(rpm));
+            if (v.at.isEmpty()) {
+                if (volleys == 0) result("Shoot 4", "skipped, nothing counted");
+                break;
+            }
+            volleys++;
+            Inputs q = inputs("How many went in?", text(v.words(), "Each volley is saved with its speeds, times and your answer, so keep going: "
+                    + "about 5 at each setting is enough to see which is best.", "flywheel"));
+            Inputs.Field<Integer> went = q.i("Went in").withDefault(0);
+            Inputs.Field<Next> next = q.e("Then", Next.class).withDefault(Next.AGAIN);
+            Inputs.Field<Integer> speed = q.i("Speed (rpm)").withDefault(rpm);
+            Inputs.Field<Double> push = q.d("Boost (%)").withDefault(boost);
+            awaitInputs(q);
+            v.save(rpm, boost, went.get());
+            in += went.get();
+            shot += v.at.size();
+            if (v.at.size() == 4 && v.seconds() < best) { best = v.seconds(); bestDrop = v.drop(rpm); bestRpm = rpm; bestBoost = boost; }
+            if (next.get() == Next.DONE) break;
+            rpm = Math.max(500, Math.min(5000, speed.get()));
+            boost = Math.max(0, Math.min(100, push.get()));
+        }
+        if (volleys == 0) return;
+        result("Volleys", volleys + " shot, " + in + " of " + shot + " went in");
+        if (best < 1e8) result("Fastest 4", f2(best) + " s at " + bestRpm + " rpm with " + Math.round(bestBoost)
+                + "% boost, slowest pollen " + Math.round(bestDrop) + " rpm under");
+    }
+
+    /** What one volley did: when each pollen went through and how fast the wheel was just before it. */
+    static class Volley {
+        final List<Double> at = new ArrayList<>(), speed = new ArrayList<>();
+        double volts;
+
+        double seconds() { return at.get(at.size() - 1) - at.get(0); }
+
+        double drop(int target) {
+            double low = target;
+            for (double r : speed) low = Math.min(low, r);
+            return target - low;
+        }
+
+        String words() {
+            StringBuilder s = new StringBuilder("Counted " + at.size() + " in " + f2(seconds()) + " s. Wheel speed at each: ");
+            for (int i = 0; i < speed.size(); i++) s.append(i == 0 ? "" : ", ").append(Math.round(speed.get(i)));
+            return s.append(" rpm.").toString();
+        }
+
+        void save(int rpm, double boost, int wentIn) {
+            File f = new File(DataLog.DIR, "volleys.csv");
+            boolean isNew = !f.exists();
+            try (FileWriter w = new FileWriter(f, true)) {
+                if (isNew) w.write("target_rpm,boost_pct,battery_v,counted,went_in,t1,t2,t3,t4,rpm1,rpm2,rpm3,rpm4\n");
+                w.write(String.format(Locale.US, "%d,%.0f,%.2f,%d,%d", rpm, boost, volts, at.size(), wentIn));
+                for (int i = 0; i < 4; i++) w.write(i < at.size() ? String.format(Locale.US, ",%.3f", at.get(i) - at.get(0)) : ",");
+                for (int i = 0; i < 4; i++) w.write(i < speed.size() ? String.format(Locale.US, ",%.0f", speed.get(i)) : ",");
+                w.write("\n");
+            } catch (IOException e) {
+                RobotLog.ee("FlywheelSetup", "can't save volleys.csv: " + e.getMessage());
+            }
+        }
+    }
+
+    /** Spins up, feeds 4 with the boost on, like a match. */
+    static class Shoot4 extends SetupOpMode<Volley> {
         final int target;
 
-        Shots(int target) {
-            super("Shoot pollen", "It shoots! Point it somewhere safe and load pollen. The rollers feed once it's at speed. "
-                            + "Press Stop when it's empty.",
-                    "Each pollen slows the wheel a little. The dip and how long it takes to recover say how fast you can shoot. "
-                            + "No pollen? Press Start, then Stop, to skip.", "flywheel");
+        Shoot4(int target) {
+            super("Shoot 4", "It shoots! Aim it at the hive from where you'd really shoot, load 4 pollen, press Start.",
+                    "It spins up to " + target + " rpm, then both rollers feed with " + Math.round(Shooter.BOOST * 100) + "% extra power. "
+                            + "The speed line should stay near the dashed one. No pollen? Press Start, then Stop, to skip.", "flywheel");
             this.target = target;
         }
 
         @Override
-        protected double[] runTuningOpMode() {
+        protected Volley runTuningOpMode() {
             Shooter s = new Shooter(hardwareMap);
             Intake intake = new Intake(hardwareMap);
+            Volley v = new Volley();
             ServoImplEx turret = null;
             waitForStart();
             if (!Tuned.HAS_TURRET) { // hold the turret straight, like MainDrive
@@ -184,36 +263,44 @@ public class FlywheelSetup extends SetupProcedure {
                 turret.setPwmRange(new PwmControl.PwmRange(Turret.pwmLowUs, Turret.pwmHighUs));
                 turret.setPosition(Tuned.TURRET_LOCK_LEFT_POS);
             }
-            boolean fed = false, inShot = false;
-            double shotStart = 0, low = 0, dips = 0, recs = 0, t0 = seconds();
-            int shots = 0;
+            DataLog log = new DataLog("Volley", "rpm", "raw_rpm", "target_rpm", "power", "battery_v", "feeding", "shots");
+            double t0 = seconds(), readySince = -1, fedAt = -1, before = 0;
             try {
-                while (!isStopRequested() && seconds() - t0 < 60) {
+                while (!isStopRequested()) {
                     s.setBaseTargetRPM(target);
                     s.calculateShooterPID();
-                    double rpm = s.getLastRPM(), err = target - rpm;
-                    if (!fed && Math.abs(err) <= READY_RPM) fed = true;
-                    if (fed) intake.feed();
-                    if (fed && !inShot && err > SHOT_DROP_RPM) { inShot = true; shotStart = seconds(); low = rpm; }
-                    if (inShot) {
-                        low = Math.min(low, rpm);
-                        if (Math.abs(err) <= READY_RPM) {
-                            inShot = false;
-                            shots++;
-                            dips += target - low;
-                            recs += seconds() - shotStart;
+                    double t = seconds();
+                    if (fedAt < 0) {
+                        if (!s.isReady()) readySince = -1;
+                        else if (readySince < 0) readySince = t;
+                        if (readySince > 0 && t - readySince > 0.4) { // steady, not just passing through
+                            fedAt = t;
+                            v.volts = s.getBatteryVoltage();
+                            s.setFeeding(true);
+                        } else if (t - t0 > 8) break;
+                    } else {
+                        intake.feed();
+                        while (v.at.size() < s.shots.count()) {
+                            v.at.add(s.shots.times().get(v.at.size()));
+                            v.speed.add(before);
                         }
+                        double lastOne = v.at.isEmpty() ? fedAt : v.at.get(v.at.size() - 1);
+                        if (v.at.size() >= 4 && t - lastOne > 0.4 || t - fedAt > 6) break;
                     }
-                    live.status(!fed ? "Speeding up" : inShot ? "Shot! Recovering" : "At speed, feeding")
-                            .put("shots", shots).put("speed (rpm)", rpm).put("limit: target (rpm)", target)
-                            .put("power (%)", s.getLastPower() * 100).send();
+                    log.start().add(s.getLastRPM()).add(s.getRawRPM()).add(target).add(s.getLastPower())
+                            .add(s.getBatteryVoltage()).add(fedAt > 0).add(v.at.size()).end();
+                    live.status(fedAt < 0 ? "Speeding up" : "Feeding").put("shots", v.at.size()).put("speed (rpm)", s.getLastRPM())
+                            .put("limit: target (rpm)", target).put("power (%)", s.getLastPower() * 100).send();
+                    before = s.getLastRPM();
                 }
             } finally {
                 intake.forceStop();
                 s.emergencyShooterStop();
                 if (turret != null) turret.setPwmDisable();
+                log.close();
             }
-            return new double[]{shots, shots > 0 ? dips / shots : 0, shots > 0 ? recs / shots : 0};
+            while (v.at.size() > 4) { v.at.remove(4); v.speed.remove(4); }
+            return v;
         }
     }
 }

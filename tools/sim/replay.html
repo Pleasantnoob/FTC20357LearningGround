@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Auto replay</title>
+<style>
+body{margin:0;background:#14161a;color:#dfe3e8;font:15px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:20px;padding:20px;box-sizing:border-box}
+canvas{width:min(100%,86vh);aspect-ratio:1;background:#1c1f25;border:1px solid #3a404a}
+#side{flex:1;min-width:260px}h1{font-size:18px;margin:0 0 12px}
+button,input{font:inherit;color:inherit;accent-color:#5b9dff}button{background:#262a32;border:1px solid #3a404a;border-radius:6px;padding:6px 14px;cursor:pointer}
+input[type=range]{width:100%}#now{font-size:22px;margin:14px 0;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%}td{padding:3px 6px;border-bottom:1px solid #2a2f38}tr.on{background:#24416e}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<canvas id="c" width="1000" height="1000"></canvas>
+<div id="side"><h1>Auto replay (laptop, not the robot)</h1><div id="pick"></div><div id="now"></div>
+<button id="play">Pause</button><input id="t" type="range" min="0" max="30" step="0.01" aria-label="Time"><table id="steps"></table></div>
+<script>
+const DATA=/*DATA*/null,F=141.5,c=document.getElementById('c'),g=c.getContext('2d'),S=1000/F,$=i=>document.getElementById(i);
+let name=Object.keys(DATA)[0],t=0,playing=true,last=0;
+const X=x=>x*S,Y=y=>1000-y*S;
+function line(a,b,d,e,col,w){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(X(a),Y(b));g.lineTo(X(d),Y(e));g.stroke()}
+function box(a,b,d,e,col){g.fillStyle=col;g.fillRect(X(a),Y(e),(d-a)*S,(e-b)*S)}
+function dot(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(X(x),Y(y),r*S,0,7);g.fill()}
+function steps(){const out=[];for(const r of DATA[name])if(r[4]&&(!out.length||out[out.length-1][0]!=r[4]))out.push([r[4],r[0]]);return out}
+function draw(){
+ g.clearRect(0,0,1000,1000);for(let i=1;i<6;i++){line(i*F/6,0,i*F/6,F,'#2c313a',1);line(0,i*F/6,F,i*F/6,'#2c313a',1)}
+ box(0,94.3,11,117.9,'#5a2a2e');box(130.5,23.6,F,47.2,'#263f66');box(0,0,23,2,'#c0454c');box(118.5,F-2,F,F,'#4a80d8');
+ box(46,51.3,48.6,90.2,'#6b7280');box(92.9,51.3,95.5,90.2,'#6b7280');
+ for(const[x,col]of[[58,'#c0454c'],[83.5,'#4a80d8']]){line(x,55.3,x,86.2,col,6);box(x-10,49,x+10,61.4,col+'55');box(x-10,80,x+10,92,col+'55')}
+ for(const[x,y]of[[3,47.2],[138.5,94.3],[94.3,3],[47.2,138.5]])dot(x,y,2.4,'#e0b84a');
+ const D=DATA[name];let k=0;while(k<D.length-1&&D[k+1][0]<=t)k++;const r=D[k];
+ g.strokeStyle='#5b9dff';g.lineWidth=2;g.beginPath();D.forEach((p,i)=>{if(i<=k)g.lineTo(X(p[1]),Y(p[2]))});g.stroke();
+ g.save();g.translate(X(r[1]),Y(r[2]));g.rotate(-r[3]);g.fillStyle='#e8ecf144';g.strokeStyle='#e8ecf1';g.lineWidth=3;
+ g.fillRect(-7*S,-7*S,14*S,14*S);g.strokeRect(-7*S,-7*S,19.1*S,14*S);g.fillStyle='#e0b84a';for(let i=0;i<r[6];i++){g.beginPath();g.arc((4-i*3)*S,0,1.4*S,0,7);g.fill()}g.restore();
+ $('now').textContent=t.toFixed(1)+' s  '+r[4]+'  '+r[5]+' rpm';$('t').value=t;
+ const s=steps();$('steps').innerHTML=s.map((q,i)=>`<tr class="${q[1]<=t&&(i+1==s.length||s[i+1][1]>t)?'on':''}"><td>${q[0]}</td><td>${q[1].toFixed(1)} s</td></tr>`).join('')}
+function pick(){$('pick').innerHTML='';for(const n of Object.keys(DATA)){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{name=n;t=0;playing=true};$('pick').append(b,' ')}}
+$('play').onclick=()=>{playing=!playing};$('t').oninput=e=>{t=+e.target.value;playing=false;draw()};
+function frame(n){const end=DATA[name][DATA[name].length-1][0];if(playing){t+=Math.min(.1,(n-last)/1000);if(t>end+1)t=0}last=n;$('play').textContent=playing?'Pause':'Play';draw();requestAnimationFrame(frame)}
+$('t').max=Math.max(...Object.values(DATA).map(d=>d[d.length-1][0]));pick();requestAnimationFrame(frame);
+</script></html>

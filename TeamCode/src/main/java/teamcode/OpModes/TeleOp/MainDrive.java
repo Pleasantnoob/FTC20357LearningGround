@@ -162,9 +162,9 @@ public class MainDrive extends LinearOpMode {
             robot.matchLoader.stow(); // hold the flower ramp up from the start
             // The auto pose (if any) is used up now. Clear it so the next MainDrive run without an
             // auto starts at the default spot instead of wherever this run ends.
-            poseStorage.savePoseToStorage(0, 0, 0);
+            poseStorage.clearPose();
             if (HEADING_CHECK) headingCheck = new HeadingCheck(hardwareMap);
-            PinpointGuard pinpointGuard = new PinpointGuard();
+            PinpointGuard pinpoint = PinpointGuard.of(driveFollower);
             LoopStats loop = new LoopStats();
             while (opModeIsActive()) {
                 loop.tick();
@@ -182,7 +182,8 @@ public class MainDrive extends LinearOpMode {
 
                 // where are we on the field
                 driveFollower.update();
-                Pose pose = pinpointGuard.check(driveFollower); // undoes a Pinpoint restart
+                Pose pose = driveFollower.pose();
+                boolean lost = pinpoint.isLost(); // no position: plain robot-centric sticks, no aim, no hold
                 if (headingCheck != null) headingCheck.update(pose.x(), pose.y(), pose.heading());
 
                 // aim: which CELL, which heading to face it
@@ -204,23 +205,21 @@ public class MainDrive extends LinearOpMode {
 
                 // flywheel PID: drives the flywheel toward the target RPM DriveProcesses just set
                 robot.shooter.calculateShooterPID();
-                int target = robot.shooter.getTargetRPM();
-                robot.lights.show(robot.intake.isFull(), target > 0,
-                        Math.abs(robot.shooter.getLastRPM() - target) <= DriveProcesses.RPM_TOLERANCE);
+                robot.lights.show(robot.intake.isFull(), robot.shooter.getTargetRPM() > 0, robot.shooter.isReady());
 
                 // drive: holding aim replaces the right stick with the aim turn
                 double vertical = gamepad1.left_stick_y;
                 double strafe = gamepad1.left_stick_x;
                 double turn;
                 boolean moving = Math.abs(vertical) > STICK_DEADBAND || Math.abs(strafe) > STICK_DEADBAND;
-                if (driveProcesses.isAiming()) {
+                if (driveProcesses.isAiming() && !lost) {
                     turn = robot.aim.getTurnPower();
                     holdHeading = Double.NaN;
                 } else if (Math.abs(gamepad1.right_stick_x) > STICK_DEADBAND) {
                     turn = gamepad1.right_stick_x;
                     holdHeading = Double.NaN;
                     turnTimer.reset();
-                } else if (!HEADING_HOLD || turnTimer.seconds() < HOLD_SETTLE_SEC) {
+                } else if (!HEADING_HOLD || lost || turnTimer.seconds() < HOLD_SETTLE_SEC) {
                     turn = 0; // let the robot stop turning before locking the heading
                     holdHeading = Double.NaN;
                 } else {
@@ -232,7 +231,7 @@ public class MainDrive extends LinearOpMode {
                 }
                 if (gamepad1.y && !lastY) fieldCentric = !fieldCentric;
                 lastY = gamepad1.y;
-                if (fieldCentric) {
+                if (fieldCentric && !lost) {
                     robot.drivetrain.fieldDriveUpdate(vertical, turn, strafe, pose.heading(), poseStorage.getAlliance());
                 } else {
                     robot.drivetrain.updateDriveMotorPowers(vertical, turn, strafe);
@@ -268,11 +267,11 @@ public class MainDrive extends LinearOpMode {
                         Tuned.MATCH_LOADER ? "" : "flower ", Tuned.FLYWHEEL ? "" : "flywheel");
                 telemetry.addData("loop", loop.summary());
                 telemetry.addData("alliance", poseStorage.getAlliance());
-                telemetry.addData("drive", fieldCentric ? "FIELD-centric (Y)" : "robot-centric (Y)");
+                telemetry.addData("drive", fieldCentric && !lost ? "FIELD-centric (Y)" : "robot-centric (Y)");
                 telemetry.addData("position", "%.1f, %.1f, %.1f deg",
                         pose.x(), pose.y(), Math.toDegrees(pose.heading()));
                 telemetry.addData("aim", "%s  error %.1f deg  trim %.0f",
-                        driveProcesses.isAiming() ? (robot.aim.isOnTarget() ? "LOCKED" : "turning") : "off",
+                        lost ? "NO POSITION" : driveProcesses.isAiming() ? (robot.aim.isOnTarget() ? "LOCKED" : "turning") : "off",
                         robot.aim.getErrorDeg(), robot.aim.getTrimDeg());
                 telemetry.addData("target CELL", "%s, %s-y half (%s), aim %.0f deg, %.0f in away",
                         poseStorage.getAlliance(), robot.aim.isOnHighSide() ? "high" : "low",
@@ -281,9 +280,13 @@ public class MainDrive extends LinearOpMode {
                 if (useVision) telemetry.addData("limelight", robot.vision.status());
                 if (Vision.FIX_DRIFT) telemetry.addData("tag drift fix", "%d fixes, last %.1f in, %d tags known",
                         tagMemory.fixes(), tagMemory.lastOffIn(), TagMemory.remembered());
-                if (pinpointGuard.getRestarts() > 0) telemetry.addData("PINPOINT RESTARTED",
-                        "%d time(s), position put back. If the heading drifts: corner + Back", pinpointGuard.getRestarts());
-                telemetry.addData("shot speed", "%d rpm (dpad up/down = +/-50)", driveProcesses.getPickedRpm());
+                if (lost) telemetry.addData("PINPOINT NOT READING", "no aim, robot-centric sticks. Check its cable");
+                else if (pinpoint.getBadReads() > 0) telemetry.addData("pinpoint", "%d bad reads covered. If the heading "
+                        + "drifts: corner + Back", pinpoint.getBadReads());
+                telemetry.addData("shot speed", "%d rpm (dpad up/down = +/-50)", driveProcesses.getShotRpm());
+                if (robot.shooter.isFeeding()) telemetry.addData("shots this volley", robot.shooter.shots.count());
+                if (robot.shooter.isSensorLost()) telemetry.addData("FLYWHEEL SPEED NOT READING",
+                        "check the encoder cable. Shooting on guessed power");
                 telemetry.addData("rpm / target", "%.0f / %d", robot.shooter.getLastRPM(), robot.shooter.getTargetRPM());
                 telemetry.addData("hood pos", robot.turretHood.getTargetPos());
                 telemetry.addData("flower mech", robot.matchLoader.isDeployed() ? "DEPLOYED" : "stowed");

@@ -81,3 +81,6 @@ lint/tmp/
 # lint/reports/
 # preview page files, unpacked from the Gradle cache
 tools/preview/.cache/
+
+# Python
+__pycache__/
