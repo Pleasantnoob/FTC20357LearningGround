@@ -11,7 +11,8 @@ import teamcode.ComplexMath.ShotRegression;
  *   Left bumper ....... AIM (hold): the robot turns to face our CELL and the flywheel spins up.
  *                       You can still drive with the left stick. Rumbles once when locked on.
  *   Left trigger ...... SHOOT (hold): spins up, then both rollers feed once it's at speed and keep
- *                       feeding until you let go.
+ *                       feeding until you let go. With LB held too it also waits to be on the angle
+ *                       (AIM_MAX_SEC at most). LT alone never waits for the aim.
  *   Right trigger ..... COLLECT (hold): front roller only (RT_RUNS_BOTH = true for both)
  *   B (hold) .......... back (transfer) roller only
  *   Right bumper ...... eject, both rollers out. Wins over everything else.
@@ -35,6 +36,9 @@ public class DriveProcesses {
     /** false = right trigger runs only the front roller, so pollen isn't pushed at the flywheel (no gate yet). */
     public static boolean RT_RUNS_BOTH = false;
 
+    /** LB + LT: once the wheel is ready, wait this long at most for the aim, then shoot anyway. */
+    public static double AIM_MAX_SEC = 0.7;
+
     private static final int RPM_STEP = 50, MIN_RPM = 1000, MAX_RPM = 5000;
     private static final double TRIGGER_THRESHOLD = 0.1;
 
@@ -43,6 +47,7 @@ public class DriveProcesses {
 
     private int trimRpm = 0;
     private boolean feeding = false; // the volley started; keep going while the trigger is held
+    private long readySinceNs = 0;   // trigger held and wheel ready since then, waiting for the aim
     private boolean wasFull = false, wasLocked = false;
 
     // previous button states for press (edge) detection
@@ -63,8 +68,11 @@ public class DriveProcesses {
     /** True while the driver holds the aim button. MainDrive then turns with the aim instead of the stick. */
     public boolean isAiming() { return gamepad1.left_bumper; }
 
-    /** Every loop, after robot.aim.update() and before robot.shooter.calculateShooterPID(). */
-    public void update() {
+    /**
+     * Every loop, after robot.aim.update() and before robot.shooter.calculateShooterPID().
+     * @param lost no position, so there is no aim to wait for
+     */
+    public void update(boolean lost) {
         buttons();
 
         robot.turretHood.setBase(ShotRegression.hoodFor(robot.aim.getDistanceToTarget())); // NaN = hood default
@@ -83,7 +91,11 @@ public class DriveProcesses {
         robot.shooter.setBaseTargetRPM(shoot || aiming ? getShotRpm() : 0);
         // Once a volley starts, keep feeding while the trigger is held: every ball dips the speed,
         // and stopping on every dip jams the next one.
-        feeding = shoot && (feeding || robot.shooter.isReady());
+        boolean ready = shoot && robot.shooter.isReady();
+        if (!ready) readySinceNs = 0;
+        else if (readySinceNs == 0) readySinceNs = System.nanoTime();
+        boolean aimed = !aiming || locked || lost || (System.nanoTime() - readySinceNs) / 1e9 > AIM_MAX_SEC;
+        feeding = shoot && (feeding || ready && aimed);
         robot.shooter.setFeeding(feeding);
 
         if (feeding) robot.turretGate.moveGateToOpenPos();

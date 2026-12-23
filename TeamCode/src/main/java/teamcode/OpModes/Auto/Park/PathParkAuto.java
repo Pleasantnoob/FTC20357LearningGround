@@ -13,8 +13,10 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.RobotContainer.Robot;
 import teamcode.Utility.DashboardField;
-import teamcode.Utility.DataLog;
 import teamcode.Utility.Field;
+import teamcode.Utility.LoopStats;
+import teamcode.Utility.MatchLog;
+import teamcode.Utility.PinpointGuard;
 import teamcode.pedro.Constants;
 
 /**
@@ -27,8 +29,7 @@ import teamcode.pedro.Constants;
  *
  * The robot doesn't move in INIT: the path starts at START (Ivy starts a command as soon as it's
  * scheduled, so it isn't scheduled before then). At the end of the path the motors stop instead
- * of holding the spot, and they also stop after MAX_DRIVE_SEC. Every loop x, y, heading and the
- * follower mode go to /sdcard/FIRST/data/PathPark_*.csv.
+ * of holding the spot, and they also stop after MAX_DRIVE_SEC.
  */
 @Config
 public abstract class PathParkAuto extends LinearOpMode {
@@ -50,6 +51,7 @@ public abstract class PathParkAuto extends LinearOpMode {
     public void runOpMode() {
         Scheduler.reset();
         Robot robot = new Robot(hardwareMap); // turret locks at START
+        MatchLog log = null;
         try {
             Follower follower = Constants.create(hardwareMap);
             PoseStorage poseStorage = new PoseStorage();
@@ -69,6 +71,7 @@ public abstract class PathParkAuto extends LinearOpMode {
                 DashboardField.send(now.x(), now.y(), now.heading(), robot.aim);
                 telemetry.addData(getClass().getSimpleName(), "start %.1f, %.1f, %.0f deg -> park %.1f, %.1f",
                         start.x(), start.y(), Math.toDegrees(start.heading()), park.x(), park.y());
+                MatchLog.initToggle(gamepad1, telemetry);
                 telemetry.addData("position now", "%.1f, %.1f, %.0f deg", now.x(), now.y(), Math.toDegrees(now.heading()));
                 telemetry.update();
                 sleep(20);
@@ -76,35 +79,38 @@ public abstract class PathParkAuto extends LinearOpMode {
 
             if (!opModeIsActive()) return;
             robot.start(); // turret lock: nothing moves before START
-            DataLog log = new DataLog("PathPark_" + getClass().getSimpleName(),
-                    "x", "y", "heading_deg", "mode", "driving");
+            log = MatchLog.start(getClass().getSimpleName(), poseStorage.getAlliance());
+            log.event("step drive");
+            LoopStats loops = new LoopStats();
             Scheduler.schedule(follow(follower, Paths.line(start, park).constant(start)));
             ElapsedTime timer = new ElapsedTime();
             boolean driving = true;
 
             while (opModeIsActive()) {
-                if (driving && (timer.seconds() > MAX_DRIVE_SEC || follower.idle())) {
+                boolean lost = PinpointGuard.of(follower).isLost();
+                if (driving && (timer.seconds() > MAX_DRIVE_SEC || follower.idle() || lost)) {
                     Scheduler.reset();
                     follower.stop();
                     driving = false;
+                    log.event(lost ? "step STOPPED: Pinpoint not reading" : "step stopped");
                 }
                 follower.update();
                 if (driving) Scheduler.execute();
                 robot.lights.teamColors(timer.seconds());
                 Pose now = follower.pose();
-                log.start().add(now.x()).add(now.y()).add(Math.toDegrees(now.heading()))
-                        .add(follower.mode().toString()).add(driving).end();
                 poseStorage.savePoseToStorage(now.x(), now.y(), now.heading());
                 robot.aim.update(now.x(), now.y(), now.heading());
+                log.record(robot, follower, gamepad1);
+                if (!loops.every(LoopStats.REPORT_MS)) continue; // telemetry is slow to build
                 DashboardField.send(now.x(), now.y(), now.heading(), robot.aim);
                 telemetry.addData("position", "%.1f, %.1f, %.0f deg (saved for TeleOp)",
                         now.x(), now.y(), Math.toDegrees(now.heading()));
                 telemetry.addData("drive", driving ? "following path" : "stopped (path done or time limit)");
                 telemetry.update();
             }
-            log.close();
         } finally {
             robot.stop();
+            if (log != null) log.close();
         }
     }
 }

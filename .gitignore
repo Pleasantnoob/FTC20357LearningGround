@@ -84,3 +84,6 @@ tools/preview/.cache/
 
 # Python
 __pycache__/
+
+# match logs pulled from the robot
+matches/

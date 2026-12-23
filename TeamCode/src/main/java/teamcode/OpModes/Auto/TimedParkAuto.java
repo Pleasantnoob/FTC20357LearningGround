@@ -11,6 +11,8 @@ import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.OpModes.TeleOp.MainDrive;
 import teamcode.RobotContainer.Robot;
 import teamcode.Utility.DashboardField;
+import teamcode.Utility.LoopStats;
+import teamcode.Utility.MatchLog;
 import teamcode.pedro.Constants;
 
 /**
@@ -38,6 +40,8 @@ public class TimedParkAuto extends LinearOpMode {
     public static double DRIVE_SEC = 0.8;
 
     private final PoseStorage poseStorage = new PoseStorage();
+    private final LoopStats loops = new LoopStats(), draws = new LoopStats();
+    private MatchLog log;
 
     @Override
     public void runOpMode() {
@@ -58,6 +62,7 @@ public class TimedParkAuto extends LinearOpMode {
                 track(follower, robot);
                 Pose s = startPose();
                 telemetry.addData("ALLIANCE", "%s   (X = blue, B = red)", poseStorage.getAlliance());
+                MatchLog.initToggle(gamepad1, telemetry);
                 telemetry.addData("start spot", "%.1f, %.1f, %.0f deg (MainDrive reset spot)",
                         s.x(), s.y(), Math.toDegrees(s.heading()));
                 telemetry.addData("plan", "wait %.1f s, then forward %.2f / strafe %.2f for %.1f s",
@@ -67,29 +72,34 @@ public class TimedParkAuto extends LinearOpMode {
             }
 
             robot.start(); // turret lock: nothing moves before START
+            log = MatchLog.start("TimedPark", poseStorage.getAlliance());
             ElapsedTime timer = new ElapsedTime();
             while (opModeIsActive() && timer.seconds() < START_DELAY_SEC) {
                 track(follower, robot);
             }
 
             timer.reset();
+            log.event("step drive");
             while (opModeIsActive() && timer.seconds() < DRIVE_SEC) {
                 // Drivetrain takes stick values: vertical is negative for forward, strafe positive for right.
                 robot.drivetrain.updateDriveMotorPowers(-FORWARD_POWER, 0, STRAFE_POWER);
                 track(follower, robot);
                 telemetry.addData("driving", "%.1f / %.1f s", timer.seconds(), DRIVE_SEC);
-                telemetry.update();
+                if (loops.every(LoopStats.REPORT_MS)) telemetry.update(); // slow to build
             }
             robot.drivetrain.updateDriveMotorPowers(0, 0, 0);
+            log.event("step stopped");
 
             while (opModeIsActive()) {
                 Pose p = track(follower, robot);
+                if (!loops.every(LoopStats.REPORT_MS)) continue;
                 telemetry.addData("Parked at", "%.1f, %.1f, %.1f deg (saved for TeleOp)",
                         p.x(), p.y(), Math.toDegrees(p.heading()));
                 telemetry.update();
             }
         } finally {
             robot.stop();
+            if (log != null) log.close();
         }
     }
 
@@ -99,7 +109,8 @@ public class TimedParkAuto extends LinearOpMode {
         Pose p = follower.pose();
         poseStorage.savePoseToStorage(p.x(), p.y(), p.heading());
         robot.aim.update(p.x(), p.y(), p.heading());
-        DashboardField.send(p.x(), p.y(), p.heading(), robot.aim);
+        if (log != null) log.record(robot, follower, gamepad1);
+        if (draws.every(LoopStats.REPORT_MS)) DashboardField.send(p.x(), p.y(), p.heading(), robot.aim);
         return p;
     }
 

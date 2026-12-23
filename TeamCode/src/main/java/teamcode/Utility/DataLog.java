@@ -2,6 +2,8 @@ package teamcode.Utility;
 
 import com.qualcomm.robotcore.util.RobotLog;
 
+import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -18,7 +20,7 @@ import java.util.Locale;
  * Each run makes a new file, so nothing gets overwritten.
  */
 public class DataLog {
-    public static final String DIR = "/sdcard/FIRST/data";
+    public static final String DIR = AppUtil.FIRST_FOLDER + "/data"; // = /sdcard/FIRST/data
     private static final String TAG = "DATA";
     private static final long LOGCAT_EVERY_MS = 250;
 

@@ -1,14 +1,21 @@
 """
-Runs the real robot code on this laptop with a pretend robot: no hub, no field.
+Runs the real robot code on this laptop: no hub, no field.
 
     python tools/sim/sim.py              both garden autos, then opens the replay
     python tools/sim/sim.py --teleop     mashes TeleOp's buttons for 40 s, with and without broken sensors
+    python tools/sim/sim.py --all        starts and stops every OpMode, then pulls cables out mid-run
+    python tools/sim/sim.py --log-cost   how long the match log holds up the loop
+
+The FTC SDK's own hub code runs on a pretend Control Hub and Expansion Hub (src/sim/Hubs.java), with
+the robot's real ports, the time each hub command takes, and our code slowed to Control Hub speed.
+So loop times are close to the robot's (the shooter tuner: 16 ms here, 14.8 ms on the robot).
 
 Build the project once first (./gradlew :TeamCode:compileDebugJavaWithJavac). Needs Python and Java.
-Good for: how long an auto takes, does it clip a wall or the hive frame, does the code crash.
+Good for: how long an auto takes, does it clip a wall or the hive frame, does the code crash or keep
+driving when a cable falls out, how many hub commands a loop sends.
 Not good for: whether pollen goes in, or how well a pickup works. Those are assumed to work.
 """
-import csv, glob, json, math, os, shutil, subprocess, sys, tempfile, webbrowser, zipfile
+import csv, glob, json, math, os, re, shutil, subprocess, sys, tempfile, webbrowser, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -47,10 +54,12 @@ def classpath():
     robot = os.path.join(WORK, "robot")
     shutil.rmtree(robot, ignore_errors=True)
     shutil.copytree(built, robot)
+    ids = os.path.join(WORK, "R.jar")  # numbers Android's build gives every text and picture; the SDK looks them up
+    shutil.copy(glob.glob(os.path.join(here, "TeamCode", "build", "intermediates", "compile_and_runtime*_r_class_jar", "debug", "**", "R.jar"), recursive=True)[0], ids)
     sdk = os.environ.get("ANDROID_HOME") or os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~/Library")), "Android", "Sdk")
     out = os.path.join(WORK, "classes")
     os.makedirs(out, exist_ok=True)
-    cp = os.pathsep.join([out, robot] + libraries() + glob.glob(os.path.join(sdk, "platforms", "*", "android.jar"))[-1:])
+    cp = os.pathsep.join([out, robot, ids] + libraries() + glob.glob(os.path.join(sdk, "platforms", "*", "android.jar"))[-1:])
     args = os.path.join(WORK, "classpath.txt")  # the list is too long for a Windows command line
     with open(args, "w") as f:
         f.write('-cp "' + cp.replace("\\", "/") + '"')
@@ -133,5 +142,33 @@ def teleop(cp):
         print(f"\n{f or 'everything working'}:\n" + out)
 
 
+def everything(cp):
+    ops = []
+    for f in glob.glob(os.path.join("TeamCode", "src", "main", "java", "**", "*.java"), recursive=True):
+        text = open(f, encoding="utf8").read()
+        if re.search(r"^@(TeleOp|Autonomous)", text, re.M):
+            ops.append(re.search(r"^package (.*);", text, re.M)[1] + "." + os.path.basename(f)[:-5])
+    print("Every OpMode, nobody touching it:")
+    for i in range(0, len(ops), 6):  # a few at a time, or they slow each other down
+        for o, out in zip(ops[i:i + 6], run(cp, [("sim.RunAny", [o, "4"], {}) for o in ops[i:i + 6]])):
+            print("  " + (out.splitlines()[0] if ": ok" in out else o + "\n" + out))
+    print("\nCable out 3 s in (should stop or carry on, never crash or drive off):")
+    tele, garden, park = "teamcode.OpModes.TeleOp.MainDrive", AUTOS[0], "teamcode.OpModes.Auto.Park.RedGardensPark"
+    jobs = [("sim.RunAny", [tele, "8"], {"fault": "expansionHub"})]
+    jobs += [("sim.RunAuto", [o, os.path.join(WORK, f"fault{i}.csv")], {"fault": f})
+             for i, (o, f) in enumerate([(garden, "expansionHub"), (garden, "pinpointDead"), (park, "pinpointDead"), (garden, "encoder")])]
+    for (_, a, p), out in zip(jobs, run(cp, jobs)):
+        line = next((l for l in out.splitlines() if ": " in l), out)
+        end = re.search(r"ended (-?[0-9.]+) (-?[0-9.]+)", line)
+        off = end and not all(0 < float(v) < FIELD for v in end.groups())
+        print(f"  {p['fault']:<13}{line}{'   DROVE OFF THE FIELD' if off else ''}")
+
+
 if __name__ == "__main__":
-    (teleop if "--teleop" in sys.argv else autos)(classpath())
+    cp = classpath()
+    if "--all" in sys.argv:
+        everything(cp)
+    elif "--log-cost" in sys.argv:
+        print(run(cp, [("sim.LogCost", [], {"cpu": 1})])[0])
+    else:
+        (teleop if "--teleop" in sys.argv else autos)(cp)

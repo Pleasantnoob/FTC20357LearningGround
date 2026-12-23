@@ -19,7 +19,7 @@ On Windows, clone with `git config core.longpaths true` or the checkout fails.
 ## Git
 - Work on `robot-refresh` and push it with `git push origin robot-refresh` after each change. Never merge without being asked.
 - Commit with a short summary line, then a few plain sentences on what changed and why.
-- Compile before every commit. After a change to an auto, TeleOp or the shooter, also run `python tools/sim/sim.py` and `--teleop`.
+- Compile before every commit. After a change to an auto, TeleOp or the shooter, also run `python tools/sim/sim.py`, `--teleop` and `--all`.
 - Old OpModes are deleted, not archived. Git history has them (last commit with all of them: `c3ef783`).
 
 ## Getting code onto the robot (ADB)
@@ -86,7 +86,8 @@ Useful while debugging:
 | `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Hood + gate", "3 Flower mech". Intake runs full power on gamepad 1 |
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (tuned on this robot 2026-12-12) |
 | `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. Ours are built on `SetupProcedure` |
-| `tools/sim/` | Runs the real autos and TeleOp on this laptop with pretend motors and Pinpoint; times steps, checks walls and hive frame, makes a replay page |
+| `Utility/MatchLog.java`, `tools/matchlog/` | Records every loop of autos and MainDrive; the laptop tool pulls the logs, lists problems and makes a replay. A new column goes in both |
+| `tools/sim/` | Runs the real OpModes on this laptop. The SDK's own hub code talks to a pretend Control Hub + Expansion Hub (`src/sim/Hubs.java`) with real ports, command times and hub-speed code. Times steps, checks walls and hive frame, pulls cables out (`--all`), makes a replay page |
 | `tools/shot_table.py` | Estimated rpm for each distance and launch angle, including the transfer's push |
 | `tools/preview/` | Pretend robot for the laptop: the real setup page with pretend live numbers (`python tools/preview/preview.py`, add `--crash` to see a crash stop). Update its script when a setup step changes |
 

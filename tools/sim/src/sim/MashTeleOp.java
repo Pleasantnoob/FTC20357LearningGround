@@ -34,9 +34,10 @@ public class MashTeleOp {
         hold(.5);
         pad.b = true; hold(.1); pad.b = false;
         check(drive() == 0 && p(RobotMap.SHOOTER) == 0 && world.servo.isEmpty(), "something moved before START");
-        World.press(op, "isStarted");
+        world.go(op);
         hold(.3);
 
+        world.hubs.clear();
         // shoot: hold the trigger, all 4 should go, both rollers in
         double t0 = world.seconds;
         pad.left_trigger = 1;
@@ -67,6 +68,14 @@ public class MashTeleOp {
         check(String.valueOf(world.screen.get("aim")).startsWith(lost ? "NO POSITION" : "LOCKED"), "aim is wrong");
         pad.left_bumper = false; hold(.2);
 
+        // LB + LT waits for the aim; LT alone doesn't
+        world.balls = 4; world.h += 1.5; pad.left_bumper = true; pad.left_trigger = 1;
+        for (double t1 = world.seconds; world.seconds - t1 < 5 && p(RobotMap.TRANSFER) <= 0 && t.isAlive(); hold(.01)) { }
+        boolean early = !lost && !String.valueOf(world.screen.get("aim")).startsWith("LOCKED") && Math.abs(aimError(op)) > 6;
+        check(p(RobotMap.TRANSFER) > 0, "LB + LT never fed");
+        check(!early, "LB + LT fed before it was aimed");
+        pad.left_bumper = false; pad.left_trigger = 0; hold(.3);
+
         // sticks
         world.h = 0; double x0 = world.x;
         pad.left_stick_y = -1; hold(.4); pad.left_stick_y = 0;
@@ -95,11 +104,15 @@ public class MashTeleOp {
         t.join(1500);
         check(!t.isAlive(), "didn't stop within 1.5 s");
         check(drive() == 0 && p(RobotMap.SHOOTER) == 0 && p(RobotMap.INTAKE) == 0 && p(RobotMap.TRANSFER) == 0, "a motor was still on after Stop");
+        teamcode.ComplexMath.Storage.PoseStorage kept = new teamcode.ComplexMath.Storage.PoseStorage();
+        check(kept.isFromTeleOp() && (lost || Math.hypot(kept.getPosX() - world.x, kept.getPosY() - world.y) < 12), "position wasn't kept for a TeleOp restart");
+        System.out.println("  " + world.hubs.stats());
         System.out.println("  fastest flywheel " + Math.round(worst) + " rpm");
         if (crash[0] != null) { System.out.print("  CRASHED: "); crash[0].printStackTrace(System.out); }
         System.out.println(wrong.isEmpty() && crash[0] == null ? "  all good" : "  WRONG: " + String.join("; ", wrong));
         System.exit(0);
     }
 
+    static double aimError(MainDrive op) { return ((teamcode.RobotContainer.Robot) World.field(op, "robot")).aim.getErrorDeg(); }
     static float stick(Random r) { return r.nextInt(3) == 0 ? 0 : r.nextFloat() * 2 - 1; }
 }

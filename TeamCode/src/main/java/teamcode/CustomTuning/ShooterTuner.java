@@ -250,7 +250,7 @@ public class ShooterTuner extends LinearOpMode {
                 log.start().add(loopMs).add(battery).add(S.FLYWHEEL_ON).add(S.RAW_POWER).add(target).add(rpm)
                         .add(shooter.getLastPower()).add(S.KS).add(S.KV).add(S.KP).add(feeding)
                         .add(S.GATE_ON ? S.GATE_POS : -1).add(S.HOOD_ON ? S.HOOD_POS : -1)
-                        .add(lastDip).add(lastRecoveryMs).add(shooter.getRawRPM()).add(fitStep).end();
+                        .add(lastDip).add(lastRecoveryMs).add(shooter.getLastRawRPM()).add(fitStep).end();
 
                 // ---------- dashboard ----------
                 TelemetryPacket p = new TelemetryPacket();
@@ -262,7 +262,7 @@ public class ShooterTuner extends LinearOpMode {
                 p.put("last dip rpm", lastDip);
                 p.put("last recovery ms", lastRecoveryMs);
                 p.put("shots", shots);
-                p.put("raw rpm (unsmoothed)", shooter.getRawRPM());
+                p.put("raw rpm (unsmoothed)", shooter.getLastRawRPM());
                 p.put("fit", fitStep >= 0 ? "step " + (fitStep + 1) + " of " + fitPower.length : fitResult);
                 dashboard.sendTelemetryPacket(p);
 

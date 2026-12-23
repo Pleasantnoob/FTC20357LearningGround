@@ -33,7 +33,7 @@ public class RunAuto {
         Thread t = world.start(op, crash);
         Thread.sleep(700);
         began[0] = world.seconds;
-        World.press(op, "isStarted");
+        world.go(op);
         long end = System.nanoTime() + 30_000_000_000L;
         while (System.nanoTime() < end && t.isAlive()) {
             Thread.sleep(20);
@@ -45,6 +45,8 @@ public class RunAuto {
             w.println("t,x,y,h,doing,rpm,balls,fired");
             rows.forEach(w::println);
         }
+        if (t.isAlive()) crash[0] = new Exception("didn't stop");
+        else if (world.motor.values().stream().anyMatch(m -> m[0] != 0)) crash[0] = new Exception("a motor was still on after Stop");
         PoseStorage p = new PoseStorage();
         System.out.printf(Locale.US, "%s: %s, fired %d, ended %.1f %.1f %.0f deg, TeleOp gets %.1f %.1f %s%n", op.getClass().getSimpleName(),
                 crash[0] == null ? "ok" : "CRASHED", world.fired, world.x, world.y, Math.toDegrees(world.h), p.getPosX(), p.getPosY(), p.getAlliance());

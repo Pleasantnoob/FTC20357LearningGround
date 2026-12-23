@@ -30,12 +30,10 @@ public class Drivetrain {
     private DcMotor lb_motor;
     private DcMotor rf_motor;
     private DcMotor rb_motor;
-    private double absTotalPower;
-    private double lf_motor_power;
-    private double lb_motor_power;
-    private double rf_motor_power;
-    private double rb_motor_power;
-    private boolean stopped = true;
+    /** Wheel power changes smaller than this aren't sent. */
+    public static double SMALLEST_CHANGE = 0.01;
+    private final double[] sent = new double[4]; // lf, lb, rf, rb
+    private boolean ours = false; // we drive the wheels in this OpMode, not Pedro
 
     public Drivetrain(HardwareMap hardwareMap){
         lf_motor = hardwareMap.get(DcMotor.class, RobotMap.FRONT_LEFT);
@@ -73,24 +71,19 @@ public class Drivetrain {
         // If the inputs add up past 1, scale everything down together so the robot
         // keeps driving in the direction you pushed instead of clipping one wheel.
 
-        absTotalPower = Math.max((Math.abs(vertical) + Math.abs(horizontal) + Math.abs(strafe)), 1);
-        // divided here (not only in setPower) so the telemetry shows what the motors really get
-        lf_motor_power = (-vertical + horizontal + strafe) / absTotalPower;
-        lb_motor_power = (-vertical + horizontal - strafe) / absTotalPower;
-        rf_motor_power = (-vertical - horizontal - strafe) / absTotalPower;
-        rb_motor_power = (-vertical - horizontal + strafe) / absTotalPower;
+        ours = true;
+        double total = Math.max(Math.abs(vertical) + Math.abs(horizontal) + Math.abs(strafe), 1);
+        send(0, lf_motor, (-vertical + horizontal + strafe) / total);
+        send(1, lb_motor, (-vertical + horizontal - strafe) / total);
+        send(2, rf_motor, (-vertical - horizontal - strafe) / total);
+        send(3, rb_motor, (-vertical - horizontal + strafe) / total);
+    }
 
-        // Only send new powers while the sticks are moving; once they're centered, zero the
-        // motors one time and then stop writing (saves hub calls every loop).
-        if((Math.abs(vertical) + Math.abs(horizontal) + Math.abs(strafe)) != 0) {
-            stopped = false;
-            lf_motor.setPower(lf_motor_power);
-            lb_motor.setPower(lb_motor_power);
-            rf_motor.setPower(rf_motor_power);
-            rb_motor.setPower(rb_motor_power);
-        } else if (!stopped) {
-            cutPower();
-        }
+    /** Every write is a hub call (2 ms or so), so changes too small to feel aren't sent. Zero always is. */
+    private void send(int i, DcMotor motor, double power) {
+        if (power == sent[i] || power != 0 && Math.abs(power - sent[i]) < SMALLEST_CHANGE) return;
+        motor.setPower(power);
+        sent[i] = power;
     }
 
     /**
@@ -123,24 +116,15 @@ public class Drivetrain {
         lb_motor.setPower(0);
         rf_motor.setPower(0);
         rb_motor.setPower(0);
-        lf_motor_power = 0;
-        lb_motor_power = 0;
-        rf_motor_power = 0;
-        rb_motor_power = 0;
-        stopped = true;
+        java.util.Arrays.fill(sent, 0);
     }
 
-    // Last powers sent, for telemetry.
-    public double getLFMotorPower(){
-        return lf_motor_power;
-    }
-    public double getLBMotorPower(){
-        return lb_motor_power;
-    }
-    public double getRFMotorPower(){
-        return rf_motor_power;
-    }
-    public double getRBMotorPower(){
-        return rb_motor_power;
-    }
+    /** True once we've driven the wheels in this OpMode. False = only Pedro has (autos). */
+    public boolean drivenByUs() { return ours; }
+
+    // What we last told each wheel. Doesn't ask the hub, and doesn't know what Pedro sends.
+    public double getLFMotorPower() { return sent[0]; }
+    public double getLBMotorPower() { return sent[1]; }
+    public double getRFMotorPower() { return sent[2]; }
+    public double getRBMotorPower() { return sent[3]; }
 }

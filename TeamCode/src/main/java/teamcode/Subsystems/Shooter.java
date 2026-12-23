@@ -169,7 +169,10 @@ public class Shooter {
     /** Speed from the last calculateShooterPID(). No hub call. */
     public double getLastRPM() { return lastRpm; }
 
-    /** Unsmoothed speed, in 43 rpm steps. */
+    /** Unsmoothed speed from the last getRPM(). No hub call. */
+    public double getLastRawRPM() { return rawRpm; }
+
+    /** Unsmoothed speed, in 43 rpm steps. Asking twice in one loop costs a whole extra hub read. */
     public double getRawRPM() {
         double ticks = motor.getVelocity();
         return (ENCODER_REVERSED ? -ticks : ticks) / TICKS_PER_REV * 60;

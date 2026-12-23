@@ -19,6 +19,7 @@ import teamcode.Subsystems.Vision;
 import teamcode.Utility.DashboardField;
 import teamcode.Utility.HeadingCheck;
 import teamcode.Utility.LoopStats;
+import teamcode.Utility.MatchLog;
 import teamcode.Utility.PinpointGuard;
 import teamcode.Utility.TagMemory;
 import teamcode.pedro.Constants;
@@ -72,9 +73,11 @@ public class MainDrive extends LinearOpMode {
         long initStartNs = System.nanoTime();
         robot = new Robot(hardwareMap);
         HeadingCheck headingCheck = null;
+        MatchLog log = null;
         try {
             DriveProcesses driveProcesses = new DriveProcesses(robot, gamepad1);
 
+            boolean restarted = poseStorage.isFromTeleOp();
             // PoseStorage starts at 0, 0, 0. If any value is different, auto (or an earlier OpMode) saved a pose.
             boolean poseChanged = poseStorage.getPosX() != 0
                     || poseStorage.getPosY() != 0
@@ -126,8 +129,10 @@ public class MainDrive extends LinearOpMode {
                 if (gamepad1.x) poseStorage.setAlliance(PoseStorage.Alliance.BLUE);
                 if (gamepad1.b) poseStorage.setAlliance(PoseStorage.Alliance.RED);
 
-                // No pose from auto: the start spot follows the alliance picked here.
-                if (!poseChanged && poseStorage.getAlliance() != shownAlliance) {
+                // No pose from auto (or Y: ignore it): the start spot follows the alliance picked here.
+                boolean ignore = poseChanged && gamepad1.y;
+                if (ignore) poseChanged = false;
+                if (ignore || !poseChanged && poseStorage.getAlliance() != shownAlliance) {
                     driveStartPose = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE
                             ? new Pose(BLUE_RESET_X, BLUE_RESET_Y, Math.toRadians(BLUE_RESET_HEADING_DEG))
                             : new Pose(RED_RESET_X, RED_RESET_Y, Math.toRadians(RED_RESET_HEADING_DEG));
@@ -148,9 +153,11 @@ public class MainDrive extends LinearOpMode {
                 dashboard.sendTelemetryPacket(initPacket);
 
                 telemetry.addData("ALLIANCE", "%s   (X = blue, B = red)", poseStorage.getAlliance());
+                MatchLog.initToggle(gamepad1, telemetry);
                 telemetry.addData("setup took", "%.0f ms", initMs);
                 telemetry.addData("start position", "%.1f, %.1f, %.0f deg  (%s)", driveStartPose.x(), driveStartPose.y(),
-                        Math.toDegrees(driveStartPose.heading()), poseChanged ? "from auto" : "default spot");
+                        Math.toDegrees(driveStartPose.heading()), !poseChanged ? "default spot"
+                                : (restarted ? "where TeleOp stopped" : "from auto") + ", Y = default spot instead");
                 telemetry.addData("position now", "%.1f, %.1f, %.1f deg", initPose.x(), initPose.y(),
                         Math.toDegrees(initPose.heading()));
                 telemetry.addData("gp1", controllerLine(gamepad1));
@@ -160,12 +167,13 @@ public class MainDrive extends LinearOpMode {
 
             robot.start(); // turret lock: nothing moves before START
             robot.matchLoader.stow(); // hold the flower ramp up from the start
-            // The auto pose (if any) is used up now. Clear it so the next MainDrive run without an
-            // auto starts at the default spot instead of wherever this run ends.
-            poseStorage.clearPose();
+            poseStorage.clearPose(); // used up; the loop saves its own from here
+            lastY = gamepad1.y;
             if (HEADING_CHECK) headingCheck = new HeadingCheck(hardwareMap);
             PinpointGuard pinpoint = PinpointGuard.of(driveFollower);
             LoopStats loop = new LoopStats();
+            log = MatchLog.start("TeleOp", poseStorage.getAlliance());
+            lastBack = gamepad1.back;
             while (opModeIsActive()) {
                 loop.tick();
 
@@ -173,6 +181,7 @@ public class MainDrive extends LinearOpMode {
                 if (gamepad1.back && !lastBack) {
                     holdHeading = Double.NaN;
                     TagMemory.forget(); // what it remembered was from the old position
+                    log.event("position reset (Back)");
                     boolean blue = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE;
                     driveFollower.setPose(blue
                             ? new Pose(BLUE_CORNER_X, BLUE_CORNER_Y, Math.toRadians(BLUE_CORNER_HEADING_DEG))
@@ -184,6 +193,7 @@ public class MainDrive extends LinearOpMode {
                 driveFollower.update();
                 Pose pose = driveFollower.pose();
                 boolean lost = pinpoint.isLost(); // no position: plain robot-centric sticks, no aim, no hold
+                if (!lost && !isStopRequested()) poseStorage.saveFromTeleOp(pose.x(), pose.y(), pose.heading());
                 if (headingCheck != null) headingCheck.update(pose.x(), pose.y(), pose.heading());
 
                 // aim: which CELL, which heading to face it
@@ -201,7 +211,7 @@ public class MainDrive extends LinearOpMode {
                 robot.aim.update(pose.x(), pose.y(), pose.heading());
 
                 // shooter / intake / gate / hood / flower mech
-                driveProcesses.update();
+                driveProcesses.update(lost);
 
                 // flywheel PID: drives the flywheel toward the target RPM DriveProcesses just set
                 robot.shooter.calculateShooterPID();
@@ -236,6 +246,8 @@ public class MainDrive extends LinearOpMode {
                 } else {
                     robot.drivetrain.updateDriveMotorPowers(vertical, turn, strafe);
                 }
+
+                log.record(robot, driveFollower, gamepad1);
 
                 // Telemetry + dashboard are slow to build and send, so only every LoopStats.REPORT_MS.
                 // Everything above still runs every loop.
@@ -297,8 +309,9 @@ public class MainDrive extends LinearOpMode {
                 telemetry.update();
             }
         } finally {
-            if (headingCheck != null) headingCheck.close();
             robot.stop();
+            if (headingCheck != null) headingCheck.close();
+            if (log != null) log.close();
         }
     }
 

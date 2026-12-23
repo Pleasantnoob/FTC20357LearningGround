@@ -287,7 +287,7 @@ public class FlywheelSetup extends SetupProcedure {
                         double lastOne = v.at.isEmpty() ? fedAt : v.at.get(v.at.size() - 1);
                         if (v.at.size() >= 4 && t - lastOne > 0.4 || t - fedAt > 6) break;
                     }
-                    log.start().add(s.getLastRPM()).add(s.getRawRPM()).add(target).add(s.getLastPower())
+                    log.start().add(s.getLastRPM()).add(s.getLastRawRPM()).add(target).add(s.getLastPower())
                             .add(s.getBatteryVoltage()).add(fedAt > 0).add(v.at.size()).end();
                     live.status(fedAt < 0 ? "Speeding up" : "Feeding").put("shots", v.at.size()).put("speed (rpm)", s.getLastRPM())
                             .put("limit: target (rpm)", target).put("power (%)", s.getLastPower() * 100).send();

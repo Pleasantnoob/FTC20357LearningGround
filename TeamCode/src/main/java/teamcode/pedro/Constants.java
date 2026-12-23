@@ -82,7 +82,7 @@ public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
     /** Makes a follower from the configs above. Every OpMode that needs position calls this. */
     public static Follower create(HardwareMap h) {
         return new Follower(
-                new PinpointGuard(new PinpointLocalizer(h, localizerConfig)),
+                new PinpointGuard(new PinpointLocalizer(h, localizerConfig), h.get(GoBildaPinpointDriver.class, RobotMap.PINPOINT)),
                 new Mecanum(h, drivetrainConfig),
                 new Foresight(foresightConfig)
         );

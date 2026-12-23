@@ -12,9 +12,9 @@ import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.RobotContainer.Robot;
 import teamcode.RobotMap;
 import teamcode.Utility.DashboardField;
-import teamcode.Utility.DataLog;
 import teamcode.Utility.Field;
 import teamcode.Utility.LoopStats;
+import teamcode.Utility.MatchLog;
 import teamcode.Utility.PinpointGuard;
 import teamcode.pedro.Constants;
 
@@ -62,8 +62,8 @@ public abstract class GardenAuto extends LinearOpMode {
 
     private Robot robot;
     private Follower follower;
-    private DataLog log;
-    private String doing = "";
+    private MatchLog log;
+    private String doing = "", logged = "";
     private final PoseStorage poseStorage = new PoseStorage();
     private final ElapsedTime clock = new ElapsedTime();
     private final LoopStats loops = new LoopStats();
@@ -205,8 +205,8 @@ public abstract class GardenAuto extends LinearOpMode {
         robot.aim.update(at.x(), at.y(), at.heading());
         robot.shooter.calculateShooterPID();
         robot.lights.teamColors(clock.seconds());
-        log.start().add(at.x()).add(at.y()).add(Math.toDegrees(at.heading())).add(doing)
-                .add(robot.shooter.getLastRPM()).add(robot.shooter.shots.count()).end();
+        if (!doing.equals(logged)) log.event("step " + (logged = doing));
+        log.record(robot, follower, gamepad1);
         if (!loops.every(LoopStats.REPORT_MS)) return; // telemetry is slow to build
         DashboardField.send(at.x(), at.y(), at.heading(), robot.aim);
         telemetry.addData("step", "%s  (%.1f s)", doing, clock.seconds());
@@ -233,13 +233,14 @@ public abstract class GardenAuto extends LinearOpMode {
                 robot.aim.update(at.x(), at.y(), at.heading());
                 DashboardField.send(at.x(), at.y(), at.heading(), robot.aim);
                 telemetry.addData(isBlue() ? "BLUE garden" : "RED garden", "%d volleys (dpad up / down)", VOLLEYS);
+                MatchLog.initToggle(gamepad1, telemetry);
                 telemetry.addData("position now", "%.1f, %.1f, %.0f deg", at.x(), at.y(), Math.toDegrees(at.heading()));
                 telemetry.update();
                 sleep(20);
             }
             if (!opModeIsActive()) return;
 
-            log = new DataLog(getClass().getSimpleName(), "x", "y", "heading_deg", "step", "rpm", "shots");
+            log = MatchLog.start(getClass().getSimpleName(), poseStorage.getAlliance());
             clock.reset();
             robot.start(); // turret lock: nothing moves before START
             routine();
@@ -248,8 +249,8 @@ public abstract class GardenAuto extends LinearOpMode {
             doing = PinpointGuard.of(follower).isLost() ? "STOPPED: Pinpoint not reading" : "done";
             while (opModeIsActive()) tick();
         } finally {
-            if (log != null) log.close();
             robot.stop();
+            if (log != null) log.close();
         }
     }
 }

@@ -104,7 +104,7 @@ trusting one of these, **check it on the robot** with the step listed.
 7. **Don't use the Pedro visualizer's hive / cell positions.** They didn't match the manual. Use `Utility/Field.java`.
 8. **Where to aim in the tipped-up cell is worked out, not measured.** From the manual's sizes the middle of the opening is 15.8 in out from the pivot and 59.5 in up, within half an inch of the cell centers we aim at. *Check:* on a real field, or in the official CAD.
 9. **Field is 141.5 in, not 144.** The manual says about 144; the visualizer and real fields are about 141.5 inside the walls.
-10. **Pinpoint dropouts.** When the hub or the Pinpoint's I2C cable glitches, a read comes back as 0, 0, 0, and on blue that flips the aim. `PinpointGuard` sits between the Pinpoint and Pedro and covers short ones (one bad read used to end a path early). If it stays dead 0.3 s, autos stop driving and TeleOp goes robot-centric with no aim. The real fix is the cable (log: `I2C_TIMEOUT_SDA_STUCK`) and power wiring.
+10. **Pinpoint dropouts.** Two kinds. A power blip restarts it and it reads 0, 0, 0, which on blue flips the aim. A bad cable is sneakier: the SDK repeats the last position, so it looks fine but is frozen, and until 2026-12-23 an auto would have kept driving (found in simulation). Only the status (`FAULT_BAD_READ`) shows it. `PinpointGuard` sits between the Pinpoint and Pedro and covers short ones (one bad read used to end a path early). If it stays dead 0.3 s, autos stop driving and TeleOp goes robot-centric with no aim. The real fix is the cable (log: `I2C_TIMEOUT_SDA_STUCK`) and power wiring.
 11. **The Pinpoint recalibrates its gyro at INIT.** Keep the robot still while INIT runs, or the heading drifts.
 12. **Pedro (Ivy) starts a path the moment it's scheduled.** If the INIT loop calls `follower.update()`, the robot drives before START. Schedule paths after START. Also `holdEnd` makes a path hold its end point forever; set it false to stop there.
 13. **Nothing moves before START.** Servos included (the turret lock happens in `robot.start()`).
@@ -133,5 +133,9 @@ trusting one of these, **check it on the robot** with the step listed.
 28. **The transfer's push doesn't raise the top ball speed.** Pollen can't leave faster than half the wheel's edge speed, whatever speed it goes in at. The push helps it get closer to that (worth roughly 200 rpm in `tools/shot_table.py`). *Check:* one test shot with `--fit`.
 
 29. **The pretend robot (`tools/sim`) assumes every pickup and shot works.** It's good for timing, clearances and crashes only.
+
+30. **Loop time is mostly hub commands, not our math.** Each one takes 2 to 4 ms. Asking for the same value twice in a loop (`getVelocity()` and then again) makes the hub send everything again, and `motor.getPower()` can also be a hub trip. Read once, keep it in a variable. *Check:* `python tools/sim/sim.py --teleop` prints hub commands per loop. The Expansion Hub's time was matched to a robot log; the Control Hub's (2.5 ms) is a guess until a match log comes off the robot.
+
+31. **LB + LT waits for the aim (0.7 s at most, `DriveProcesses.AIM_MAX_SEC`), LT alone doesn't.** The aim gains aren't tuned on the robot, so see if it hesitates. *Check:* hold LB + LT from off angle; it should turn, then feed.
 
 Add to this list whenever something turns out backwards.
