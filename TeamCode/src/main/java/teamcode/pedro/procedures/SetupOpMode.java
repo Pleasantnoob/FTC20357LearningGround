@@ -2,16 +2,19 @@ package teamcode.pedro.procedures;
 
 import com.pedropathing.tuning.autotune.TuningOpMode;
 
-/**
- * A setup step that keeps its instructions. The Pedro tuner page only shows a running step's
- * NAME, never its description, so SetupProcedure.step() shows the instructions first (with a Continue button).
- */
-public abstract class SetupOpMode<T> extends TuningOpMode<T> {
-    final String title, instructions;
+import teamcode.pedro.Live;
 
-    protected SetupOpMode(String name, String instructions, boolean canStop) {
-        super(name, instructions, canStop);
+/** One step that runs on the robot. It can always be stopped from the page. */
+public abstract class SetupOpMode<T> extends TuningOpMode<T> {
+    final String title;
+    /** Live numbers for the page. */
+    protected final Live live = new Live();
+
+    /** brief = what it does, more = the (i) button, picture = see SetupProcedure.text(). */
+    protected SetupOpMode(String name, String brief, String more, String picture) {
+        super(name, SetupProcedure.text(brief, more, picture), true);
         this.title = name;
-        this.instructions = instructions;
     }
+
+    static double seconds() { return System.nanoTime() / 1e9; }
 }

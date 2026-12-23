@@ -3,7 +3,6 @@ package teamcode.Subsystems;
 import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -32,7 +31,6 @@ import teamcode.Utility.Field;
  * Everything public static can be tuned live in FTC Dashboard.
  */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class Turret {
     public enum AimMode { IDLE, AUTO, MANUAL, HOLD_ZERO }
 
@@ -42,14 +40,18 @@ public class Turret {
     /** Optional Axon analog feedback wire into an analog port. If not configured, a timing model is used instead. */
     public static String ENCODER_NAME = RobotMap.TURRET_ENCODER;
 
-    // ---------------- Mechanics (MEASURE THESE) ----------------
+    // ---------------- Mechanics ----------------
     /** Servo degrees covered by setPosition 0 -> 1 with the PWM range below. */
-    public static double servoRangeDeg = 355;
+    public static double servoRangeDeg = 350; // Axon MAX MK2: 0.175 deg per us over 500-2500 us
     /** Servo degrees per turret degree. 1:1 on V2 (both servo gears drive one center gear). */
     public static double gearRatio = 1.0;
-    /** Max turret travel each side of center. 175 = 350 deg total with a 10 deg gap at the back. */
-    public static double travelLimitDeg = 175;
-    /** Servo position where the turret points straight forward. */
+    /** Max turret travel each side of center. The servo has 175 each way; 5 stay spare for trim. */
+    public static double travelLimitDeg = 170;
+    /**
+     * Servo position where the turret points straight forward. 0.5 = the middle of the servo (1500 us),
+     * so it reaches 170 deg both ways. Needs the turret gear put on that way: "5. Turret" on the
+     * tuner page. Until then forward is really at Tuned.TURRET_LOCK_LEFT_POS.
+     */
     public static double centerPos = 0.5;
     /**
      * V2: both servo gears mesh the same center gear, so both servos spin the SAME way -> false.
@@ -462,7 +464,7 @@ public class Turret {
     }
 
     private double servoPosition(double turretDeg) {
-        double range = servoRangeDeg == 0 ? 355 : Math.abs(servoRangeDeg);
+        double range = servoRangeDeg == 0 ? 350 : Math.abs(servoRangeDeg);
         double sign = invertDirection ? -1 : 1;
         return Range.clip(centerPos + sign * turretDeg * gearRatio / range, 0.0, 1.0);
     }

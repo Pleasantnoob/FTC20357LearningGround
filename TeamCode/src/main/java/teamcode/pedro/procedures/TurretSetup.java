@@ -3,6 +3,7 @@ package teamcode.pedro.procedures;
 import com.pedropathing.tuning.autotune.DisplayName;
 import com.pedropathing.tuning.autotune.Inputs;
 import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
@@ -12,200 +13,201 @@ import java.util.Locale;
 import teamcode.Subsystems.Turret;
 
 /**
- * Step-by-step turret setup on the Pedro tuner page. Two Axons drive one turret gear, so a wrong
- * setting makes them fight. Every step moves ONE servo with the other limp, until the last ones.
- *   1. Left servo alone, small move: which way does the turret turn? -> invertDirection.
- *   2. Right servo alone, same move: must turn the SAME way (else a servo is set up wrong).
- *   3. Center: left servo alone holds the middle of its range. The turret should face forward;
- *      re-mesh the gear if not (or trim centerPos).
- *   4. Right servo alone at the same spot: how far off is it? -> rightOffsetPos.
- *   5. Both together at center: hub current should barely rise (they aren't fighting).
- *   6. Optional: move both a quarter of the range and measure the angle -> servoRangeDeg.
- * Uses Turret's own write path (same PWM range, same reverseRight), so what you see is what
- * MainDrive will do.
+ * Turret with two Axon MAX MK2 on one gear. Set them up in the Axon programmer first (AXON.md).
+ *   1. Gear off, both servos go to the middle of their range (0.5 = 1500 us = 175 of 350 deg).
+ *      Put the turret gear on facing straight forward. Now it can turn 175 deg either way, and
+ *      never has to go all the way around.
+ *   2. Left servo alone, then right alone: same way? -> invertDirection.
+ *   3. Both: finds the tiny offset where they fight the least -> rightOffsetPos.
+ *   4. Slow sweep to both sides: watch the wires.
  */
 public class TurretSetup extends SetupProcedure {
     enum Turn {
-        @DisplayName("Counterclockwise (turret turned LEFT, seen from above)") CCW,
-        @DisplayName("Clockwise (turned RIGHT)") CW,
+        @DisplayName("Left (counterclockwise from above)") CCW,
+        @DisplayName("Right (clockwise)") CW,
         @DisplayName("Didn't move") STILL
     }
 
     enum Side {
-        @DisplayName("Points LEFT of forward") LEFT,
-        @DisplayName("Points RIGHT of forward") RIGHT
+        @DisplayName("left of forward") LEFT,
+        @DisplayName("right of forward") RIGHT
     }
 
-    enum Sound {
-        @DisplayName("Quiet") QUIET,
-        @DisplayName("Buzzing / straining") BUZZING
+    enum Sweep {
+        @DisplayName("Smooth, wires fine") GOOD,
+        @DisplayName("Wires pulled or it hit something") BAD
     }
 
-    /** Small test move, servo units (about 18 deg on a 355 deg servo). */
+    /** Small test move, servo units (about 18 deg). */
     static final double STEP = 0.05;
 
     public TurretSetup() {
-        super("3. Turret setup", "Center the turret, test each servo alone, then both together.");
+        super("5. Turret", "Centers it so forward is the middle of its range, then lines up the two servos.");
     }
 
     @Override
-    public void run() throws InterruptedException {
-        confirmation("Before you start",
-                "Axon programmer on BOTH servos: loss of signal = Release, full range, no inversion, "
-                        + "power limit about 66% on hub ports. Turn the turret by hand with the power off: "
-                        + "wires must reach both ways without snagging. The turret WILL move in these steps.");
+    protected void steps() throws InterruptedException {
+        double center = Turret.centerPos, range = Math.abs(Turret.servoRangeDeg);
+        runOpMode(new Hold("Center the servos", "Take the big turret gear off first. Both servos go to the middle and hold. "
+                + "Put the gear on with the turret facing straight forward, then press Stop.",
+                "Middle is " + Math.round(range / 2) + " of " + Math.round(range) + " degrees. Until this is done, forward sits far to one "
+                        + "side and the turret runs out of travel. With the gear off, the servos can't fight each other.",
+                true, true, center, center, 0));
 
-        double center = Turret.centerPos;
-        double range = Math.abs(Turret.servoRangeDeg == 0 ? 355 : Turret.servoRangeDeg);
-
-        // 1. left alone: which way does + position turn it?
-        step(new Hold("Left servo alone", "Left servo moves from center to center + " + STEP
-                + ". Right servo stays limp. Watch which way the turret turns.", true, false, center, center + STEP, 0));
-        Turn left = askTurn("Left servo", "When the left servo's position went UP, the turret turned:");
-        // 2. right alone, same move
-        step(new Hold("Right servo alone", "Same move with the RIGHT servo; left stays limp.",
+        runOpMode(new Hold("Left servo", "Only the left servo moves, a little. Watch which way the turret turns, then press Stop.",
+                "The right servo is limp. It goes back and forth so you can look twice.", true, false, center, center + STEP, 0));
+        Turn left = ask("Left servo", "First it turned:");
+        runOpMode(new Hold("Right servo", "Now only the right servo. It must turn the same way. Then press Stop.",
+                "The left servo is limp. If they turn opposite ways, together they'd fight and burn out.",
                 false, true, center, center + STEP, 0));
-        Turn right = askTurn("Right servo", "When the right servo's position went UP, the turret turned:");
-
-        result("1 left servo", left == Turn.STILL ? "FAIL: didn't move (config name, wire, servo power?)" : "turns " + left);
-        result("2 right servo", right == Turn.STILL ? "FAIL: didn't move (config name, wire, servo power?)" : "turns " + right);
-        if (left == Turn.STILL || right == Turn.STILL) abort("Fix the servo that didn't move, then run this again.");
-        if (left != right) {
-            abort("The two servos turn opposite ways, so together they'd fight. Both should turn the same way "
-                    + "(they drive one gear). Check the Axon programmer (no inversion on either) and that "
-                    + "Turret.reverseRight is false, then run this again.");
+        Turn right = ask("Right servo", "First it turned:");
+        if (left == Turn.STILL || right == Turn.STILL) {
+            abort("The " + (left == Turn.STILL ? "left" : "right") + " servo didn't move. Check its wire, its name in the config, "
+                    + "and that it's in servo mode (not continuous) in the Axon programmer.");
         }
-        // + turret degrees must be counterclockwise (left). Position up = CCW -> no invert.
+        if (left != right) abort("The two servos turn opposite ways. Turn inversion off on both in the Axon programmer, then run this again.");
         boolean invert = left == Turn.CW;
-        double sign = invert ? -1 : 1; // servo units per + (CCW) degree
-        result("1-2 direction", "PASS: both turn " + left + ". invertDirection = " + invert);
+        double sign = invert ? -1 : 1;
+        result("Servos agree", "PASS: both turn " + (invert ? "right" : "left"));
 
-        // 3. center with the left servo alone
-        for (int i = 0; i < 8; i++) {
-            step(new Hold("Center (left servo)", "Left servo holds " + f3(center)
-                    + ". Right stays limp. The turret should point straight FORWARD.", true, false, center, center, 0));
-            Inputs in = inputs("Is it forward?", "How many degrees off forward is the turret? 0 = forward. "
-                    + "If it's way off (more than ~20 deg), loosen the turret gear and re-mesh it so it faces forward "
-                    + "at this position, then answer 0 and re-run.");
-            Inputs.Field<Double> off = in.d("Degrees off").withDefault(0.0);
-            Inputs.Field<Side> side = in.e("Which side", Side.class).withDefault(Side.LEFT);
-            awaitInputs(in);
-            if (Math.abs(off.get()) < 0.5) break;
-            // pointing LEFT of forward = needs to turn RIGHT (clockwise, negative degrees)
-            double deg = side.get() == Side.LEFT ? -off.get() : off.get();
-            center += sign * deg / range;
-        }
-        result("3 centerPos", f3(center) + (Math.abs(center - 0.5) > 0.06
-                ? "  (far from 0.5: re-meshing the gear would give more travel one way)" : ""));
+        double offset = runOpMode(new LineUp(center));
+        result("Line-up offset", "PASS: " + f3(offset) + " (" + f1(offset * range) + " degrees)");
 
-        // 4. right alone at center: how far off is it?
-        step(new Hold("Center (right servo)", "Now the RIGHT servo alone holds " + f3(center)
-                + ". Left limp. How far is it from forward?", false, true, center, center, 0));
-        Inputs in4 = inputs("Right servo offset", "Degrees off forward with the right servo holding center (0 = forward).");
-        Inputs.Field<Double> off4 = in4.d("Degrees off").withDefault(0.0);
-        Inputs.Field<Side> side4 = in4.e("Which side", Side.class).withDefault(Side.LEFT);
-        awaitInputs(in4);
-        double deg4 = side4.get() == Side.LEFT ? -off4.get() : off4.get();
-        double rightOffset = sign * deg4 / range;
-        result("4 rightOffsetPos", f3(rightOffset));
+        runOpMode(new Hold("Look at the center", "Both servos hold the center. Is the turret straight forward? Then press Stop.",
+                "Small errors are normal, because gear teeth only fit every few degrees. The next screen trims it.",
+                true, true, center, center, offset));
+        Inputs in = inputs("Straight forward?", text("How far off is it? 0 if it looks straight.",
+                "Up to about 5 degrees is just gear teeth. More than that: move the gear over a tooth and run this again.", "turret"));
+        Inputs.Field<Double> off = in.d("Degrees off").withDefault(0.0);
+        Inputs.Field<Side> side = in.e("It points", Side.class).withDefault(Side.LEFT);
+        awaitInputs(in);
+        double fix = Math.min(20, Math.abs(off.get())) * (side.get() == Side.LEFT ? -1 : 1);
+        center += sign * fix / range;
+        double travel = Math.floor(Math.min(center, 1 - center) * range) - 5;
+        result("Center", (Math.abs(center - 0.5) < 0.04 ? "PASS" : "CHECK: move the gear a tooth") + ": " + f3(center)
+                + ", so " + Math.round(travel) + " degrees each way");
 
-        // 5. both together
-        double[] alone = step(new Hold("Left alone (current baseline)", "Left servo holds center, for a current baseline.",
-                true, false, center, center, 0));
-        double[] both = new double[]{0};
-        for (int i = 0; i < 6; i++) {
-            both = step(new Hold("Both together", "Both servos hold center (right gets the offset). "
-                    + "Listen: they should be quiet.", true, true, center, center, rightOffset));
-            Inputs in5 = inputs("Both servos", String.format(Locale.US,
-                    "Hub current: left alone %.2f A, both %.2f A. A big jump or buzzing = fighting.", alone[0], both[0]));
-            Inputs.Field<Sound> sound = in5.e("Sound", Sound.class).withDefault(Sound.QUIET);
-            Inputs.Field<Double> nudge = in5.d("If buzzing: nudge right offset by").withDefault(0.0);
-            awaitInputs(in5);
-            if (sound.get() == Sound.QUIET) break;
-            rightOffset += nudge.get();
-        }
-        result("5 both together", String.format(Locale.US, "hub current %.2f A (left alone %.2f A)", both[0], alone[0]));
-
-        // 6. range (optional)
-        Inputs in6 = inputs("Servo range (optional)", "Both servos move from center to center + 0.25. Measure the "
-                + "turret angle with a protractor or phone.");
-        Inputs.Field<Boolean> doRange = in6.b("Run the range test").withDefault(false);
-        awaitInputs(in6);
-        double newRange = range;
-        if (doRange.get()) {
-            step(new Hold("Range test", "Both servos move a quarter of their range. Measure the angle turned.",
-                    true, true, center, center + 0.25 * (invert ? -1 : 1), rightOffset));
-            Inputs in7 = inputs("Measured angle", "Degrees the turret turned.");
-            Inputs.Field<Double> measured = in7.d("Degrees").withDefault(range / 4);
-            awaitInputs(in7);
-            if (measured.get() > 1) newRange = measured.get() / 0.25;
-            result("6 servoRangeDeg", f1(newRange));
-        }
-
-        RobotLog.ii("TurretSetup", String.format(Locale.US, "invert %b center %.3f rightOffset %.3f range %.1f hub %.2f/%.2f",
-                invert, center, rightOffset, newRange, alone[0], both[0]));
+        runOpMode(new Hold("Slow sweep", "It turns 90 degrees each way. Watch the wires. Press Stop when you've seen both sides.",
+                "Press Stop right away if a wire gets tight.", true, true, center - 90 / range, center + 90 / range, offset));
+        Inputs sw = inputs("How was the sweep?", text("Did it turn freely both ways?", "Fix the wires before letting it aim by itself.", "turret"));
+        Inputs.Field<Sweep> ok = sw.e("Sweep", Sweep.class).withDefault(Sweep.GOOD);
+        awaitInputs(sw);
+        result("Sweep", ok.get() == Sweep.GOOD ? "PASS" : "FAIL: reroute the wires, then run this again");
+        RobotLog.ii("TurretSetup", String.format(Locale.US, "invert %b center %.3f rightOffset %.4f range %.0f", invert, center, offset, range));
         code(Language.JAVA, "// Subsystems/Turret.java\n"
                 + "public static double centerPos = " + f3(center) + ";\n"
                 + "public static boolean invertDirection = " + invert + ";\n"
-                + "public static double rightOffsetPos = " + f3(rightOffset) + ";\n"
-                + "public static double servoRangeDeg = " + f1(newRange) + ";\n"
-                + "// then set Tuned.TURRET = true once it aims right in MainDrive");
+                + "public static double rightOffsetPos = " + String.format(Locale.US, "%.4f", offset) + ";\n"
+                + "public static double travelLimitDeg = " + Math.round(travel) + ";\n"
+                + "// RobotContainer/Tuned.java: forward is the center now, not 0.85\n"
+                + "public static double TURRET_LOCK_LEFT_POS = " + f3(center) + ";");
     }
 
-    private Turn askTurn(String title, String question) throws InterruptedException {
-        Inputs in = inputs(title, question);
-        Inputs.Field<Turn> t = in.e("Turned", Turn.class).withDefault(Turn.CCW);
+    private Turn ask(String title, String question) throws InterruptedException {
+        Inputs in = inputs(title, text("Which way did the turret turn first?", "Looking down at it from above.", "turret"));
+        Inputs.Field<Turn> t = in.e(question, Turn.class).withDefault(Turn.CCW);
         awaitInputs(in);
         return t.get();
     }
 
-    /**
-     * Powers the chosen servo(s), writes `from`, then `to` after 1 s, and holds until stopped.
-     * Returns {average Control Hub current while holding `to`}.
-     */
-    static class Hold extends SetupOpMode<double[]> {
-        final boolean left, right;
-        final double from, to, rightOffset;
+    private static double hubAmps(HardwareMap hw) {
+        double a = 0;
+        for (LynxModule hub : hw.getAll(LynxModule.class)) a += hub.getCurrent(CurrentUnit.AMPS);
+        return a;
+    }
 
-        Hold(String name, String description, boolean left, boolean right, double from, double to, double rightOffset) {
-            super(name, description + " Press Stop on this page when you've seen it.", true);
+    /** Holds `a`, or glides slowly between `a` and `b`, until stopped. Servos not used stay limp. */
+    static class Hold extends SetupOpMode<Void> {
+        final boolean left, right;
+        final double a, b, offset;
+
+        Hold(String name, String brief, String more, boolean left, boolean right, double a, double b, double offset) {
+            super(name, brief, more, "turret");
             this.left = left;
             this.right = right;
-            this.from = from;
-            this.to = to;
-            this.rightOffset = rightOffset;
+            this.a = a;
+            this.b = b;
+            this.offset = offset;
         }
 
         @Override
-        protected double[] runTuningOpMode() {
-            Turret turret = new Turret(hardwareMap, false); // both limp until we power one
-            LynxModule hub = hardwareMap.getAll(LynxModule.class).get(0);
+        protected Void runTuningOpMode() {
+            Turret turret = new Turret(hardwareMap, false); // limp until we power one
             waitForStart();
             turret.setPowered(left, right);
-            turret.writeRaw(from, from + rightOffset);
-            long t0 = System.nanoTime();
-            boolean moved = false;
-            double sum = 0;
-            int n = 0;
+            double t0 = seconds(), range = Math.abs(Turret.servoRangeDeg);
+            double mid = (a + b) / 2, half = (b - a) / 2, period = Math.max(3, Math.abs(b - a) * range / 45 * 2);
+            boolean sweep = Math.abs(b - a) > 2 * STEP;
             while (!isStopRequested()) {
-                if (!moved && System.nanoTime() - t0 > 1_000_000_000L) {
-                    turret.writeRaw(to, to + rightOffset);
-                    moved = true;
-                }
-                if (moved && System.nanoTime() - t0 > 1_500_000_000L) { // after the move settles
-                    sum += hub.getCurrent(CurrentUnit.AMPS);
-                    n++;
-                }
-                telemetry.addData("servos", "%s%s at %.3f", left ? "LEFT " : "", right ? "RIGHT" : "", moved ? to : from);
-                telemetry.addData("hub current", "%.2f A", hub.getCurrent(CurrentUnit.AMPS));
-                telemetry.update();
+                double t = seconds() - t0, pos;
+                if (a == b) pos = a;
+                else if (sweep) pos = mid + half * Math.sin(2 * Math.PI * t / period);  // starts in the middle
+                else pos = a + (b - a) * (t % period < 1 ? 0 : 1);                       // a, then b, repeat
+                turret.writeRaw(pos, pos + offset);
+                live.status(a == b ? "Holding the center" : sweep ? "Sweeping" : pos == a ? "At the center" : "Moved")
+                        .put("servo (deg)", pos * range).put("limit: center (deg)", range / 2)
+                        .put("hub (A)", hubAmps(hardwareMap)).send();
                 sleep(20);
             }
             turret.setPowered(false, false);
-            return new double[]{n > 0 ? sum / n : 0};
+            return null;
         }
     }
 
-    private static String f1(double v) { return String.format(Locale.US, "%.1f", v); }
-    private static String f3(double v) { return String.format(Locale.US, "%.3f", v); }
+    /**
+     * Two servos on one gear never line up exactly, so they push against each other and get hot.
+     * Tries small offsets on the right one and keeps the one that uses the least current.
+     */
+    static class LineUp extends SetupOpMode<Double> {
+        static final double SPAN = 0.016; // +/- 5.6 deg
+        static final int STEPS = 17;
+        final double center;
+
+        LineUp(double center) {
+            super("Line up the servos", "Both servos hold together while it finds the spot where they fight least. 10 seconds.",
+                    "Buzzing on the way is normal. The graph is the current: it should dip to a low point, and that's the answer.", "turret");
+            this.center = center;
+        }
+
+        @Override
+        protected Double runTuningOpMode() {
+            Turret turret = new Turret(hardwareMap, false);
+            waitForStart();
+            turret.setPowered(true, true);
+            double[] amps = new double[STEPS];
+            turret.writeRaw(center, center);
+            sleep(500);
+            for (int i = 0; i < STEPS && !isStopRequested(); i++) {
+                double off = -SPAN + 2 * SPAN * i / (STEPS - 1), t0 = seconds(), sum = 0;
+                int n = 0;
+                turret.writeRaw(center, center + off);
+                while (!isStopRequested() && seconds() - t0 < 0.55) {
+                    double a = hubAmps(hardwareMap);
+                    if (seconds() - t0 > 0.25) { sum += a; n++; }
+                    live.status("Trying " + f1(off * Math.abs(Turret.servoRangeDeg)) + " degrees").progress((double) i / STEPS)
+                            .put("hub (A)", a).put("offset (deg)", off * Math.abs(Turret.servoRangeDeg)).send();
+                }
+                amps[i] = n > 0 ? sum / n : 1e9;
+            }
+            turret.setPowered(false, false);
+            if (isStopRequested()) return 0.0;
+            return bestOffset(amps, SPAN);
+        }
+    }
+
+    /**
+     * The middle of the quiet spot. Current is flat while the gears have slack, so taking the
+     * single lowest reading would land on a random edge of it.
+     */
+    static double bestOffset(double[] amps, double span) {
+        double lo = 1e9, hi = -1e9;
+        for (double a : amps) { lo = Math.min(lo, a); hi = Math.max(hi, a); }
+        if (hi - lo < 0.05) return 0; // no fight at all in this range
+        double limit = lo + 0.2 * (hi - lo), sum = 0;
+        int n = 0;
+        for (int i = 0; i < amps.length; i++) {
+            if (amps[i] <= limit) { sum += -span + 2 * span * i / (amps.length - 1); n++; }
+        }
+        return sum / n;
+    }
 }

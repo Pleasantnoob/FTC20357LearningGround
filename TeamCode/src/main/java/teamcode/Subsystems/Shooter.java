@@ -3,7 +3,6 @@ package teamcode.Subsystems;
 import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -18,7 +17,6 @@ import com.qualcomm.robotcore.util.Range;
  * Gains are live-tunable in FTC Dashboard under "Shooter".
  */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class Shooter {
     //PID Tuning Values
 

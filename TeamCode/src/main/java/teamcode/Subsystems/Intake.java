@@ -3,7 +3,6 @@ package teamcode.Subsystems;
 import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -23,7 +22,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
  * graph "intake A" / "transfer A" in TuningStation with 0..4 balls to pick them.
  */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class Intake {
     // ---- Full detection (PLACEHOLDERS, not tuned) ----
     /** Watch the front intake motor's current. */

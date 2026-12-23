@@ -34,7 +34,7 @@ public class DriveProcesses {
     private int targetRpm = DEFAULT_RPM;
     // The hub's flywheel speed only moves in 43 rpm steps (28-count encoder), so this needs to be
     // wider than one step or "ready" flickers.
-    private static final double RPM_TOLERANCE = 60;
+    public static final double RPM_TOLERANCE = 60;
     private static final double TRIGGER_THRESHOLD = 0.1;
 
     private final Gamepad gamepad1;

@@ -3,13 +3,11 @@ package teamcode.Subsystems.Microsystems;
 import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
 /** goBILDA torque servo that moves out of the way to let balls into the flywheel. */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class TurretGate {
     // PLACEHOLDERS - tune on the robot (FTC Dashboard -> TurretGate)
     public static double closeGatePos = 0.0;

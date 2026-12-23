@@ -3,463 +3,147 @@ package teamcode.pedro.procedures;
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 
-import com.pedropathing.algorithm.Algorithm;
-import com.pedropathing.drivetrain.DrivePowers;
-import com.pedropathing.drivetrain.Drivetrain;
 import com.pedropathing.follower.Follower;
-import com.pedropathing.localization.Localizer;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
-import com.pedropathing.paths.interpolator.Interpolator;
 import com.pedropathing.tuning.autotune.DisplayName;
 import com.pedropathing.tuning.autotune.Inputs;
-import com.pedropathing.tuning.autotune.Procedure;
-import com.pedropathing.tuning.autotune.TuningOpMode;
-import com.pedropathing.utils.Angle;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.RobotLog;
 
+import java.util.Locale;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
-public class Tests extends Procedure {
+/** Drives short paths back and forth and measures how far off it ends each time. */
+public class Tests extends SetupProcedure {
     enum Test {
-        @DisplayName("Hold Test")
-        HOLD,
-        @DisplayName("Line Test")
-        LINE,
-        @DisplayName("Curve Test")
-        CURVED,
-        @DisplayName("Interpolation Test")
-        INTERPOLATION_CURVED,
-        @DisplayName("Localization Test")
-        LOCALIZATION,
-        @DisplayName("Odometry Test")
-        ODOMETRY,
-        @DisplayName("Driving Test")
-        DRIVING,
-        @DisplayName("Pose Test")
-        POSE
+        @DisplayName("Straight line") LINE,
+        @DisplayName("Line while turning around") TURN,
+        @DisplayName("Curve") CURVE,
+        @DisplayName("Hold still (you shove it)") HOLD
     }
-    Function<HardwareMap, Drivetrain> drivetrainFunction;
-    Function<HardwareMap, Localizer> localizerFunction;
-    Supplier<Algorithm> algorithmSupplier;
-    Function<HardwareMap, Follower> followerFunction;
 
-    public Tests(Function<HardwareMap, Drivetrain> drivetrainFunction, Function<HardwareMap, Localizer> localizerFunction, Supplier<Algorithm> algorithmSupplier) {
-        super("Tests", "A procedure for testing the Follower.");
-        this.drivetrainFunction = drivetrainFunction;
-        this.localizerFunction = localizerFunction;
-        this.algorithmSupplier = algorithmSupplier;
+    private final Function<HardwareMap, Follower> watched, plain;
+
+    /** watched stops on a hit. plain is for Hold still, where shoving it is the point. */
+    public Tests(Function<HardwareMap, Follower> watched, Function<HardwareMap, Follower> plain) {
+        super("8. Test drive", "Does it end up where it's told? Drives short paths by itself.");
+        this.watched = watched;
+        this.plain = plain;
     }
 
     @Override
-    public void run() throws InterruptedException {
-        boolean completed = false;
-        boolean algorithm = true, localizer = true, drivetrain = true;
+    protected void steps() throws InterruptedException {
+        Inputs in = inputs("Pick a test", text("What should it drive?",
+                "Start with the straight line. Curve needs the distance both forward and to the left.", "drive"));
+        Inputs.Field<Test> test = in.e("Test", Test.class).withDefault(Test.LINE);
+        Inputs.Field<Double> tiles = in.d("Distance (tiles)").withDefault(1.0);
+        awaitInputs(in);
+        if (test.get() == Test.HOLD) {
+            double worst = runOpMode(new Hold(plain));
+            result("Pushed off by at most", f1(worst) + " in");
+            return;
+        }
+        double d = Math.max(0.5, Math.min(4, tiles.get())) * 23.6;
+        double[] miss = runOpMode(new BackAndForth(watched, test.get(), d));
+        if (miss[2] < 1) abort("It was stopped before the first path finished.");
+        result("Average miss", f2(miss[0]) + " in");
+        result("Worst miss", (miss[1] < 1 ? "PASS: " : "CHECK: ") + f2(miss[1]) + " in (under 1 is good)");
+    }
 
-        if (algorithmSupplier == null)
-            algorithm = false;
+    /** 3 laps. Returns {average miss, worst miss, ends reached}. */
+    static class BackAndForth extends SetupOpMode<double[]> {
+        static final int ENDS = 6;
+        static final double SETTLE_SEC = 0.7, MAX_SEC_PER_PATH = 6;
+        final Function<HardwareMap, Follower> make;
+        final Test test;
+        final double d;
 
-        if (localizerFunction == null)
-            localizer = false;
-
-        if (drivetrainFunction == null)
-            drivetrain = false;
-
-        if (algorithm && localizer && drivetrain)
-            followerFunction = (hardwareMap) -> new Follower(localizerFunction.apply(hardwareMap), drivetrainFunction.apply(hardwareMap), algorithmSupplier.get());
-
-        Inputs inputs = inputs("Select", "Select");
-        Inputs.Field<Test> selectedTest = inputs.e("Test", Test.class).withDefault(Test.LINE);
-        Inputs.Field<Double> distance = inputs.d("Distance").withDefault(48.0);
-
-        awaitInputs(inputs);
-
-        switch (selectedTest.get()) {
-            case HOLD:
-                if (!algorithm)
-                    throw new IllegalArgumentException("Algorithm is required for Hold Test.");
-                completed = runOpMode(new TestsHold(followerFunction));
-                break;
-            case LINE:
-                if (!algorithm)
-                    throw new IllegalArgumentException("Algorithm is required for Hold Test.");
-                completed = runOpMode(new TestsLine(followerFunction, distance.get()));
-                break;
-            case CURVED:
-                if (!algorithm)
-                    throw new IllegalArgumentException("Algorithm is required for Hold Test.");
-                completed = runOpMode(new TestsCurve(followerFunction, distance.get()));
-                break;
-            case INTERPOLATION_CURVED:
-                if (!algorithm)
-                    throw new IllegalArgumentException("Algorithm is required for Hold Test.");
-                completed = runOpMode(new TestsInterpolation(followerFunction, distance.get()));
-                break;
-            case LOCALIZATION:
-                if (!drivetrain)
-                    throw new IllegalArgumentException("Drivetrain is required for Localization Test.");
-                if (!localizer)
-                    throw new IllegalArgumentException("Localizer is required for Localization Test.");
-                completed = runOpMode(new TestsLocalization(drivetrainFunction, localizerFunction));
-                break;
-            case ODOMETRY:
-                if (!drivetrain)
-                    throw new IllegalArgumentException("Drivetrain is required for Odometry Test.");
-                if (!localizer)
-                    throw new IllegalArgumentException("Localizer is required for Odometry Test.");
-                completed = runOpMode(new TestsOdometry(drivetrainFunction, localizerFunction));
-                if (!completed)
-                    abort("Failed odometry test. Please check your odometry pods and ensure they are functioning correctly.");
-                break;
-            case POSE:
-                if (!localizer)
-                    throw new IllegalArgumentException("Localizer is required for Pose Test.");
-                completed = runOpMode(new TestsPose(localizerFunction));
-                break;
-            case DRIVING:
-                if (!drivetrain)
-                    throw new IllegalArgumentException("Drivetrain is required for Driving Test.");
-                completed = runOpMode(new TestsDriving(drivetrainFunction));
-                break;
+        BackAndForth(Function<HardwareMap, Follower> make, Test test, double d) {
+            super("Back and forth, 3 laps", "Clear " + Math.round(d / 12 + 2) + " ft in front of it"
+                            + (test == Test.CURVE ? " and to its left" : "") + ". It drives there and back 3 times.",
+                    "The ring is where it should stop. A trail that misses the ring by more every lap is drift; "
+                            + "one that overshoots and comes back is tuning. If it hits something it stops itself.", "drive");
+            this.make = make;
+            this.test = test;
+            this.d = d;
         }
 
-        result("Completed", completed);
-    }
-}
-
-class TestsHold extends TuningOpMode<Boolean> {
-    Function<HardwareMap, Follower> followerFunction;
-
-    public TestsHold(Function<HardwareMap, Follower> followerFunction) {
-        super("Hold Test", "Tests the Follower's ability to hold a position.", true);
-        this.followerFunction = followerFunction;
-    }
-
-    @Override
-    public Boolean runTuningOpMode() throws InterruptedException {
-        Follower follower = followerFunction.apply(hardwareMap);
-        follower.setPose(Pose.zero());
-        waitForStart();
-        follower.hold(Pose.zero());
-        while (opModeIsActive()) {
-            follower.update();
-        }
-        return true;
-    }
-}
-
-class TestsLine extends TuningOpMode<Boolean> {
-    Function<HardwareMap, Follower> followerFunction;
-    double distance;
-
-    public TestsLine(Function<HardwareMap, Follower> followerFunction, double distance) {
-        super("Line Test", "Tests the Follower's ability to follow a line.", true);
-        this.followerFunction = followerFunction;
-        this.distance = distance;
-    }
-
-    @Override
-    public Boolean runTuningOpMode() throws InterruptedException {
-        Follower follower = followerFunction.apply(hardwareMap);
-        follower.setPose(Pose.zero());
-
-        double distance = 48;
-        boolean forward = true;
-
-        Path path1 = line(Pose.zero(), new Pose(distance,0, 0)).constant(0);
-        Path path2 = line(new Pose(distance,0, 0), Pose.zero()).constant(0);
-
-        waitForStart();
-        follower.follow(path1);
-
-        while (opModeIsActive()) {
-            follower.update();
-            if (follower.atParametricEnd()) {
-                if (forward) {
-                    follower.follow(path2);
-                } else {
-                    follower.follow(path1);
-                }
-                forward = !forward;
-            }
-        }
-        return true;
-    }
-}
-
-class TestsCurve extends TuningOpMode<Boolean> {
-    Function<HardwareMap, Follower> followerFunction;
-    double distance;
-
-    public TestsCurve(Function<HardwareMap, Follower> followerFunction, double distance) {
-        super("Curve Test", "Tests the Follower's ability to follow a curve.", true);
-        this.followerFunction = followerFunction;
-        this.distance = distance;
-    }
-
-    @Override
-    public Boolean runTuningOpMode() throws InterruptedException {
-        Follower follower = followerFunction.apply(hardwareMap);
-        follower.setPose(Pose.zero());
-
-        double distance = 48;
-        boolean forward = true;
-
-        Path path1 = curve(Pose.zero(), new Pose(distance + 0,0), new Pose(distance,distance)).tangent();
-        Path path2 = curve(new Pose(distance,distance), new Pose(distance,0), Pose.zero()).tangent();
-
-        waitForStart();
-        follower.follow(path1);
-
-        while (opModeIsActive()) {
-            follower.update();
-            if (follower.atParametricEnd()) {
-                if (forward) {
-                    follower.follow(path2);
-                } else {
-                    follower.follow(path1);
-                }
-                forward = !forward;
-            }
-        }
-        return true;
-    }
-}
-
-class TestsInterpolation extends TuningOpMode<Boolean> {
-    Function<HardwareMap, Follower> followerFunction;
-    double distance;
-
-    public TestsInterpolation(Function<HardwareMap, Follower> followerFunction, double distance) {
-        super("Interpolation Curve Test", "Tests the Follower's ability to follow a curve with several interpolations.", true);
-        this.followerFunction = followerFunction;
-        this.distance = distance;
-    }
-
-    @Override
-    public Boolean runTuningOpMode() throws InterruptedException {
-        Follower follower = followerFunction.apply(hardwareMap);
-        follower.setPose(Pose.zero());
-
-        double distance = 48;
-        boolean forward = true;
-
-        Path path1 = curve(Pose.zero(), new Pose(distance + 0,0), new Pose(distance,distance)).heading((curve, t) -> Math.PI);
-        Path path2 = curve(new Pose(distance,distance), new Pose(distance,0), Pose.zero()).heading(Interpolator.piecewise().until(0.5, Interpolator.tangent).until(1.0, Interpolator.constant(0)));
-
-        waitForStart();
-        follower.follow(path1);
-
-        while (opModeIsActive()) {
-            follower.update();
-            if (follower.atParametricEnd()) {
-                if (forward) {
-                    follower.follow(path2);
-                } else {
-                    follower.follow(path1);
-                }
-                forward = !forward;
-            }
-        }
-        return true;
-    }
-}
-
-class TestsLocalization extends TuningOpMode<Boolean> {
-    Function<HardwareMap, Drivetrain> drivetrainFunction;
-    Function<HardwareMap, Localizer> localizerFunction;
-
-    public TestsLocalization(Function<HardwareMap, Drivetrain> drivetrainFunction, Function<HardwareMap, Localizer> localizerFunction) {
-        super("Localization Test", "Verifies localization and manual control.", true);
-        this.drivetrainFunction = drivetrainFunction;
-        this.localizerFunction = localizerFunction;
-    }
-
-    @Override
-    public Boolean runTuningOpMode() throws InterruptedException {
-        Localizer localizer = localizerFunction.apply(hardwareMap);
-        Drivetrain drivetrain = drivetrainFunction.apply(hardwareMap);
-
-        localizer.setPose(Pose.zero());
-
-        waitForStart();
-
-        while (opModeIsActive()) {
-            drivetrain.drive(new DrivePowers(-gamepad1.left_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x), true);
-            localizer.update();
-            telemetry.addData("Pose", localizer.pose());
-            telemetry.update();
-        }
-        return true;
-    }
-}
-
-class TestsOdometry extends TuningOpMode<Boolean> {
-    Function<HardwareMap, Drivetrain> drivetrainFunction;
-    Function<HardwareMap, Localizer> localizerFunction;
-
-    public enum Test {
-        FORWARD,
-        LEFT,
-        TURN,
-        IDLE
-    }
-
-    private Test test = Test.FORWARD;
-    public static double POWER = 0.5;
-
-    double totalHeading;
-    double prevHeading;
-
-    private final ElapsedTime timer = new ElapsedTime();
-
-    private boolean passedX = false;
-    private boolean passedY = false;
-    private boolean passedHeading = false;
-
-    public TestsOdometry(Function<HardwareMap, Drivetrain> drivetrainFunction, Function<HardwareMap, Localizer> localizerFunction) {
-        super("Localization Test", "Verifies localization and manual control.", true);
-        this.drivetrainFunction = drivetrainFunction;
-        this.localizerFunction = localizerFunction;
-    }
-
-    @Override
-    public Boolean runTuningOpMode() throws InterruptedException {
-        Localizer localizer = localizerFunction.apply(hardwareMap);
-        Drivetrain drivetrain = drivetrainFunction.apply(hardwareMap);
-
-        localizer.setPose(Pose.zero());
-
-        waitForStart();
-
-        timer.reset();
-
-        while (opModeIsActive()) {
-            localizer.update();
-
-            if (localizer.pose().x() != Pose.zero().x() || localizer.pose().y() != Pose.zero().y() || localizer.pose().heading() != Pose.zero().heading()) {
-                double currentHeading = localizer.pose().heading();
-                totalHeading += Angle.normalizeSigned(currentHeading - prevHeading);
-                prevHeading = currentHeading;
-            }
-
+        @Override
+        protected double[] runTuningOpMode() {
+            Follower follower = make.apply(hardwareMap);
+            Pose a = new Pose(0, 0, 0), b;
+            Path out, back;
             switch (test) {
-                case FORWARD:
-                    drivetrain.drive(new DrivePowers(POWER, 0, 0), false);
-
-                    if (timer.seconds() > 1) {
-                        test = Test.LEFT;
-                        timer.reset();
-                    }
-                    break;
-                case LEFT:
-                    drivetrain.drive(new DrivePowers(0, POWER, 0), false);
-
-                    if (timer.seconds() > 1) {
-                        test = Test.TURN;
-                        timer.reset();
-
-                        prevHeading = localizer.pose().heading();
-                        totalHeading = 0;
-                    }
+                case CURVE:
+                    b = new Pose(d, d, 0);
+                    out = curve(a, new Pose(d, 0), b).constant(0);
+                    back = curve(b, new Pose(d, 0), a).constant(0);
                     break;
                 case TURN:
-                    drivetrain.drive(new DrivePowers(0, 0, POWER), false);
-
-                    if (timer.seconds() > 1) {
-                        test = Test.IDLE;
-                        timer.reset();
-                    }
+                    b = new Pose(d, 0, Math.PI);
+                    out = line(a, b).linear(a, b);
+                    back = line(b, a).linear(b, a);
                     break;
-                case IDLE:
-                    drivetrain.drive(new DrivePowers(0, 0, 0), true);
-
-                    telemetry.addData("Test", "Completed");
-
-                    Pose pose = localizer.pose();
-
-                    if (pose.x() < 0)
-                        telemetry.addData("xPod Direction", "Flipped");
-                    else if (pose.x() < 2)
-                        telemetry.addData("xPod Resolution", "Too high");
-                    else if (pose.x() > 144)
-                        telemetry.addData("xPod Resolution", "Too low");
-                    else {
-                        telemetry.addData("xPod", "Good");
-                        passedX = true;
-                    }
-
-                    if (pose.y() < 0)
-                        telemetry.addData("yPod Direction", "Flipped");
-                    else if (pose.y() < 2)
-                        telemetry.addData("yPod Resolution", "Too high");
-                    else if (pose.y() > 144)
-                        telemetry.addData("yPod Resolution", "Too low");
-                    else {
-                        telemetry.addData("yPod", "Good");
-                        passedY = true;
-                    }
-
-                    if (totalHeading < 0)
-                        telemetry.addData("Heading Direction", "Flipped");
-                    else if (totalHeading < 0.02)
-                        telemetry.addData("Heading Resolution", "Too high");
-                    else if (totalHeading > 2 * Math.PI)
-                        telemetry.addData("Heading Resolution", "Too low");
-                    else {
-                        telemetry.addData("Heading", "Good");
-                        passedHeading = true;
-                    }
-
-                    break;
+                default:
+                    b = new Pose(d, 0, 0);
+                    out = line(a, b).constant(0);
+                    back = line(b, a).constant(0);
             }
-
-            telemetry.addData("Pose", localizer.pose());
-            telemetry.update();
+            follower.setPose(a);
+            double sum = 0, worst = 0;
+            int ends = 0;
+            waitForStart();
+            while (!isStopRequested() && ends < ENDS) {
+                Pose goal = ends % 2 == 0 ? b : a;
+                follower.follow(ends % 2 == 0 ? out : back);
+                double start = seconds(), arrived = Double.NaN;
+                while (!isStopRequested() && seconds() - start < MAX_SEC_PER_PATH) {
+                    follower.update();
+                    if (isStopRequested()) break;
+                    if (Double.isNaN(arrived) && follower.atParametricEnd()) arrived = seconds();
+                    live.status(Double.isNaN(arrived) ? "Driving" : "Settling").progress((double) ends / ENDS)
+                            .goal(goal.x(), goal.y()).put("off by (in)", follower.pose().distance(goal)).send();
+                    if (seconds() - arrived > SETTLE_SEC) break; // false while arrived is NaN
+                }
+                if (isStopRequested()) break;
+                double miss = follower.pose().distance(goal);
+                RobotLog.ii("TestDrive", String.format(Locale.US, "%s end %d miss %.2f in", test, ends + 1, miss));
+                sum += miss;
+                worst = Math.max(worst, miss);
+                ends++;
+            }
+            follower.stop();
+            return new double[]{ends > 0 ? sum / ends : 0, worst, ends};
         }
-        return passedX && passedY && passedHeading;
+    }
+
+    static class Hold extends SetupOpMode<Double> {
+        final Function<HardwareMap, Follower> make;
+
+        Hold(Function<HardwareMap, Follower> make) {
+            super("Hold still", "It holds its spot. Shove it and it should come back. Press Stop when done.",
+                    "The motors push back, so keep fingers away from the wheels.", "return");
+            this.make = make;
+        }
+
+        @Override
+        protected Double runTuningOpMode() {
+            Follower follower = make.apply(hardwareMap);
+            follower.setPose(Pose.zero());
+            waitForStart();
+            follower.hold(Pose.zero());
+            double worst = 0;
+            while (!isStopRequested()) {
+                follower.update();
+                if (isStopRequested()) break;
+                Pose p = follower.pose();
+                double off = Math.hypot(p.x(), p.y());
+                worst = Math.max(worst, off);
+                live.status("Holding. Give it a shove.").pose(p).goal(0, 0).put("off by (in)", off).send();
+            }
+            follower.stop();
+            return worst;
+        }
     }
 }
-
-class TestsDriving extends TuningOpMode<Boolean> {
-    Function<HardwareMap, Drivetrain> drivetrainFunction;
-
-    public TestsDriving(Function<HardwareMap, Drivetrain> drivetrainFunction) {
-        super("Driving Test", "Tests raw drivetrain control without localization.", true);
-        this.drivetrainFunction = drivetrainFunction;
-    }
-
-    @Override
-    public Boolean runTuningOpMode() throws InterruptedException {
-        Drivetrain drivetrain = drivetrainFunction.apply(hardwareMap);
-        waitForStart();
-        while (opModeIsActive()) {
-            drivetrain.drive(new DrivePowers(-gamepad1.left_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x), true);
-        }
-        return true;
-    }
-}
-
-class TestsPose extends TuningOpMode<Boolean> {
-    Function<HardwareMap, Localizer> localizerFunction;
-
-    public TestsPose(Function<HardwareMap, Localizer> localizerFunction) {
-        super("Pose Test", "Verifies localizer output without a drivetrain.", true);
-        this.localizerFunction = localizerFunction;
-    }
-
-    @Override
-    public Boolean runTuningOpMode() throws InterruptedException {
-        Localizer localizer = localizerFunction.apply(hardwareMap);
-        waitForStart();
-        while (opModeIsActive()) {
-            localizer.update();
-            telemetry.addData("Pose", localizer.pose());
-            telemetry.update();
-        }
-        return true;
-    }
-}
-

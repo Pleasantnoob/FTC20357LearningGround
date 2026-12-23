@@ -1,183 +1,44 @@
 """
-Preview the setup steps with NO robot: a pretend robot on this laptop.
+Try the setup page with NO robot: a pretend robot on this laptop.
 
-    python tools/preview/preview.py
+    python tools/preview/preview.py            normal
+    python tools/preview/preview.py --crash    the robot hits something when it drives
 
 Then open (use 127.0.0.1, not localhost):
-    Pedro tuner page:  http://127.0.0.1:10158
-    FTC Dashboard:     http://127.0.0.1:8080/dash
-    Panels:            http://127.0.0.1:8001
+    Setup page:     http://127.0.0.1:10158
+    FTC Dashboard:  http://127.0.0.1:8080/dash
 
-The pages are the real ones, taken from the Pedro tuning and FTC Dashboard libraries in the
-Gradle cache (build the project once so they're there). They're unpacked to
-%TEMP%/biobuzz-preview; delete that folder after a library update. Everything behind them is pretend:
-- The tuner page plays a script of our setup steps (pedro/procedures/). Buttons work and move
-  to the next screen, but your answers don't change anything, and the numbers are examples.
-  Keep the script in step with the Java when the steps change.
-- FTC Dashboard shows the field check from "1. Odometry setup" on a loop: the robot pushed
-  from the red wall's audience corner to its far corner, and the green ring where it should end.
-It doesn't run our Java code. Ctrl+C to stop. Only standard Python, nothing to install.
+The setup page is the real one, straight from TeamCode/src/main/assets/pedro, so edits show on
+reload. FTC Dashboard's page comes from its library in the Gradle cache (build the project once).
+Everything behind them is pretend: it plays the same screens as the Java in pedro/procedures and
+sends made-up live numbers through the same socket. When a step changes in the Java, change it
+here too. It doesn't run our Java. Ctrl+C to stop. Only standard Python, nothing to install.
 """
-import base64, glob, hashlib, http.server, io, json, math, os, socket, socketserver, struct, sys, tempfile, threading, time, uuid, zipfile
+import base64, glob, hashlib, http.server, json, math, os, random, select, socket, socketserver, struct, sys, tempfile, threading, time, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# Short path outside the repo: Panels' file names are long enough to hit Windows' path limit.
+SETUP_PAGE = os.path.join(os.path.dirname(os.path.dirname(HERE)), "TeamCode", "src", "main", "assets", "pedro")
 CACHE = os.path.join(tempfile.gettempdir(), "biobuzz-preview")
 GRADLE = os.path.join(os.path.expanduser("~"), ".gradle", "caches", "modules-2", "files-2.1")
+CRASH = "--crash" in sys.argv
+TILE = 141.5 / 6
 
-# ---------------------------------------------------------------------------------------------
-# Page files from the libraries
-# ---------------------------------------------------------------------------------------------
-def unpack(pattern, inside, out):
-    """Extract assets/<inside>/ from the newest matching .aar into .cache/<out>."""
-    dest = os.path.join(CACHE, out)
+def unpack_dash():
+    """FTC Dashboard's page out of its library, once."""
+    dest = os.path.join(CACHE, "dash")
     if os.path.isfile(os.path.join(dest, "index.html")):
-        return dest
-    aars = sorted(glob.glob(os.path.join(GRADLE, pattern)), key=os.path.getmtime)
-    if not aars:
-        sys.exit("Can't find " + pattern + " in the Gradle cache. Build the project once "
-                 "(gradlew :TeamCode:compileDebugJavaWithJavac), then run this again.")
-    with zipfile.ZipFile(aars[-1]) as z:
-        prefix = "assets/" + inside + "/"
+        return
+    found = glob.glob(os.path.join(GRADLE, "com.acmerobotics.slothboard", "dashboard", "*", "*", "dashboard-*.aar"))
+    if not found:
+        print("FTC Dashboard's library isn't here yet (build the project once). The setup page works anyway.")
+        return
+    with zipfile.ZipFile(max(found, key=os.path.getmtime)) as z:
         for n in z.namelist():
-            if n.startswith(prefix) and not n.endswith("/"):
-                path = os.path.join(dest, *n[len(prefix):].split("/"))
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path, "wb") as f:
+            if n.startswith("assets/dash/") and not n.endswith("/") and ".." not in n:
+                out = os.path.join(dest, *n[len("assets/dash/"):].split("/"))
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                with open(out, "wb") as f:
                     f.write(z.read(n))
-    return dest
-
-TUNER_PAGE = unpack(os.path.join("com.pedropathing", "tuning", "*", "*", "tuning-*.aar"), "pedro", "pedro")
-DASH_PAGE = unpack(os.path.join("com.acmerobotics.slothboard", "dashboard", "*", "*", "dashboard-*.aar"), "dash", "dash")
-
-def unpack_panels():
-    """Panels is split over several libraries (core + one per plugin): merge their web/ folders,
-    and take the BioBuzz field picture out of the field plugin."""
-    dest = os.path.join(CACHE, "panels")
-    if os.path.isfile(os.path.join(dest, "web", "index.html")):
-        return dest
-    newest = {}
-    for aar in glob.glob(os.path.join(GRADLE, "com.bylazar", "*", "*", "*", "*.aar")):
-        name = aar.split(os.sep)[-4]
-        if name not in newest or os.path.getmtime(aar) > os.path.getmtime(newest[name]):
-            newest[name] = aar
-    if "panels" not in newest:
-        sys.exit("Can't find Panels in the Gradle cache. Build the project once, then run this again.")
-    for name, aar in newest.items():
-        with zipfile.ZipFile(aar) as z:
-            for n in z.namelist():
-                if n.startswith("assets/web/") and not n.endswith("/"):
-                    path = os.path.join(dest, *n[len("assets/"):].split("/"))
-                    os.makedirs(os.path.dirname(path), exist_ok=True)
-                    with open(path, "wb") as f:
-                        f.write(z.read(n))
-            if name == "field":
-                with zipfile.ZipFile(io.BytesIO(z.read("classes.jar"))) as cj:
-                    with open(os.path.join(dest, "biobuzz-dark.png"), "wb") as f:
-                        f.write(cj.read("biobuzz-dark.png"))
-    return dest
-
-PANELS = unpack_panels()
-
-# ---------------------------------------------------------------------------------------------
-# Tuner page script (keep in step with pedro/procedures/*.java)
-# ---------------------------------------------------------------------------------------------
-TILE, SIZE = 141.5 / 6, 141.5
-GO = " Press Continue and it starts."
-def f1(v): return f"{v:.1f}"
-def confirm(t, m): return {"type": "confirm", "title": t, "message": m}
-def step(t, m, stop): return [confirm(t, m + GO), {"type": "opModeRunning", "name": t, "canStop": stop}]
-def inputs(name, desc, *fields): return {"type": "inputs", "inputs": {"name": name, "description": desc, "fields": list(fields)}}
-def num(n, v, kind="DOUBLE"): return {"id": n, "name": n, "type": kind, "defaultValue": v}
-def flag(n, v): return {"id": n, "name": n, "type": "BOOLEAN", "defaultValue": v}
-def pick(n, opts, v): return {"id": n, "name": n, "type": "ENUM", "defaultValue": v, "options": [{"name": a, "displayName": b} for a, b in opts]}
-def done(results, code=None): return {"type": "complete", "results": results, "resultCode": {"JAVA": code} if code else {}}
-WENT = [("CORRECT", "Pulled IN / moved UP (correct)"), ("BACKWARDS", "Pushed OUT / moved DOWN (backwards)"), ("STILL", "Didn't move")]
-TURN = [("CCW", "Counterclockwise (turret turned LEFT, seen from above)"), ("CW", "Clockwise (turned RIGHT)"), ("STILL", "Didn't move")]
-SIDE = [("LEFT", "Points LEFT of forward"), ("RIGHT", "Points RIGHT of forward")]
-CELL_UP = [("AUDIENCE", "Audience-side cell is up"), ("FAR", "Far-side cell is up")]
-HOLD = " Press Stop on this page when you've seen it."
-
-TUNERS = [
-    ("odom", "1. Odometry setup", "Checks the odometry config in the code: directions, distance, heading sign and pod offsets.", [
-        confirm("Directions we use", f"Robot FORWARD = the intake side. Robot LEFT = the robot's own left (sit on it facing forward). Counterclockwise (seen from above) is + heading. Use tile seams to measure: one tile = {f1(TILE)} in, two tiles = {f1(2*TILE)} in."),
-        inputs("Push distance", "How far you'll push the robot in steps 1 and 2 (inches). Two tiles along a seam is easiest.", num("Distance (in)", 47.2)),
-        *step("Push FORWARD", "Line the robot up on a tile seam. Then push it straight FORWARD (intake first) 47.2 in and press Stop.", True),
-        *step("Push LEFT", "Push the robot straight to ITS OWN LEFT 47.2 in (don't turn it) and press Stop.", True),
-        *step("Motors drive forward, then left", "Clear about 3 ft around the robot. It drives forward a little, then left a little, on its own. Press Stop any time.", True),
-        inputs("Spin", "The robot spins in place, clockwise, on its own.", num("Turns", 3.0), num("Power", 0.3)),
-        *step("Spin in place", "Clear about 3 ft around the robot. It spins clockwise in place on its own. Press Stop any time; it also stops itself if the heading stops changing.", True),
-        inputs("Field position", "Checks that odometry knows where the robot is ON THE FIELD. Measure from each face of the robot to its center of rotation (the odometry center), outermost part of that face (bumper, plate) since that's what touches the wall.",
-               pick("Alliance side", [("RED", "Red (start on the red wall)"), ("BLUE", "Blue (start on the blue wall)")], "RED"),
-               num("Back face to center (in)", 9.0), num("Right side to center (in)", 9.0), num("Left side to center (in)", 9.0)),
-        *step("Field position", "Put the robot in the audience corner of the RED wall: BACK flat on the RED wall, RIGHT side flat on the side wall, facing into the field. Then push it along the RED wall (go around the flower on that wall) into the far corner (away from the audience): BACK flat on the RED wall, LEFT side flat on the side wall. Don't turn it. Press Stop. Watch FTC Dashboard: the robot should end on the green ring.", True),
-        done({"1 forward: x moved": "47.0 in (want +47.2)", "1 forward: y drift": "0.3 in (want about 0)", "1 forward": "PASS",
-              "2 left: y moved": "47.4 in (want +47.2)", "2 left: x drift": "-0.2 in (want about 0)", "2 left": "PASS",
-              "3 motors forward: x moved": "11.2 in (want +)", "3 motors left: y moved": "9.8 in (want +)", "3 motors": "PASS",
-              "4 heading while turning clockwise": "-1078.6 deg (want negative)", "4 heading sign": "PASS",
-              "4 drift circle": "0.3 in (under 0.5 = offsets are good)", "4 offsets": "PASS",
-              "5 field: started at": "(9.0, 9.0) heading 0.0", "5 field: should be at": "(9.0, 132.5)",
-              "5 field: odometry says": "(9.4, 131.6) heading 0.8", "5 field": "PASS: off by 1.0 in, heading 0.8 deg"}),
-    ]),
-    ("intake", "2. Intake + transfer setup", "Checks intake and transfer directions, then measures current for full detection.", [
-        confirm("Before you start", "Hands clear of the rollers. No balls in the robot for steps 1 to 3."),
-        inputs("Test power", "Power and time for each test run.", num("Power (0 to 1)", 0.5), num("Seconds", 1.5)),
-        *step("Intake alone", "Runs the intake. Watch which way it spins.", False),
-        inputs("Intake", "Which way did the intake go?", pick("It went", WENT, "CORRECT")),
-        *step("Transfer alone", "Runs the transfer. Watch which way it moves.", False),
-        inputs("Transfer", "Which way did the transfer go?", pick("It went", WENT, "CORRECT")),
-        *step("Both, empty", "Runs both at full power with no balls. This is the normal current while collecting.", False),
-        confirm("Jam test", "Close the gate (or block the top) and load balls until it's FULL (4 balls). The next step runs both at full power for 2 s so the rollers push against the balls."),
-        *step("Both, full", "Runs both at full power against a full load.", False),
-        done({"1 intake": "PASS (INTAKE_DIR = REVERSE)", "1 intake current": "1.42 A at power 0.5",
-              "2 transfer": "PASS (TRANSFER_DIR = REVERSE)", "2 transfer current": "1.10 A at power 0.5",
-              "3 free-running current": "intake 2.31 A, transfer 1.85 A", "4 jammed current": "intake 7.90 A, transfer 6.40 A",
-              "full detection": "Use the limits below (halfway between empty and full)."},
-             "// Subsystems/Intake.java\npublic static boolean WATCH_INTAKE = true;\npublic static boolean WATCH_TRANSFER = true;\n"
-             "public static double INTAKE_STALL_AMPS = 5.11;\npublic static double TRANSFER_STALL_AMPS = 4.13;"),
-    ]),
-    ("turret", "3. Turret setup", "Center the turret, test each servo alone, then both together.", [
-        confirm("Before you start", "Axon programmer on BOTH servos: loss of signal = Release, full range, no inversion, power limit about 66% on hub ports. Turn the turret by hand with the power off: wires must reach both ways without snagging. The turret WILL move in these steps."),
-        *step("Left servo alone", "Left servo moves from center to center + 0.05. Right servo stays limp. Watch which way the turret turns." + HOLD, True),
-        inputs("Left servo", "When the left servo's position went UP, the turret turned:", pick("Turned", TURN, "CCW")),
-        *step("Right servo alone", "Same move with the RIGHT servo; left stays limp." + HOLD, True),
-        inputs("Right servo", "When the right servo's position went UP, the turret turned:", pick("Turned", TURN, "CCW")),
-        *step("Center (left servo)", "Left servo holds 0.500. Right stays limp. The turret should point straight FORWARD." + HOLD, True),
-        inputs("Is it forward?", "How many degrees off forward is the turret? 0 = forward. If it's way off (more than ~20 deg), loosen the turret gear and re-mesh it so it faces forward at this position, then answer 0 and re-run.",
-               num("Degrees off", 0.0), pick("Which side", SIDE, "LEFT")),
-        *step("Center (right servo)", "Now the RIGHT servo alone holds 0.500. Left limp. How far is it from forward?" + HOLD, True),
-        inputs("Right servo offset", "Degrees off forward with the right servo holding center (0 = forward).", num("Degrees off", 0.0), pick("Which side", SIDE, "LEFT")),
-        *step("Left alone (current baseline)", "Left servo holds center, for a current baseline." + HOLD, True),
-        *step("Both together", "Both servos hold center (right gets the offset). Listen: they should be quiet." + HOLD, True),
-        inputs("Both servos", "Hub current: left alone 0.42 A, both 0.61 A. A big jump or buzzing = fighting.",
-               pick("Sound", [("QUIET", "Quiet"), ("BUZZING", "Buzzing / straining")], "QUIET"), num("If buzzing: nudge right offset by", 0.0)),
-        inputs("Servo range (optional)", "Both servos move from center to center + 0.25. Measure the turret angle with a protractor or phone.", flag("Run the range test", False)),
-        done({"1 left servo": "turns CCW", "2 right servo": "turns CCW", "1-2 direction": "PASS: both turn CCW. invertDirection = false",
-              "3 centerPos": "0.507", "4 rightOffsetPos": "-0.004", "5 both together": "hub current 0.61 A (left alone 0.42 A)"},
-             "// Subsystems/Turret.java\npublic static double centerPos = 0.507;\npublic static boolean invertDirection = false;\n"
-             "public static double rightOffsetPos = -0.004;\npublic static double servoRangeDeg = 355.0;\n"
-             "// then set Tuned.TURRET = true once it aims right in MainDrive"),
-    ]),
-    ("ll", "4. Limelight setup", "Pipeline, connection, which cells it sees, and where the camera is mounted.", [
-        confirm("Limelight pipeline", "Open the Limelight web page (laptop on USB to the Limelight: http://172.29.0.1:5801, or limelight.local:5801). Pick a pipeline slot, set it to AprilTags, family 36h11, tag size 82.55 mm (3.25 in). Note the slot number for the next box."),
-        inputs("Pipeline", "Which pipeline slot is the AprilTag pipeline?", num("Pipeline slot", 0, "INT")),
-        *step("Connection", "Runs the Limelight for 5 s. Point it at any tag if you can.", False),
-        confirm("Seen vs up", "Put the robot where it shoots from, facing the hives. The tags are under each cell, facing down. Whether the camera sees the UP cells' tags or the DOWN cells' tags depends on how it's mounted; this step finds out."),
-        *step("From the shooting spot", "Runs the Limelight for 5 s.", False),
-        inputs("Which cells are up?", "Look at the hives: which cell is up on each?", pick("Red hive", CELL_UP, "AUDIENCE"), pick("Blue hive", CELL_UP, "FAR")),
-        inputs("Camera mount", "Measure from the robot's center of rotation (the odometry center). Forward = toward the intake, left = robot's left, up = lens height off the floor. Pitch + = tilted up. Yaw + = turned left.",
-               num("Forward (in)", 0.0), num("Left (in)", 0.0), num("Up (in)", 0.0), num("Pitch (deg, + up)", 0.0), num("Yaw (deg, + left)", 0.0)),
-        done({"2 connection": "PASS: 452 frames (90/s), tags [34, 35, 42, 43]", "3 cells seen": "[RED_AUDIENCE, BLUE_FAR]",
-              "3 seen = up?": "YES: it only sees UP cells. Vision.AIM_AT_UP_CELL can work."},
-             "// Subsystems/Vision.java\npublic static int PIPELINE = 0;\n"
-             "public static double CAMERA_FORWARD_IN = 6.5, CAMERA_LEFT_IN = 0.0, CAMERA_UP_IN = 11.0;\n"
-             "public static double CAMERA_PITCH_DEG = 20.0, CAMERA_YAW_DEG = 0.0;"),
-    ]),
-    ("mec", "Mecanum Tuner", "A procedure to find the directions of mecanum wheels.", [confirm("Pedro's own tuner", "Not part of the preview: this one is Pedro's, it runs as-is on the robot.")]),
-    ("tests", "Tests", "A procedure for testing the Follower.", [confirm("Pedro's own tuner", "Not part of the preview: this one is Pedro's, it runs as-is on the robot.")]),
-    ("pin", "Pinpoint Tuner", "A procedure for tuning the Pinpoint localizer.", [confirm("Pedro's own tuner", "Not part of the preview: this one is Pedro's, it runs as-is on the robot.")]),
-    ("fore", "Foresight Tuner", "A procedure for tuning the Foresight Algorithm.", [confirm("Pedro's own tuner", "Not part of the preview: this one is Pedro's, it runs as-is on the robot.")]),
-]
 
 # ---------------------------------------------------------------------------------------------
 # Minimal websocket (text frames only)
@@ -247,8 +108,324 @@ def ws_server(port, handler):
         threading.Thread(target=serve, args=(c,), daemon=True).start()
 
 # ---------------------------------------------------------------------------------------------
-# Tuner page backend
+# Live numbers. Each sim is a generator: yields a dict every 0.05 s and returns when the step ends
+# by itself. Names match pedro/Live.java.
 # ---------------------------------------------------------------------------------------------
+DT = 0.05
+def noise(k): return random.gauss(0, k)
+def clamp(v, a, b): return max(a, min(b, v))
+def pose(x, y, h): return {"pose x (in)": round(x, 3), "pose y (in)": round(y, 3), "pose heading (deg)": round(h, 2)}
+
+def push(forward):
+    gx, gy = (TILE, 0) if forward else (0, TILE)
+    x = y = h = t = 0.0
+    while t < 5.2:
+        t += DT
+        k = clamp((t - 0.8) / 2.8, 0, 1); k = k * k * (3 - 2 * k) * 24.1
+        side = 0.5 * math.sin(t * 2.2) * (k / 24)
+        x, y = (k, side) if forward else (side, k)
+        h = 1.5 * math.sin(t * 1.6) * min(1, k)
+        yield dict(pose(x, y, h), status="Far enough. Let go." if k > 15 else "Keep pushing", progress=k / TILE, **{"goal x": gx, "goal y": gy})
+
+class Hit(Exception): pass
+
+def body(segments, turned=False):
+    """Drives (forward, left, turn, seconds, status) powers through a simple robot model, with the crash numbers."""
+    x = y = h = vf = vl = w = 0.0
+    total, done = sum(s[3] for s in segments), 0.0
+    for f, l, r, sec, status in segments:
+        for _ in range(int(sec / DT)):
+            was = math.hypot(vf, vl)
+            vf += (f * 75 - vf) * 0.2 + noise(.15); vl += (l * 59 - vl) * 0.2 + noise(.15); w += (r * 330 - w) * 0.25
+            hit = CRASH and math.hypot(x, y) > 5 and abs(f) + abs(l) > 0
+            if hit: vf = vl = 0.0
+            g = max(0, was - math.hypot(vf, vl)) / DT / 386
+            if hit: g = max(g, 1.9)
+            a = math.radians(h)
+            x += (vf * math.cos(a) - vl * math.sin(a)) * DT; y += (vf * math.sin(a) + vl * math.cos(a)) * DT; h += w * DT
+            done += DT
+            wob = math.radians(h)
+            d = dict(pose(x + .1 * (math.cos(wob) - 1), y + .1 * math.sin(wob), h), status=status, progress=done / total,
+                     **{"speed (in/s)": abs(math.hypot(vf, vl)), "turn rate (deg/s)": w, "forward (power)": f, "left (power)": l,
+                        "turn (power)": r, "slowing (g)": g, "limit: crash (g)": 1.3})
+            if turned: d["turned (deg)"] = h
+            if hit:
+                yield dict(d, status="STOPPED: The robot hit something")
+                raise Hit(f"The robot hit something, so it stopped itself. Speed 0 in/s, slowing {g:.1f} g. Move it clear and run this again.")
+            yield d
+
+def drive_a_bit(): return body([(.3, 0, 0, .6, "Driving forward"), (0, 0, 0, .5, "Driving forward"), (0, .3, 0, .6, "Driving left"), (0, 0, 0, .5, "Driving left")])
+def spin(): return body([(0, 0, -.6, 5.6, "Spinning"), (0, 0, 0, .6, "Spinning")], True)
+
+def out_and_back():
+    t = trav = 0.0; px = py = 0.0
+    while True:
+        t += DT
+        k = clamp(t / 11, 0, 1); a = 2 * math.pi * k
+        x = 34 * math.sin(a) + 9 * math.sin(2 * a) + .5 * k; y = 24 * (1 - math.cos(a)) - 7 * math.sin(3 * a) - .4 * k
+        h = 80 * math.sin(a) + 1.1 * k
+        trav += math.hypot(x - px, y - py); px, py = x, y
+        yield dict(pose(x, y, h), status="Push it around" if trav < 24 else "Bring it back to where it started, then press Stop",
+                   **{"goal x": 0, "goal y": 0, "off by (in)": math.hypot(x, y), "travelled (ft)": trav / 12})
+
+def each_wheel():
+    for i, n in enumerate(("Front left", "Front right", "Back left", "Back right")):
+        for j in range(44):
+            t = j * DT; on = t < 1.5
+            yield {"status": n + (" is spinning" if on else " done"), "wheel": i, "progress": (i + t / 2.2) / 4,
+                   "motor (A)": (.8 + 2.6 * math.exp(-t * 7) + noise(.05)) if on else abs(noise(.02))}
+
+def rollers_each():
+    for i, n in enumerate(("intake", "transfer")):
+        for j in range(30):
+            yield {"status": "Running the " + n, "progress": (i + j / 30) / 2, n + " (A)": 1.1 + 3 * math.exp(-j / 3) + noise(.08)}
+
+def both(status, i, t_):
+    for j in range(40):
+        yield {"status": status, "progress": j / 40, "intake (A)": i + 3.5 * math.exp(-j / 3) + noise(.12), "transfer (A)": t_ + 3 * math.exp(-j / 3) + noise(.12)}
+
+def try_it():
+    t = over = 0.0
+    while over < .2:
+        t += DT
+        n = int(t / 1.5); bump = 1.5 * math.exp(-((t % 1.5) - .3) ** 2 / .01) if 0 < n < 5 else 0
+        full = n >= 4 and t % 1.5 > .4 or n > 4
+        i = 1.6 + bump + (5.4 if full else 0) + noise(.12); tr = 1.3 + bump * .6 + (3.8 if full else 0) + noise(.12)
+        over = over + DT if i > 4.6 else 0
+        yield {"status": "Feed it pollen", "intake (A)": i, "transfer (A)": tr, "limit: intake (A)": 4.6, "limit: transfer (A)": 3.4}
+    yield {"status": "FULL: it stopped itself", "intake (A)": i, "transfer (A)": tr}
+
+def wheel_at(power, sec, rpm=0.0, status="", base=0.0, span=1.0):
+    for j in range(int(sec / DT)):
+        rpm += (max(0, (power - .106) / .000169) - rpm) * DT / .6
+        yield {"status": status, "progress": base + span * j * DT / sec, "speed (rpm)": rpm + noise(12), "power (%)": power * 100}
+    return rpm
+
+def seven_speeds():
+    rpm = 0.0
+    for i in range(7):
+        rpm = yield from wheel_at(.25 + .1 * i, 2.5, rpm, f"Speed {i + 1} of 7", i / 7, 1 / 7)
+
+def hold_speed(target=3000):
+    rpm = 0.0
+    for j in range(140):
+        pw = clamp(.106 + .000169 * target + .0015 * (target - rpm), 0, 1); rpm += ((pw - .106) / .000169 - rpm) * DT / .9
+        yield {"status": "At speed" if abs(target - rpm) < 50 else "Speeding up", "progress": j / 140, "speed (rpm)": rpm + noise(9), "limit: target (rpm)": target, "power (%)": pw * 100}
+
+def shots(target=3000):
+    rpm, fed, n, nxt, t = 0.0, False, 0, 0.0, 0.0
+    while True:
+        t += DT
+        pw = clamp(.106 + .000169 * target + .0015 * (target - rpm), 0, 1); rpm += ((pw - .106) / .000169 - rpm) * DT / .9
+        if not fed and abs(target - rpm) < 50: fed, nxt = True, t + .6
+        if fed and n < 4 and t > nxt: rpm -= 520; n += 1; nxt = t + 1.1
+        yield {"status": "Speeding up" if not fed else "Shot! Recovering" if target - rpm > 150 else "At speed, feeding", "shots": n,
+               "speed (rpm)": rpm + noise(9), "limit: target (rpm)": target, "power (%)": pw * 100}
+
+def turret(a, b, status):
+    t = 0.0
+    while True:
+        t += DT
+        sweep = abs(b - a) > .1
+        p = a if a == b else (a + b) / 2 + (b - a) / 2 * math.sin(2 * math.pi * t / 8) if sweep else (a if t % 3 < 1 else b)
+        yield {"status": status if a == b or sweep else "At the center" if p == a else "Moved", "servo (deg)": p * 350, "limit: center (deg)": 175, "hub (A)": .42 + noise(.02)}
+
+def line_up():
+    for i in range(17):
+        off = -5.6 + 11.2 * i / 16
+        for _ in range(11):
+            yield {"status": f"Trying {off:.1f} degrees", "progress": i / 17, "hub (A)": .4 + max(0, abs(off - .9) - .8) * .22 + noise(.02), "offset (deg)": off}
+
+def cam_check():
+    for j in range(80):
+        yield {"status": "Connected, no tag in view" if j < 15 else "It sees tag [34]", "progress": j / 80, "frames": int(j * 4.5)}
+
+def cam_push():
+    t, looks = 0.0, 0
+    while looks < 46:
+        t += DT
+        h = 28 * math.sin(t * .8)
+        if random.random() < .22: looks += 1
+        yield dict(pose(9 * math.sin(t * .5), 10 * math.sin(t * .37), h), status="Good. Turn it more" if 15 < looks < 25 else "Good. Keep going",
+                   progress=looks / 46, looks=looks, **{"turned (deg)": min(56, t * 9)})
+
+def cam_drift():
+    t = 0.0
+    while True:
+        t += DT
+        k = (t % 9) / 9; a = 2 * math.pi * k; fixes = int(t / 9); err = 2.2 * k
+        x, y = 30 * math.sin(a) + err, 18 * (1 - math.cos(a)) - err * .6
+        yield dict(pose(x, y, 50 * math.sin(a)), status="Face the tag and hold still" if t < 1 else "Hold still to check" if k > .92 else "Tag remembered. Push it around, then come back",
+                   **{"drift (in)": 0 if not fixes else 2.6, "fixes": fixes})
+
+def cells():
+    for j in range(100): yield {"status": "Sees " + ("nothing yet" if j < 12 else "[RED_AUDIENCE, BLUE_FAR]"), "progress": j / 100}
+
+def laps():
+    d = TILE
+    for i in range(6):
+        a, b = (0, d) if i % 2 == 0 else (d, 0); x = a; v = 0.0
+        for j in range(44):
+            was = v; v = 95 * math.sin(math.pi * clamp(j / 24, 0, 1)) / 2.0 * .42; x = b + (a - b) * (1 - clamp(j / 24, 0, 1)) ** 2 * (1 + 2 * clamp(j / 24, 0, 1))
+            hit = CRASH and i == 0 and x > 9
+            dd = dict(pose(x + noise(.03), .5 * math.sin(j / 7) + i * .08, noise(.2)), status="Driving" if j < 26 else "Settling", progress=i / 6,
+                      **{"goal x": b, "goal y": 0, "off by (in)": abs(x - b) + .2, "speed (in/s)": v, "slowing (g)": 2.4 if hit else max(0, was - v) / DT / 386, "limit: crash (g)": 1.3})
+            if hit:
+                yield dict(dd, status="STOPPED: The robot hit something")
+                raise Hit("The robot hit something, so it stopped itself. Speed 3 in/s, slowing 2.4 g. Move it clear and run this again.")
+            yield dd
+
+# ---------------------------------------------------------------------------------------------
+# The screens, in step with pedro/procedures/*.java
+# ---------------------------------------------------------------------------------------------
+def text(brief, more, pic): return f"{brief}\n---\n{more}\n---\n{pic}"
+def step(title, brief, more, pic, sim, stop=True): return {"type": "step", "title": title, "message": text(brief, more, pic), "sim": sim, "stop": stop}
+def inputs(name, desc, *fields): return {"type": "inputs", "inputs": {"name": name, "description": desc, "fields": list(fields)}}
+def num(n, v, kind="DOUBLE"): return {"id": n, "name": n, "type": kind, "defaultValue": v}
+def pick(n, v, *opts): return {"id": n, "name": n, "type": "ENUM", "defaultValue": v, "options": [{"name": a, "displayName": b} for a, b in opts]}
+def done(results, code=None): return {"type": "complete", "results": results, "resultCode": {"JAVA": code} if code else {}}
+WENT = (("CORRECT", "In / up (right)"), ("BACKWARDS", "Out / down (backwards)"), ("STILL", "Didn't move"))
+SPUN = (("FORWARD", "Forward"), ("BACKWARD", "Backward"), ("WRONG", "Wrong wheel / nothing"))
+TURN = (("CCW", "Left (counterclockwise from above)"), ("CW", "Right (clockwise)"), ("STILL", "Didn't move"))
+
+TUNERS = [
+    ("motors", "1. Drive motors", "Is each wheel plugged in right and turning the right way?", [
+        step("Spin each wheel", "Lift the robot so the wheels are off the floor. Each wheel spins by itself: front left, front right, back left, back right.",
+             "Set it on a box or a book. On the floor it would drag itself sideways. A wheel that uses a lot more amps than the others is rubbing on something.", "wheels", each_wheel),
+        inputs("Which way did they turn?", text("Pick what each wheel did.", "Forward means it would roll the robot toward the intake side.", "wheels"),
+               *[pick(n, "FORWARD", *SPUN) for n in ("Front left", "Front right", "Back left", "Back right")]),
+        done({"Front left": "PASS (0.8 A)", "Front right": "PASS (0.8 A)", "Back left": "PASS (0.9 A)", "Back right": "PASS (0.8 A)"}),
+    ]),
+    ("odom", "2. Odometry", "Does the robot know how far it moved? About 2 minutes.", [
+        step("Push it forward", "Push the robot forward (intake side first) about one tile, then let go. It finishes by itself.",
+             "It doesn't have to be exact or perfectly straight. This only checks which way the pod counts.", "push-forward", lambda: push(True)),
+        step("Push it left", "Push the robot to its own left about one tile, then let go. It finishes by itself.",
+             "It doesn't have to be exact or perfectly straight. This only checks which way the pod counts. Its left is your left if you sat on it facing the intake.", "push-left", lambda: push(False)),
+        step("It drives a little", "Give it 2 ft of space. It drives forward a bit, then left a bit.",
+             "This checks that the motors and the odometry agree on which way is which. If it hits something it stops itself.", "drive", drive_a_bit),
+        step("It spins 3 times", "Give it 2 ft of space. It spins in place, clockwise.",
+             "A spinning robot shouldn't change position. If the trail draws a circle, the pod offsets are off, and the size of the circle says by how much.", "spin", spin),
+        step("Out and back", "Put the robot in a corner or against tape and press Start. Push it all around, bring it back to the same spot, then press Stop.",
+             "Nothing to measure. The robot should think it's back at the ring. Whatever is left over is drift. Turn it and go sideways too; that's where drift shows up.", "return", out_and_back),
+        done({"Push forward": "PASS: read 24.1 in (one tile is 23.6)", "Push left": "PASS: read 24.1 in (one tile is 23.6)", "Motors agree": "PASS: forward 8.9 in, left 7.0 in",
+              "Turn direction": "PASS", "Pod offsets": "PASS: 0.10 in circle (under 0.5 is good)", "Out and back": "PASS: off by 0.6 in and 1.1 degrees after 18.4 ft"}),
+    ]),
+    ("intake", "3. Intake + transfer", "Finds the stall current, so it can tell when it's holding 4 pollen.", [
+        step("Run each roller", "Hands clear, no pollen. The intake runs, then the transfer.", "Half power, a second and a half each. Watch which way each one pulls.", "rollers", rollers_each),
+        inputs("Which way did they go?", text("The intake should pull in. The transfer should lift up.", "If one went backwards you'll get the exact line to change.", "rollers"),
+               pick("Intake", "CORRECT", *WENT), pick("Transfer", "CORRECT", *WENT)),
+        step("Run empty", "No pollen in the robot. Both rollers run for 2 seconds.", "This is the normal current while collecting. The other half of the answer comes from the next step.", "rollers", lambda: both("Running empty", 1.6, 1.3)),
+        step("Run full", "Load 4 pollen and block the top so they can't get out. The rollers push against them for 2 seconds.",
+             "The motors stall on purpose here, so the current jumps. Two seconds won't hurt them. Keep fingers out.", "rollers", lambda: both("Pushing against 4 pollen", 7.1, 5.2)),
+        step("Try it", "Empty the robot, keep the top blocked, then feed it pollen one at a time. It should stop itself at 4.",
+             "This is exactly what matches use. The dashed lines are the new limits; it stops when a motor stays over its line for 200 ms. Press Stop if it never does.", "rollers", try_it),
+        inputs("Did it stop at 4?", text("It called itself full after 6.6 s.", "Too early: raise Intake.STALL_MS so a pollen squeezing past doesn't count. Too late: run this again.", "rollers"),
+               pick("Stopped", "YES", ("YES", "Yes, at 4 pollen"), ("EARLY", "Too early"), ("LATE", "Too late or never"))),
+        done({"Intake direction": "PASS", "Transfer direction": "PASS", "Intake current": "1.6 A empty, 7.1 A full", "Transfer current": "1.3 A empty, 5.2 A full", "Stops at 4 pollen": "PASS"},
+             "// Subsystems/Intake.java\npublic static boolean WATCH_INTAKE = true;\npublic static boolean WATCH_TRANSFER = true;\npublic static double INTAKE_STALL_AMPS = 4.6;\n"
+             "public static double TRANSFER_STALL_AMPS = 3.4;\n// RobotContainer/Tuned.java, once it stops at 4\npublic static boolean INTAKE_FULL_STOP = true;"),
+    ]),
+    ("fly", "4. Flywheel", "Gets it to hold the right speed. About 2 minutes.", [
+        step("Spin it up", "Keep clear of the flywheel, nothing loaded. It spins at 30% for 3 seconds.", "Checks that the speed sensor reads, and reads the right way.", "flywheel", lambda: wheel_at(.3, 3, 0.0, "Spinning at 30%")),
+        step("7 speeds", "Nothing loaded. It goes from slow to fast in 7 steps, 42 seconds.",
+             "At each step it notes how much power that speed took. Those points should make a straight line, and the line tells the robot how much power any speed needs.", "flywheel", seven_speeds),
+        inputs("Test speed", text("What speed should it hold?", "Use one you really shoot at.", "flywheel"), num("Speed (rpm)", 3000, "INT")),
+        step("Hold 3000 rpm", "Nothing loaded. It should climb to the dashed line and stay there.",
+             "Past the line and back is overshoot. Never reaching it means too little power (kV). Bouncing around it means kP is too high.", "flywheel", hold_speed),
+        step("Shoot pollen", "It shoots! Point it somewhere safe and load pollen. The rollers feed once it's at speed. Press Stop when it's empty.",
+             "Each pollen slows the wheel a little. The dip and how long it takes to recover say how fast you can shoot. No pollen? Press Start, then Stop, to skip.", "flywheel", shots),
+        done({"Speed sensor": "PASS: 1148 rpm at 30% power", "Power fit": "PASS: all speeds within 0.8% power of the line", "Gets up to speed": "PASS: in 1.6 s",
+              "Holds speed": "PASS: average 3001 rpm, wobbles 38 rpm", "Pollen through it": "4 shots, dips 520 rpm, back in 0.29 s"},
+             "// Subsystems/Shooter.java\npublic static double kV = 0.0001690;\npublic static double kS = 0.1060;"),
+    ]),
+    ("turret", "5. Turret", "Centers it so forward is the middle of its range, then lines up the two servos.", [
+        step("Center the servos", "Take the big turret gear off first. Both servos go to the middle and hold. Put the gear on with the turret facing straight forward, then press Stop.",
+             "Middle is 175 of 350 degrees. Until this is done, forward sits far to one side and the turret runs out of travel. With the gear off, the servos can't fight each other.", "turret", lambda: turret(.5, .5, "Holding the center")),
+        step("Left servo", "Only the left servo moves, a little. Watch which way the turret turns, then press Stop.", "The right servo is limp. It goes back and forth so you can look twice.", "turret", lambda: turret(.5, .55, "")),
+        inputs("Left servo", text("Which way did the turret turn first?", "Looking down at it from above.", "turret"), pick("First it turned:", "CCW", *TURN)),
+        step("Right servo", "Now only the right servo. It must turn the same way. Then press Stop.", "The left servo is limp. If they turn opposite ways, together they'd fight and burn out.", "turret", lambda: turret(.5, .55, "")),
+        inputs("Right servo", text("Which way did the turret turn first?", "Looking down at it from above.", "turret"), pick("First it turned:", "CCW", *TURN)),
+        step("Line up the servos", "Both servos hold together while it finds the spot where they fight least. 10 seconds.",
+             "Buzzing on the way is normal. The graph is the current: it should dip to a low point, and that's the answer.", "turret", line_up),
+        step("Look at the center", "Both servos hold the center. Is the turret straight forward? Then press Stop.", "Small errors are normal, because gear teeth only fit every few degrees. The next screen trims it.", "turret", lambda: turret(.5, .5, "Holding the center")),
+        inputs("Straight forward?", text("How far off is it? 0 if it looks straight.", "Up to about 5 degrees is just gear teeth. More than that: move the gear over a tooth and run this again.", "turret"),
+               num("Degrees off", 0.0), pick("It points", "LEFT", ("LEFT", "left of forward"), ("RIGHT", "right of forward"))),
+        step("Slow sweep", "It turns 90 degrees each way. Watch the wires. Press Stop when you've seen both sides.", "Press Stop right away if a wire gets tight.", "turret", lambda: turret(.243, .757, "Sweeping")),
+        inputs("How was the sweep?", text("Did it turn freely both ways?", "Fix the wires before letting it aim by itself.", "turret"), pick("Sweep", "GOOD", ("GOOD", "Smooth, wires fine"), ("BAD", "Wires pulled or it hit something"))),
+        done({"Servos agree": "PASS: both turn left", "Line-up offset": "PASS: 0.003 (0.9 degrees)", "Center": "PASS: 0.500, so 170 degrees each way", "Sweep": "PASS"},
+             "// Subsystems/Turret.java\npublic static double centerPos = 0.500;\npublic static boolean invertDirection = false;\npublic static double rightOffsetPos = 0.0026;\npublic static double travelLimitDeg = 170;\n"
+             "// RobotContainer/Tuned.java: forward is the center now, not 0.85\npublic static double TURRET_LOCK_LEFT_POS = 0.500;"),
+    ]),
+    ("cam", "6. Camera", "Finds where the Limelight is mounted, so tags can fix odometry drift.", lambda job: [
+        step("Check the camera", "Point the robot at the tag. This just listens to the camera for 4 seconds.", "The Limelight takes about 20 seconds to boot after the robot turns on.", "camera", cam_check),
+        *({"MOUNT": [
+            inputs("Tag height", text("How high is the middle of the tag off the floor?", "The only thing to measure. Put it about as high as the camera, on a wall with 4 ft of clear floor.", "camera"), num("Tag height (in)", 12.0)),
+            step("Push it around", "Stand 3 to 4 ft from the tag. Slowly push the robot side to side and closer and farther, and turn it left and right. Keep the tag in view. It finishes by itself.",
+                 "Slow is good: it only counts looks when the robot is nearly still. Turning matters most, about 25 degrees each way.", "camera", cam_push),
+            done({"Connection": "PASS: 90 frames a second", "Fit": "PASS: within 0.31 in over 44 looks", "Camera is": "6.4 in in front of center, 0.3 in left, 11.2 in up", "Camera points": "0.8 degrees left, 18.9 up, rolled -0.4"},
+                 "// Subsystems/Vision.java\npublic static double CAMERA_FORWARD_IN = 6.42, CAMERA_LEFT_IN = 0.31, CAMERA_UP_IN = 11.18;\npublic static double CAMERA_YAW_DEG = 0.8, CAMERA_PITCH_DEG = 18.9, CAMERA_ROLL_DEG = -0.4;")],
+           "DRIFT": [
+            step("Drift test", "Hold still facing the tag for 2 seconds, push the robot all around, come back to face the tag, and hold still again. Repeat, then press Stop.",
+                 "The first look remembers where the tag is. Every look after that shows how far odometry has drifted, and fixes it. A jump in the trail is a fix.", "camera", cam_drift),
+            done({"Connection": "PASS: 90 frames a second", "Tag looks": "2 after the first", "Biggest drift it saw": "2.60 in", "Camera agrees": "CHECK: over 2 in. Slipping wheel, or the camera mount is off"})],
+           "CELLS": [
+            step("Look at the hives", "Put the robot where it shoots from, facing the hives. It looks for 5 seconds.", "The tags are under each cell. This finds out whether the camera sees the up cells or the down ones.", "camera", cells),
+            inputs("Which cells are up?", text("Look at the hives.", "Up = tipped up, opening high.", "camera"),
+                   pick("Red hive", "AUDIENCE", ("AUDIENCE", "Audience side"), ("FAR", "Far side")), pick("Blue hive", "FAR", ("AUDIENCE", "Audience side"), ("FAR", "Far side"))),
+            done({"Connection": "PASS: 90 frames a second", "Cells seen": "[RED_AUDIENCE, BLUE_FAR]", "Seen = up?": "PASS: only up cells. Vision.AIM_AT_UP_CELL can work"})]}[job]),
+    ]),
+    ("path", "7. Path following", "Teaches Pedro how fast it drives and brakes. Do this last, and again if the robot gets heavier.", [
+        inputs("How much room?", text("Clear floor in front of the robot and to its left. More is better.",
+               "It gets up to full speed, and coasts a couple of feet past the distance you type. Under 48 in, it may not reach top speed and the numbers come out low. If it hits something it stops itself.", "drive"), num("Distance (in)", 48.0)),
+        step("Full speed forward", "It drives 48 in forward at FULL speed, then coasts.", "Finds its top speed.", "drive", lambda: body([(1, 0, 0, .9, ""), (0, 0, 0, .8, "")]), False),
+        step("Full speed left", "It drives 48 in to its left at FULL speed, then coasts.", "Sideways is slower on mecanum wheels, so it gets its own number.", "drive-left", lambda: body([(0, 1, 0, 1, ""), (0, 0, 0, .8, "")]), False),
+        done({"maxAchievableForwardVelocity": "75.18740978308978", "maxAchievableStrafeVelocity": "59.26722020586541", "Note": "the real one has 8 more moves after this"}),
+    ]),
+    ("test", "8. Test drive", "Does it end up where it's told? Drives short paths by itself.", [
+        inputs("Pick a test", text("What should it drive?", "Start with the straight line. Curve needs the distance both forward and to the left.", "drive"),
+               pick("Test", "LINE", ("LINE", "Straight line"), ("TURN", "Line while turning around"), ("CURVE", "Curve"), ("HOLD", "Hold still (you shove it)")), num("Distance (tiles)", 1.0)),
+        step("Back and forth, 3 laps", "Clear 4 ft in front of it. It drives there and back 3 times.",
+             "The ring is where it should stop. A trail that misses the ring by more every lap is drift; one that overshoots and comes back is tuning. If it hits something it stops itself.", "drive", laps),
+        done({"Average miss": "0.38 in", "Worst miss": "PASS: 0.61 in (under 1 is good)"}),
+    ]),
+]
+CAM_JOB = inputs("What do you want to do?", text("Start with the first one.", "You need one printed AprilTag (36h11, 3.25 in) taped flat to a wall. The drift test uses the same tag.", "camera"),
+                 pick("Job", "MOUNT", ("MOUNT", "Find where the camera is mounted"), ("DRIFT", "Test fixing drift with a tag"), ("CELLS", "Which hive cells it sees (needs a field)")))
+
+# ---------------------------------------------------------------------------------------------
+# Setup page backend (Pedro's protocol)
+# ---------------------------------------------------------------------------------------------
+class Quit(Exception): pass
+_req = [0]
+
+def ask(c, screen):
+    """Shows a screen and waits for its answer."""
+    _req[0] += 1
+    ws_send(c, dict(screen, requestId=_req[0]))
+    m = ws_recv(c)
+    if m is None or m.get("type") == "abort":
+        raise Quit
+    if m.get("requestId") != _req[0]:
+        print("Page answered the wrong screen:", m, flush=True)
+    return m
+
+def run_step(c, s):
+    ask(c, {"type": "confirm", "title": s["title"], "message": s["message"]})
+    _req[0] += 1
+    ws_send(c, {"type": "opModeRunning", "requestId": _req[0], "name": s["title"], "canStop": s["stop"]})
+    STATUS.update(activeOpMode=s["title"], activeOpModeStatus="RUNNING")
+    try:
+        for data in s["sim"]():
+            broadcast(data)
+            if select.select([c], [], [], DT)[0]:
+                m = ws_recv(c)
+                if m is None or m.get("type") == "abort":
+                    raise Quit
+                if m.get("type") == "stopOpMode" and s["stop"]:
+                    return
+    finally:
+        STATUS.update(activeOpMode="$Stop$Robot$", activeOpModeStatus="STOPPED")
+
 def tuner_session(c):
     msg = ws_recv(c)
     tuner = next((t for t in TUNERS if t[0] == msg.get("id")), None)
@@ -256,283 +433,81 @@ def tuner_session(c):
         ws_send(c, {"type": "error", "message": "Unknown tuner"})
         return
     ws_send(c, {"type": "init", "name": tuner[1]})
-    for i, screen in enumerate(tuner[3]):
-        s = dict(screen, requestId=i + 1)
-        ws_send(c, s)
-        if s["type"] == "complete":
-            break
-        if s["type"] == "opModeRunning" and not s["canStop"]:
-            time.sleep(2.5)  # a step that ends by itself
-            continue
-        reply = ws_recv(c)
-        if reply is None or reply.get("type") == "abort":
-            return
-    while ws_recv(c) is not None:
+    screens = tuner[3]
+    try:
+        if callable(screens):
+            screens = screens(ask(c, CAM_JOB)["values"]["Job"])
+        for s in screens:
+            if s["type"] == "step":
+                run_step(c, s)
+            elif s["type"] == "complete":
+                ws_send(c, s)
+            else:
+                values = ask(c, s)["values"]
+                print("Form", s["inputs"]["name"], values, flush=True)
+        while ws_recv(c) is not None:
+            pass
+    except Hit as e:
+        ws_send(c, {"type": "error", "message": str(e)})
+        while ws_recv(c) is not None:
+            pass
+    except Quit:
         pass
 
-class TunerHttp(http.server.SimpleHTTPRequestHandler):
-    def __init__(self, *a, **k): super().__init__(*a, directory=TUNER_PAGE, **k)
+class SetupHttp(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k): super().__init__(*a, directory=SETUP_PAGE, **k)
     def log_message(self, *a): pass
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
     def do_GET(self):
         if self.path.startswith("/api/tuners"):
-            body = json.dumps([{"id": i, "name": n, "description": d} for i, n, d, _ in TUNERS]).encode()
+            # the robot's list isn't in order either
+            body = json.dumps([{"id": i, "name": n, "description": d} for i, n, d, _ in sorted(TUNERS)]).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(body)
             return
-        if not os.path.isfile(os.path.join(TUNER_PAGE, self.path.split("?")[0].lstrip("/"))):
-            self.path = "/index.html"  # page routes like /tuner/odom
         super().do_GET()
 
 # ---------------------------------------------------------------------------------------------
-# FTC Dashboard backend: the field check, drawn the way Utility/DashboardField.java draws it
-# (VIEW = DRIVER, red alliance, so no rotation).
+# FTC Dashboard backend
 # ---------------------------------------------------------------------------------------------
-CENTER = SIZE / 2
-def p(x, y): return x - CENTER, y - CENTER
+STATUS = {"enabled": True, "available": True, "activeOpMode": "$Stop$Robot$", "activeOpModeStatus": "STOPPED",
+          "warningMessage": "PREVIEW: pretend robot", "errorMessage": "", "batteryVoltage": 12.8}
+CLIENTS = []
 
-def line(ops, a, b):
-    (x1, y1), (x2, y2) = p(*a), p(*b)
-    ops.append({"type": "polyline", "xPoints": [x1, x2], "yPoints": [y1, y2]})
-
-def circle(ops, x, y, r, stroke=True):
-    cx, cy = p(x, y)
-    ops.append({"type": "circle", "x": cx, "y": cy, "radius": r, "stroke": stroke})
-
-def background(ops):
-    ops += [{"type": "stroke", "color": "#555555"}, {"type": "strokeWidth", "width": 1}]
-    for i in range(1, 6):
-        line(ops, (i * TILE, 0), (i * TILE, SIZE))
-        line(ops, (0, i * TILE), (SIZE, i * TILE))
-    ops.append({"type": "stroke", "color": "#888888"})
-    xs, ys = zip(*[p(0, 0), p(SIZE, 0), p(SIZE, SIZE), p(0, SIZE)])
-    ops.append({"type": "polygon", "xPoints": list(xs), "yPoints": list(ys), "stroke": True})
-    for x, color in ((CENTER - 12.75, "#ff4444"), (CENTER + 12.75, "#4488ff")):  # hives, Field.RED/BLUE_HIVE_X
-        ops += [{"type": "stroke", "color": color}, {"type": "strokeWidth", "width": 2}]
-        line(ops, (x, CENTER - 15.44), (x, CENTER + 15.44))
-        ops.append({"type": "strokeWidth", "width": 1})
-        circle(ops, x, CENTER - 15.44, 3)
-        circle(ops, x, CENTER + 15.44, 3)
-
-# The push: red audience corner -> out around the flower -> red far corner, slight odometry error.
-START, END = (9.0, 9.0), (9.0, SIZE - 9.0)
-PATH = [START, (9, 30), (24, 40), (24, 56), (9, 66), END]
-def robot_at(t):
-    """t from 0 to 1 along the path; odometry drifts to (9.4, 131.6, 0.8 deg) at the end.
-    The heading swings up to 90 deg mid-path (so turning shows) and is back to straight at the end."""
-    segs = [math.dist(a, b) for a, b in zip(PATH, PATH[1:])]
-    d = t * sum(segs)
-    for (a, b), L in zip(zip(PATH, PATH[1:]), segs):
-        if d <= L:
-            k = d / L
-            x, y = a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k
-            break
-        d -= L
-    else:
-        x, y = END
-    return x + 0.4 * t, y - 0.9 * t, math.radians(0.8 * t + 90 * math.sin(math.pi * t) ** 2)
-
-def dash_packet(x, y, h):
-    ops = []
-    background(ops)
-    ops += [{"type": "stroke", "color": "#00C853"}, {"type": "strokeWidth", "width": 2}]
-    circle(ops, *END, 3)
-    ops += [{"type": "stroke", "color": "#3F51B5"}, {"type": "strokeWidth", "width": 2}]
-    circle(ops, x, y, 9)
-    line(ops, (x, y), (x + math.cos(h) * 9, y + math.sin(h) * 9))
-    return {"timestamp": int(time.time() * 1000),
-            "data": {"x": round(x, 2), "y": round(y, 2), "heading deg": round(math.degrees(h), 2),
-                     "off by in": round(math.dist((x, y), END), 2), "PREVIEW": "pretend robot, not real data"},
-            "log": [], "field": {"ops": []}, "fieldOverlay": {"ops": ops}}
+def broadcast(data):
+    packet = {"timestamp": int(time.time() * 1000), "data": {k: str(v) for k, v in data.items()}, "log": [], "field": {"ops": []}, "fieldOverlay": {"ops": []}}
+    for c, lock in list(CLIENTS):
+        try:
+            ws_send(c, {"type": "RECEIVE_TELEMETRY", "telemetry": [packet]}, lock)
+        except OSError:
+            pass
 
 def dash_session(c):
-    lock = threading.Lock()
-    status = {"enabled": True, "available": True, "activeOpMode": "Field position", "activeOpModeStatus": "RUNNING",
-              "warningMessage": "PREVIEW: pretend robot", "errorMessage": "", "batteryVoltage": 12.8}
-    ws_send(c, {"type": "RECEIVE_OP_MODE_LIST", "opModeInfoList": [{"name": "Field position", "group": "Pedro Tuning"}]}, lock)
-    ws_send(c, {"type": "RECEIVE_ROBOT_STATUS", "status": status}, lock)
-    alive = [True]
-    def telemetry():
-        t0 = time.time()
-        while alive[0]:
-            t = ((time.time() - t0) % 12) / 9  # 9 s push, 3 s parked at the end
-            ws_send(c, {"type": "RECEIVE_TELEMETRY", "telemetry": [dash_packet(*robot_at(min(t, 1)))]}, lock)
-            time.sleep(0.05)
-    threading.Thread(target=telemetry, daemon=True).start()
+    me = (c, threading.Lock())
+    ws_send(c, {"type": "RECEIVE_OP_MODE_LIST", "opModeInfoList": []}, me[1])
+    ws_send(c, {"type": "RECEIVE_ROBOT_STATUS", "status": STATUS}, me[1])
+    CLIENTS.append(me)
     try:
         while True:
             m = ws_recv(c)
             if m is None:
                 break
             if m.get("type") == "GET_ROBOT_STATUS":
-                ws_send(c, {"type": "RECEIVE_ROBOT_STATUS", "status": status}, lock)
+                ws_send(c, {"type": "RECEIVE_ROBOT_STATUS", "status": STATUS}, me[1])
     finally:
-        alive[0] = False
+        CLIENTS.remove(me)
 
 class DashHttp(http.server.SimpleHTTPRequestHandler):
-    def __init__(self, *a, **k): super().__init__(*a, directory=os.path.dirname(DASH_PAGE), **k)
+    def __init__(self, *a, **k): super().__init__(*a, directory=CACHE, **k)
     def log_message(self, *a): pass
     def do_GET(self):
         if self.path.rstrip("/") in ("", "/dash"):
             self.path = "/dash/index.html"
         super().do_GET()
-
-# ---------------------------------------------------------------------------------------------
-# ---------------------------------------------------------------------------------------------
-# Panels backend (192.168.43.1:8001 on the robot): the same field check, drawn the way
-# Utility/PanelsDraw.java draws it (positions x 144/141.5 onto Panels' 144 in BioBuzz picture,
-# red drivers' view).
-# ---------------------------------------------------------------------------------------------
-PANELS_WEB = os.path.join(PANELS, "web")
-PLUGIN_IDS = sorted(d for d in os.listdir(os.path.join(PANELS_WEB, "plugins"))) if os.path.isdir(os.path.join(PANELS_WEB, "plugins")) else []
-PLUGIN_CONFIG = {"com.bylazar.telemetry": {"telemetryUpdateInterval": 75}, "com.bylazar.lights": {"lightsUpdateInterval": 100},
-                 "com.bylazar.battery": {"test": "test"}}
-BG_ID = str(uuid.uuid4())
-K = 144.0 / SIZE
-
-def plugin_file(pid, name):
-    with open(os.path.join(PANELS_WEB, "plugins", pid, name), "rb") as f:
-        return f.read()
-
-def plugins_response():
-    plugins = []
-    for pid in PLUGIN_IDS:
-        details = json.loads(plugin_file(pid, "config.json"))
-        config = dict({"isDev": False, "isEnabled": True}, **PLUGIN_CONFIG.get(pid, {}))
-        plugins.append({"config": config, "details": details})
-    return json.dumps({"messageID": "pluginsDetails", "pluginID": "core", "data": {"plugins": plugins, "skippedPlugins": []}})
-
-PLUGINS_JSON = plugins_response()
-
-# Our team look, straight from the repo so edits show on reload (same as TeamCode/build.gradle
-# does for the robot: Panels' page plus our stylesheet and script).
-TEAM_WEB = os.path.join(os.path.dirname(os.path.dirname(HERE)), "TeamCode", "src", "main", "assets", "web")
-
-def panels_index():
-    with open(os.path.join(PANELS_WEB, "index.html"), encoding="utf-8") as f:
-        html = f.read()
-    return html.replace("</head>", '<link rel="stylesheet" href="/team/theme.css" />\n'
-                        '    <script src="/team/theme.js"></script>\n'
-                        '    <script src="/team/layouts.js"></script>\n  </head>').encode()
-
-class PanelsHttp(http.server.SimpleHTTPRequestHandler):
-    def __init__(self, *a, **k): super().__init__(*a, directory=PANELS_WEB, **k)
-    def log_message(self, *a): pass
-    def end_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        super().end_headers()
-    def reply(self, body, ctype, gzip=False):
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
-        if gzip:
-            self.send_header("Content-Encoding", "gzip")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-    def do_GET(self):
-        uri = self.path.split("?")[0].strip("/")
-        if uri == "api/plugins":
-            return self.reply(PLUGINS_JSON.encode(), "text/html")
-        if uri == "api/sha256":
-            return self.reply(hashlib.sha256(PLUGINS_JSON.encode()).hexdigest().encode(), "text/html")
-        if uri == "api/shas":
-            return self.reply(json.dumps({p: hashlib.sha256(plugin_file(p, "svelte.js")).hexdigest() for p in PLUGIN_IDS}).encode(), "application/json")
-        for pid in PLUGIN_IDS:
-            if uri == "api/svelte/" + pid:
-                return self.reply(plugin_file(pid, "svelte.js"), "application/javascript", gzip=True)  # stored gzipped
-            if uri == "api/svelte/" + pid + "/sha256":
-                return self.reply(hashlib.sha256(plugin_file(pid, "svelte.js")).hexdigest().encode(), "text/plain")
-            if uri == "api/configs/" + pid:
-                return self.reply(plugin_file(pid, "config.json"), "application/json")
-        if uri.startswith("team/"):
-            path = os.path.join(TEAM_WEB, *uri.split("/"))
-            if os.path.isfile(path):
-                with open(path, "rb") as f:
-                    body = f.read()
-                kind = {"css": "text/css", "js": "application/javascript", "svg": "image/svg+xml",
-                        "png": "image/png"}.get(uri.rsplit(".", 1)[-1], "application/octet-stream")
-                return self.reply(body, kind)
-        # Like the robot: anything that isn't a file gets the page (routes such as
-        # /docs/com.bylazar.docs have dots in them, so don't go by the name).
-        if uri in ("", "index.html") or not os.path.isfile(os.path.join(PANELS_WEB, *uri.split("/"))):
-            return self.reply(panels_index(), "text/html")
-        super().do_GET()
-
-# The robot pictures PanelsDraw uses (TeamCode/src/main/assets/team/robot, made by
-# tools/robot-sprites/make_sprites.py): one per STEP degrees, SIZE inches square, centered on the pose.
-SPRITE_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), "TeamCode", "src", "main", "assets", "team", "robot")
-
-def load_sprites():
-    try:
-        with open(os.path.join(SPRITE_DIR, "sprites.txt"), encoding="utf-8") as f:
-            cfg = dict(line.strip().split("=") for line in f if "=" in line)
-        step, size = int(cfg["step_deg"]), float(cfg["size_in"])
-        ids = []
-        for deg in range(0, 360, step):
-            with open(os.path.join(SPRITE_DIR, "robot_%03d.png" % deg), "rb") as f:
-                ids.append((str(uuid.uuid4()), base64.b64encode(f.read()).decode()))
-        return step, size, ids
-    except (OSError, KeyError, ValueError):
-        return None
-
-SPRITES = load_sprites()
-
-def panels_canvas(x, y, h):
-    style = lambda fill, line, w: {"fill": fill, "outlineFill": line, "outlineWidth": w}
-    items = [{"type": "CIRCLE", "x": END[0] * K, "y": END[1] * K, "r": 3 * K, "style": style("transparent", "#00C853", 0.8)}]
-    if SPRITES:
-        step, size, ids = SPRITES
-        i = round((math.degrees(h) % 360) / step) % len(ids)
-        items.append({"type": "IMAGE", "x": (x - size / 2) * K, "y": (y - size / 2) * K, "w": size * K, "h": size * K,
-                      "id": ids[i][0]})
-    else:
-        r = 9.0
-        items += [
-            {"type": "CIRCLE", "x": x * K, "y": y * K, "r": r * K, "style": style("transparent", "#3F51B5", 0.8)},
-            {"type": "LINE", "x1": x * K, "y1": y * K, "x2": (x + math.cos(h) * r) * K, "y2": (y + math.sin(h) * r) * K,
-             "style": style("transparent", "#3F51B5", 0.8)},
-        ]
-    preset = {"name": "BioBuzz 141.5", "offsetX": -72.0, "offsetY": -72.0, "rotation": "DEG_0",
-              "flipX": False, "flipY": True, "reverseXY": False}
-    return {"preset": preset, "items": items, "bgID": BG_ID}
-
-def panels_session(c):
-    lock = threading.Lock()
-    send = lambda pid, mid, data: ws_send(c, {"pluginID": pid, "messageID": mid, "data": data}, lock)
-    with open(os.path.join(PANELS, "biobuzz-dark.png"), "rb") as f:
-        bg = base64.b64encode(f.read()).decode()
-    presets = [{"name": n, "offsetX": ox, "offsetY": oy, "rotation": rot, "flipX": False, "flipY": fy, "reverseXY": rev}
-               for n, ox, oy, rot, fy, rev in (("Panels", 0, 0, "DEG_0", False, True), ("Pedro Pathing", -72, -72, "DEG_90", True, False))]
-    op = {"name": "Field position", "group": "Pedro Tuning", "flavour": "TELEOP", "source": "ANDROID_STUDIO",
-          "defaultGroup": "$$$$$$$", "autoTransition": ""}
-    images = {BG_ID: bg}
-    if SPRITES:
-        images.update(dict(SPRITES[2]))
-    send("com.bylazar.field", "canvasImages", images)
-    send("com.bylazar.field", "canvasPresets", presets)
-    send("com.bylazar.opmodecontrol", "opModesList", {"opModes": [op]})
-    send("com.bylazar.opmodecontrol", "activeOpMode", {"opMode": op, "status": "RUNNING", "startTimestamp": int(time.time() * 1000)})
-    alive = [True]
-    def loop():
-        t0, last_clock = time.time(), 0
-        while alive[0]:
-            t = ((time.time() - t0) % 12) / 9
-            x, y, h = robot_at(min(t, 1))
-            send("com.bylazar.field", "canvasPacket", panels_canvas(x, y, h))
-            send("com.bylazar.telemetry", "telemetryPacket",
-                 [f"x: {x:.1f}", f"y: {y:.1f}", f"heading deg: {math.degrees(h):.1f}",
-                  f"off by in: {math.dist((x, y), END):.1f}", "PREVIEW: pretend robot, not real data"])
-            if time.time() - last_clock >= 1:
-                send("core", "time", {"time": time.strftime("%H:%M:%S")})
-                last_clock = time.time()
-            time.sleep(0.1)
-    threading.Thread(target=loop, daemon=True).start()
-    try:
-        while ws_recv(c) is not None:
-            pass
-    finally:
-        alive[0] = False
 
 def http_server(port, handler):
     socketserver.ThreadingTCPServer.allow_reuse_address = True
@@ -540,14 +515,13 @@ def http_server(port, handler):
     socketserver.ThreadingTCPServer(("127.0.0.1", port), handler).serve_forever()
 
 if __name__ == "__main__":
+    unpack_dash()
     for target, args in ((ws_server, (12649, tuner_session)), (ws_server, (8000, dash_session)),
-                         (http_server, (8080, DashHttp)), (http_server, (10158, TunerHttp)),
-                         (ws_server, (8002, panels_session)), (http_server, (8001, PanelsHttp))):
+                         (http_server, (8080, DashHttp)), (http_server, (10158, SetupHttp))):
         threading.Thread(target=target, args=args, daemon=True).start()
-    print("Pretend robot running (Ctrl+C to stop):", flush=True)
-    print("  Pedro tuner page:  http://127.0.0.1:10158")
-    print("  FTC Dashboard:     http://127.0.0.1:8080/dash")
-    print("  Panels:            http://127.0.0.1:8001", flush=True)
+    print("Pretend robot running" + (", and it will crash into something" if CRASH else "") + " (Ctrl+C to stop):")
+    print("  Setup page:     http://127.0.0.1:10158")
+    print("  FTC Dashboard:  http://127.0.0.1:8080/dash", flush=True)
     try:
         while True:
             time.sleep(1)

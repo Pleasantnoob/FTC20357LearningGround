@@ -38,7 +38,8 @@ Code homes: hardware names and directions in `TeamCode/.../RobotMap.java`, field
 | Hood / gate | `hood_servo`, `gate_servo` | |
 | Flower ramp | `left_matchLoader_servo`, `right_matchLoader_servo` | |
 | Odometry | `pinpoint` (goBILDA Pinpoint) | I2C |
-| Camera | `limelight` (Limelight 3A) | USB |
+| Camera | `limelight` (Limelight 3A) | USB. **Not in the hub's config yet** (2026-12-23) |
+| Lights (goBILDA RGB indicators, optional) | `full_light` = holding 4 pollen, `ready_light` = flywheel at speed | any servo port, added as a plain **Servo**. Not on the robot yet; the code runs without them |
 
 Fill in the port column as things get wired. The names live in `RobotMap.java`.
 
@@ -54,19 +55,19 @@ Fill in the port column as things get wired. The names live in `RobotMap.java`.
 
 ## Setup order (do them in order; each needs the ones before it)
 
-Tools: the **Pedro tuner page** `192.168.43.1:10158`: a web page the robot serves, separate from FTC Dashboard. Open it in a browser with the laptop on the robot's Wi-Fi. Pick a step, follow the instructions, press start and stop on the page, and answer the questions. Each step ends with PASS / FAIL lines and a code box to copy into the code. Live numbers also show on the Driver Station while a step runs. FTC Dashboard is `192.168.43.1:8080/dash`; Panels (same field drawing, on the BioBuzz field picture) is `192.168.43.1:8001`. To see the steps without the robot: `python tools/preview/preview.py` (see `tools/preview/README.md`).
+Everything is on the **setup page**, `192.168.43.1:10158`: laptop on the robot's Wi-Fi, open it in a browser, go top to bottom. No Driver Hub or controller needed. Each step says what to do, shows live graphs and a trail of where the robot went, and ends with what's good, what to check, and code to copy. The STOP button or the space bar stops any step. FTC Dashboard is `192.168.43.1:8080/dash`. To try it without the robot: `python tools/preview/preview.py`.
 
 | # | Step | Where | Status |
 |---|---|---|---|
-| 0 | Config names match the table above | Driver Station | |
-| 1 | Drive motor directions | Tuner page: **Mecanum Tuner** | done 2026-12-10 (old drive) |
-| 2 | Odometry: pod directions, distance, motors agree, heading sign, pod offsets, **field position** (start in one corner of the alliance wall, push it along the wall into the other corner, compare to where it really is; run it once for red and once for blue) | Tuner page: **1. Odometry setup** | done 2026-12-22 except field position |
-| 3 | Field check while driving: drive around in MainDrive, the dashboard robot should match the real one | MainDrive + dashboard | |
-| 4 | Intake, then transfer: each alone (directions), then together (current when empty and when full) | Tuner page: **2. Intake + transfer setup** | |
-| 5 | Turret: each servo alone (direction), center (middle of range = facing forward), right-servo offset, both together (no fighting), range | Tuner page: **3. Turret setup** | |
-| 6 | Shooter: direction, RPM sign, kS / kV / kP | ShooterTuner (B = kS / kV auto-fit) | redo after the 2026-12-18 under-shooter rebuild |
-| 7 | Limelight: pipeline, connection, which cells it sees from the shooting spot, camera mount | Tuner page: **4. Limelight setup** | |
-| 8 | Foresight (Pedro speed / braking). **Changes with weight**, so last | Tuner page: **Foresight Tuner** | redo when weight is close to final |
+| 0 | Config names match the table above | Driver Station or `192.168.43.1:8080` | |
+| 1 | Drive motors: each wheel, wheels off the floor | Setup page 1 | done 2026-12-10 (old drive) |
+| 2 | Odometry: push 1 tile forward, 1 tile left, then it checks the rest itself; out-and-back drift check | Setup page 2 | done 2026-12-22 (out-and-back is new, not run) |
+| 3 | Intake + transfer: directions, stall current, stops at 4 | Setup page 3 | |
+| 4 | Flywheel: direction, kS / kV, holds speed, recovery between shots | Setup page 4 (or ShooterTuner with a controller) | kS / kV done 2026-12-18 |
+| 5 | Turret: gear off, center the servos, gear on facing forward, line up the servos, sweep. Program the Axons first: [AXON.md](AXON.md) | Setup page 5 | |
+| 6 | Camera: where it's mounted (one tag on a wall), drift test, which hive cells it sees | Setup page 6 | |
+| 7 | Path following (Pedro speed / braking). **Changes with weight**, so last | Setup page 7 | redo when weight is close to final |
+| 8 | Test drive | Setup page 8 | |
 
 Odometry (step 2) depends only on where the pods are mounted, not on weight. Redo it only if a pod is moved.
 
@@ -78,7 +79,7 @@ Odometry (step 2) depends only on where the pods are mounted, not on weight. Red
 | Foresight | `pedro/Constants.java` | old robot weight (2026-12-12) |
 | Flywheel kS / kV / kP | `Subsystems/Shooter.java` | kS / kV for the under shooter 2026-12-18 (0.106 / 0.000169, auto-fit); kP needs real shots |
 | Match loader | `MatchLoader.java` | left 0.58 / 0.82, right 0.05 / 0.30 (stowed / deployed) |
-| Turret center / range | `Subsystems/Turret.java` | not tuned |
+| Turret center / range | `Subsystems/Turret.java`, `Tuned.TURRET_LOCK_LEFT_POS` | not tuned. Forward sits at 0.85 until the gear is moved so forward = 0.5 |
 | Hood / gate | `TurretHood.java`, `TurretGate.java` | not tuned |
 
 ---
@@ -93,7 +94,7 @@ trusting one of these, **check it on the robot** with the step listed.
    TeleOp looked mirrored left/right and it was switched to REVERSED with the offset sign flipped.
    The drivers said that looked better, but it was never confirmed with a measured push.
    **Confirmed 2026-12-22:** pushing left raised y, so REVERSED with offset −5.185 is right.
-   *Check:* Odometry setup step 2 (push left two tiles, y must go up).
+   *Check:* setup page 2, "Push it left" (y must go up).
 2. **"Left" means the robot's left**, not the driver's. A blue driver faces the other way, so their left is the field's right.
 3. **Field-centric depends on alliance:** red drivers look along +x (heading 0), blue along −x (180). It's in `Drivetrain.RED/BLUE_DRIVER_HEADING_DEG`.
 4. **The dashboard field picture can be drawn rotated.** It doesn't mean the pose is wrong. `DashboardField.VIEW` = DRIVER turns the picture to match each alliance's view; PEDRO shows the visualizer frame.
@@ -109,15 +110,21 @@ trusting one of these, **check it on the robot** with the step listed.
 14. **Turret servos: same direction, Axon loss-of-signal = Release.** Reversing one, or Hold, makes them fight.
 15. **Shooter encoder reads backwards** (`Shooter.ENCODER_REVERSED = true`). When the shooter was rebuilt to shoot from under the wheel (2026-12-18), `SHOOTER_DIR` flipped to FORWARD; setDirection flips the encoder with it, so this stays true. *Check:* ShooterTuner with RAW_POWER 0.3: wheel spins the shooting way and rpm reads positive.
 
-16. **Turret + degrees = counterclockwise (left).** Whether "servo position up" turns it left or right depends on how the servos are mounted; `Turret.invertDirection` fixes it. *Check:* Turret setup steps 1-2.
-17. **Does the Limelight see the UP cells' tags or the DOWN cells'?** The tags are under the cells facing down, so it depends on camera height and angle. `Vision` assumes seen = up. *Check:* Limelight setup step 3, from the shooting spot.
+16. **Turret + degrees = counterclockwise (left).** Whether "servo position up" turns it left or right depends on how the servos are mounted; `Turret.invertDirection` fixes it. *Check:* setup page 5, "Left servo".
+17. **Does the Limelight see the UP cells' tags or the DOWN cells'?** The tags are under the cells facing down, so it depends on camera height and angle. `Vision` assumes seen = up. *Check:* setup page 6, "Which hive cells it sees", from the shooting spot.
 18. **Far-from-audience cells are the high-y ones** (`Vision.FAR_CELL_IS_HIGH_Y = true`). This follows from our frame (audience along y = 0) and the manual's tag list, so it isn't a guess anymore.
-19. **Panels' field is 144 in, ours is 141.5.** Panels' built-in Pedro preset just shifts by 72, so things near the walls land up to 1.25 in off. `PanelsDraw` scales every position by 144 / 141.5 instead and uses its own preset. Checked on the laptop preview that the BioBuzz picture's hives and cells line up with `Field.java` (red hive lower, at x 58). *Check:* field check step on the robot: the robot circle should touch the picture's walls in the corners.
-20. **Only one Limelight relay.** FTC Dashboard and Panels' `limelightproxy` plugin both forward the Limelight's ports (5800/5801/5805/5807). With both in the app, the robot app crash-loops whenever the Limelight is plugged in (Control Hub light blinks blue, log says `BindException: Address already in use`). Panels' one is excluded in `build.dependencies.gradle`. *Check:* after adding or updating a Panels plugin, boot with the Limelight plugged in.
+19. **The turret's forward isn't the middle of its range yet.** It sits at 0.85 (about 297 of 350 degrees), so it can turn a lot one way and barely the other. The fix is mechanical: servos to 0.5, gear back on facing forward. Then set `Tuned.TURRET_LOCK_LEFT_POS` to 0.5 (setup page 5 does the steps and prints the line). *Check:* the slow sweep reaches the same angle both ways.
+20. **Only one Limelight relay.** FTC Dashboard forwards the Limelight's ports (5800/5801/5805/5807). A second one in the app crash-loops the hub whenever the Limelight is plugged in (Control Hub light blinks blue, log says `BindException: Address already in use`). Panels had one; Panels was removed 2026-12-23. *Check:* if a new dashboard library goes in, boot with the Limelight plugged in.
 21. **Nothing but real libraries in the hub's OnBot External Libraries** (`/sdcard/FIRST/ExternalLibraries`). Sloth tries to load every jar there, and a 2023 `gradle_wrapper.jar` crashed the app at the first OpMode init (`ClassNotFoundException: gradle_wrapper.jar`). It was moved to `/sdcard/FIRST/old_ExternalLibraries` on 2026-12-18.
 
 22. **A spin that counts turns with the Pinpoint never ends if the Pinpoint is dead.** The Odometry setup spin now has a Stop button, gives up if the heading stops changing for 1 s, and has a time limit. Pushes that read under 3 in say "pod not reading" instead of "flip the direction". Do the same in any new step that drives until a sensor says stop.
 
 23. **Pressing Stop makes the last Pinpoint read come back as 0, 0, 0.** Until 2026-12-22 every hand push on the tuner page was thrown away: Odometry setup said "0.0 in", and Pedro's Pinpoint Tuner always answered FORWARD for both pods whatever way they turned (probably why the 2026-12-12 strafe direction came out wrong). Steps now keep the last real pose. In a new step, check `isStopRequested()` after `update()` before using the pose.
+
+24. **Crash stop: numbers are from a simulation, not the robot.** The setup page's driving steps stop if the robot slows harder than 1.3 g, suddenly loses half its speed, or pushes without moving for 0.5 s (`CrashGuard`, "Crash stop" in FTC Dashboard). Normal hard braking peaks around 1.1 g in the simulation, so it's close. It only guards the setup page, **not matches**. *Check:* watch the "How hard it's slowing down" graph in a test drive; if it stops with nothing hit, raise `MAX_DECEL_G` a little. Still test with clear space.
+
+25. **Camera drift fix is off** (`Vision.FIX_DRIFT = false`). It remembers where a tag was while odometry was fresh, and corrects x / y when it sees that tag again. It needs the camera mount from setup page 6 first, and a hive tag moves when the hive tips (a tag at a different height counts as a different tag). *Check:* the drift test on setup page 6 agrees within 2 in, then turn it on.
+
+26. **The indicator lights can't make pink.** They only do rainbow colors, red to violet, plus white. Violet (0.722) is the closest. They need the servo port's full 500 to 2500 µs range (the default).
 
 Add to this list whenever something turns out backwards.

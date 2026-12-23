@@ -4,6 +4,7 @@ import com.pedropathing.tuning.autotune.DisplayName;
 import com.pedropathing.tuning.autotune.Inputs;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
@@ -11,136 +12,198 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import java.util.Locale;
 
 import teamcode.RobotMap;
+import teamcode.Subsystems.Intake;
 
 /**
- * Step-by-step intake + transfer setup on the Pedro tuner page.
- *   1. Intake alone: runs "+power" (should pull balls IN). You say which way it went.
- *   2. Transfer alone: runs "+power" (should move balls UP toward the shooter).
- *   3. Both together, empty: free-running current (the baseline).
- *   4. Both together, jammed full: peak current -> the stall limits for "intake is full".
- * Directions use RobotMap.INTAKE_DIR / TRANSFER_DIR as they are in the code right now.
+ * Intake + transfer: directions, then the stall amps that mean "4 pollen, full".
+ *   1. Each roller alone. You say which way it went.
+ *   2. Both, empty: the normal current.
+ *   3. Both, full: the stalled current. The limit goes between the two.
+ *   4. Try it: load pollen and it should stop by itself at 4.
+ * The new limits are used right away (until the robot restarts), so 4 tests them for real.
  */
 public class IntakeSetup extends SetupProcedure {
     enum Went {
-        @DisplayName("Pulled IN / moved UP (correct)") CORRECT,
-        @DisplayName("Pushed OUT / moved DOWN (backwards)") BACKWARDS,
+        @DisplayName("In / up (right)") CORRECT,
+        @DisplayName("Out / down (backwards)") BACKWARDS,
         @DisplayName("Didn't move") STILL
     }
 
+    enum Stopped {
+        @DisplayName("Yes, at 4 pollen") YES,
+        @DisplayName("Too early") EARLY,
+        @DisplayName("Too late or never") LATE
+    }
+
     public IntakeSetup() {
-        super("2. Intake + transfer setup", "Checks intake and transfer directions, then measures current for full detection.");
+        super("3. Intake + transfer", "Finds the stall current, so it can tell when it's holding 4 pollen.");
     }
 
     @Override
-    public void run() throws InterruptedException {
-        confirmation("Before you start", "Hands clear of the rollers. No balls in the robot for steps 1 to 3.");
-
-        Inputs pw = inputs("Test power", "Power and time for each test run.");
-        Inputs.Field<Double> power = pw.d("Power (0 to 1)").withDefault(0.5);
-        Inputs.Field<Double> seconds = pw.d("Seconds").withDefault(1.5);
-        awaitInputs(pw);
-
-        // 1. intake
-        double[] intake = step(new MotorRun("Intake alone", "Runs the intake. Watch which way it spins.",
-                power.get(), 0, seconds.get()));
-        Went intakeWent = ask("Intake", "Which way did the intake go?");
-        result("1 intake", verdict(intakeWent, "INTAKE_DIR", RobotMap.INTAKE_DIR));
-        result("1 intake current", amps(intake[0]) + " at power " + power.get());
-
-        // 2. transfer
-        double[] transfer = step(new MotorRun("Transfer alone", "Runs the transfer. Watch which way it moves.",
-                0, power.get(), seconds.get()));
-        Went transferWent = ask("Transfer", "Which way did the transfer go?");
-        result("2 transfer", verdict(transferWent, "TRANSFER_DIR", RobotMap.TRANSFER_DIR));
-        result("2 transfer current", amps(transfer[1]) + " at power " + power.get());
-
-        if (intakeWent != Went.CORRECT || transferWent != Went.CORRECT) {
-            abort("Fix the direction(s) in RobotMap.java (or the wiring if it didn't move), reinstall, run this again.");
+    protected void steps() throws InterruptedException {
+        runOpMode(new EachRoller());
+        Inputs in = inputs("Which way did they go?", text("The intake should pull in. The transfer should lift up.",
+                "If one went backwards you'll get the exact line to change.", "rollers"));
+        Inputs.Field<Went> i = in.e("Intake", Went.class).withDefault(Went.CORRECT);
+        Inputs.Field<Went> t = in.e("Transfer", Went.class).withDefault(Went.CORRECT);
+        awaitInputs(in);
+        result("Intake direction", verdict(i.get(), "INTAKE_DIR", RobotMap.INTAKE_DIR));
+        result("Transfer direction", verdict(t.get(), "TRANSFER_DIR", RobotMap.TRANSFER_DIR));
+        if (i.get() != Went.CORRECT || t.get() != Went.CORRECT) {
+            abort("Intake: " + verdict(i.get(), "INTAKE_DIR", RobotMap.INTAKE_DIR) + ". Transfer: "
+                    + verdict(t.get(), "TRANSFER_DIR", RobotMap.TRANSFER_DIR) + ". Then run this again.");
         }
 
-        // 3. both, empty, full power (what matches use)
-        double[] free = step(new MotorRun("Both, empty", "Runs both at full power with no balls. "
-                + "This is the normal current while collecting.", 1, 1, 2));
-        result("3 free-running current", "intake " + amps(free[0]) + ", transfer " + amps(free[1]));
+        double[] free = runOpMode(new Both("Run empty", "No pollen in the robot. Both rollers run for 2 seconds.",
+                "This is the normal current while collecting. The other half of the answer comes from the next step.", "Running empty"));
+        double[] jam = runOpMode(new Both("Run full", "Load 4 pollen and block the top so they can't get out. "
+                + "The rollers push against them for 2 seconds.",
+                "The motors stall on purpose here, so the current jumps. Two seconds won't hurt them. Keep fingers out.",
+                "Pushing against 4 pollen"));
 
-        // 4. both, jammed
-        confirmation("Jam test", "Close the gate (or block the top) and load balls until it's FULL (4 balls). "
-                + "The next step runs both at full power for 2 s so the rollers push against the balls.");
-        double[] jam = step(new MotorRun("Both, full", "Runs both at full power against a full load.", 1, 1, 2));
-        result("4 jammed current", "intake " + amps(jam[0]) + ", transfer " + amps(jam[1]));
+        // free/jam = {intake average, transfer average, intake peak, transfer peak}
+        boolean useI = jam[0] > free[2] * 1.3, useT = jam[1] > free[3] * 1.3;
+        double limI = (free[2] + jam[0]) / 2, limT = (free[3] + jam[1]) / 2;
+        result("Intake current", f1(free[0]) + " A empty, " + f1(jam[0]) + " A full");
+        result("Transfer current", f1(free[1]) + " A empty, " + f1(jam[1]) + " A full");
+        RobotLog.ii("IntakeSetup", String.format(Locale.US, "free avg %.2f/%.2f peak %.2f/%.2f, full avg %.2f/%.2f, limits %.2f/%.2f",
+                free[0], free[1], free[2], free[3], jam[0], jam[1], limI, limT));
+        if (!useI && !useT) {
+            abort("Full and empty use about the same current (intake " + f1(free[0]) + " to " + f1(jam[0]) + " A, transfer "
+                    + f1(free[1]) + " to " + f1(jam[1]) + " A), so it can't tell them apart. Were the pollen really blocked at the top?");
+        }
+        Intake.WATCH_INTAKE = useI;
+        Intake.WATCH_TRANSFER = useT;
+        if (useI) Intake.INTAKE_STALL_AMPS = round(limI);
+        if (useT) Intake.TRANSFER_STALL_AMPS = round(limT);
 
-        // Stall limit halfway between free-running and jammed (needs a clear gap to work).
-        double intakeLimit = (free[0] + jam[0]) / 2, transferLimit = (free[1] + jam[1]) / 2;
-        boolean intakeGap = jam[0] > free[0] * 1.5, transferGap = jam[1] > free[1] * 1.5;
-        result("full detection", (intakeGap || transferGap)
-                ? "Use the limits below (halfway between empty and full)."
-                : "No clear jump in current when full. Full detection won't work reliably; leave INTAKE_FULL_STOP off.");
-        RobotLog.ii("IntakeSetup", String.format(Locale.US,
-                "intake %s %.2fA, transfer %s %.2fA, free %.2f/%.2f, jam %.2f/%.2f",
-                intakeWent, intake[0], transferWent, transfer[1], free[0], free[1], jam[0], jam[1]));
+        double sec = runOpMode(new TryIt());
+        Inputs q = inputs("Did it stop at 4?", text(sec > 0 ? "It called itself full after " + f1(sec) + " s." : "It never called itself full.",
+                "Too early: raise Intake.STALL_MS so a pollen squeezing past doesn't count. Too late: run this again.", "rollers"));
+        Inputs.Field<Stopped> s = q.e("Stopped", Stopped.class).withDefault(sec > 0 ? Stopped.YES : Stopped.LATE);
+        awaitInputs(q);
+        result("Stops at 4 pollen", s.get() == Stopped.YES ? "PASS"
+                : s.get() == Stopped.EARLY ? "CHECK: too early. Raise STALL_MS to " + Math.round(Intake.STALL_MS * 1.5)
+                : "CHECK: too late. Run this again with the pollen packed tighter in \"Run full\"");
         code(Language.JAVA, "// Subsystems/Intake.java\n"
-                + "public static boolean WATCH_INTAKE = " + intakeGap + ";\n"
-                + "public static boolean WATCH_TRANSFER = " + transferGap + ";\n"
-                + "public static double INTAKE_STALL_AMPS = " + f2(intakeLimit) + ";\n"
-                + "public static double TRANSFER_STALL_AMPS = " + f2(transferLimit) + ";");
+                + "public static boolean WATCH_INTAKE = " + useI + ";\n"
+                + "public static boolean WATCH_TRANSFER = " + useT + ";\n"
+                + "public static double INTAKE_STALL_AMPS = " + f1(Intake.INTAKE_STALL_AMPS) + ";\n"
+                + "public static double TRANSFER_STALL_AMPS = " + f1(Intake.TRANSFER_STALL_AMPS) + ";\n"
+                + "// RobotContainer/Tuned.java, once it stops at 4\n"
+                + "public static boolean INTAKE_FULL_STOP = " + (s.get() == Stopped.YES) + ";");
     }
 
-    private Went ask(String title, String question) throws InterruptedException {
-        Inputs in = inputs(title, question);
-        Inputs.Field<Went> went = in.e("It went", Went.class).withDefault(Went.CORRECT);
-        awaitInputs(in);
-        return went.get();
-    }
+    private static double round(double v) { return Math.round(v * 10) / 10.0; }
 
     private static String verdict(Went went, String constant, DcMotorSimple.Direction now) {
         switch (went) {
-            case CORRECT: return "PASS (" + constant + " = " + now + ")";
+            case CORRECT: return "PASS";
             case BACKWARDS: return "FAIL: set RobotMap." + constant + " to " + (now == DcMotorSimple.Direction.FORWARD
                     ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-            default: return "FAIL: didn't move. Check the config name, the wire, and that the motor isn't jammed.";
+            default: return "FAIL: didn't move. Check its name in the config, its wire, and that it isn't jammed";
         }
     }
 
-    /**
-     * Runs the intake / transfer at the given powers for some seconds (directions from RobotMap).
-     * Returns {intake peak amps, transfer peak amps}, ignoring the first 0.3 s (start-up spike).
-     */
-    static class MotorRun extends SetupOpMode<double[]> {
-        final double intakePower, transferPower, seconds;
+    private static DcMotorEx motor(HardwareMap hw, String name, DcMotorSimple.Direction dir) {
+        DcMotorEx m = hw.get(DcMotorEx.class, name);
+        m.setDirection(dir);
+        return m;
+    }
 
-        MotorRun(String name, String description, double intakePower, double transferPower, double seconds) {
-            super(name, description, false);
-            this.intakePower = intakePower;
-            this.transferPower = transferPower;
-            this.seconds = seconds;
+    static class EachRoller extends SetupOpMode<Void> {
+        EachRoller() {
+            super("Run each roller", "Hands clear, no pollen. The intake runs, then the transfer.",
+                    "Half power, a second and a half each. Watch which way each one pulls.", "rollers");
+        }
+
+        @Override
+        protected Void runTuningOpMode() {
+            DcMotorEx[] m = {motor(hardwareMap, RobotMap.INTAKE, RobotMap.INTAKE_DIR),
+                    motor(hardwareMap, RobotMap.TRANSFER, RobotMap.TRANSFER_DIR)};
+            String[] name = {"intake", "transfer"};
+            waitForStart();
+            for (int i = 0; i < 2 && !isStopRequested(); i++) {
+                double t0 = seconds();
+                m[i].setPower(0.5);
+                while (!isStopRequested() && seconds() - t0 < 1.5) {
+                    live.status("Running the " + name[i]).progress((i + (seconds() - t0) / 1.5) / 2)
+                            .put(name[i] + " (A)", m[i].getCurrent(CurrentUnit.AMPS)).send();
+                }
+                m[i].setPower(0);
+                if (!isStopRequested()) sleep(500);
+            }
+            return null;
+        }
+    }
+
+    /** Both rollers at full power, like a match. Returns {averages, peaks} without the start-up spike. */
+    static class Both extends SetupOpMode<double[]> {
+        static final double SECONDS = 2, SPIKE = 0.4;
+        final String doing;
+
+        Both(String name, String brief, String more, String doing) {
+            super(name, brief, more, "rollers");
+            this.doing = doing;
         }
 
         @Override
         protected double[] runTuningOpMode() {
-            DcMotorEx intake = hardwareMap.get(DcMotorEx.class, RobotMap.INTAKE);
-            DcMotorEx transfer = hardwareMap.get(DcMotorEx.class, RobotMap.TRANSFER);
-            intake.setDirection(RobotMap.INTAKE_DIR);
-            transfer.setDirection(RobotMap.TRANSFER_DIR);
+            DcMotorEx intake = motor(hardwareMap, RobotMap.INTAKE, RobotMap.INTAKE_DIR);
+            DcMotorEx transfer = motor(hardwareMap, RobotMap.TRANSFER, RobotMap.TRANSFER_DIR);
             waitForStart();
-            double peakI = 0, peakT = 0;
-            long start = System.nanoTime(), end = start + (long) (seconds * 1e9);
-            intake.setPower(intakePower);
-            transfer.setPower(transferPower);
-            while (!isStopRequested() && System.nanoTime() < end) {
-                if (System.nanoTime() - start > 300_000_000L) {
-                    double ai = intake.getCurrent(CurrentUnit.AMPS), at = transfer.getCurrent(CurrentUnit.AMPS);
-                    peakI = Math.max(peakI, ai);
-                    peakT = Math.max(peakT, at);
-                    telemetry.addData("intake / transfer amps", "%.2f / %.2f", ai, at);
-                    telemetry.update();
+            double sumI = 0, sumT = 0, maxI = 0, maxT = 0, t0 = seconds();
+            int n = 0;
+            intake.setPower(1);
+            transfer.setPower(1);
+            while (!isStopRequested() && seconds() - t0 < SECONDS) {
+                double i = intake.getCurrent(CurrentUnit.AMPS), t = transfer.getCurrent(CurrentUnit.AMPS);
+                if (seconds() - t0 > SPIKE) {
+                    sumI += i; sumT += t; n++;
+                    maxI = Math.max(maxI, i);
+                    maxT = Math.max(maxT, t);
                 }
+                live.status(doing).progress((seconds() - t0) / SECONDS).put("intake (A)", i).put("transfer (A)", t).send();
             }
             intake.setPower(0);
             transfer.setPower(0);
-            return new double[]{peakI, peakT};
+            n = Math.max(1, n);
+            return new double[]{sumI / n, sumT / n, maxI, maxT};
         }
     }
 
-    private static String amps(double a) { return String.format(Locale.US, "%.2f A", a); }
-    private static String f2(double v) { return String.format(Locale.US, "%.2f", v); }
+    /** The real Intake class with full detection on. Returns seconds until it said full, or -1. */
+    static class TryIt extends SetupOpMode<Double> {
+        TryIt() {
+            super("Try it", "Empty the robot, keep the top blocked, then feed it pollen one at a time. It should stop itself at 4.",
+                    "This is exactly what matches use. The dashed lines are the new limits; it stops when a motor "
+                            + "stays over its line for " + Math.round(Intake.STALL_MS) + " ms. Press Stop if it never does.", "rollers");
+        }
+
+        @Override
+        protected Double runTuningOpMode() {
+            Intake intake = new Intake(hardwareMap);
+            intake.setFullStop(true);
+            waitForStart();
+            double t0 = seconds();
+            try {
+                while (!isStopRequested() && seconds() - t0 < 60) {
+                    intake.collect();
+                    intake.update();
+                    if (intake.isFull()) {
+                        live.status("FULL: it stopped itself").sendNow();
+                        return seconds() - t0;
+                    }
+                    live.status("Feed it pollen")
+                            .put("intake (A)", intake.getLastIntakeAmps()).put("transfer (A)", intake.getLastTransferAmps());
+                    if (Intake.WATCH_INTAKE) live.put("limit: intake (A)", Intake.INTAKE_STALL_AMPS);
+                    if (Intake.WATCH_TRANSFER) live.put("limit: transfer (A)", Intake.TRANSFER_STALL_AMPS);
+                    live.send();
+                }
+            } finally {
+                intake.forceStop();
+            }
+            return -1.0;
+        }
+    }
 }

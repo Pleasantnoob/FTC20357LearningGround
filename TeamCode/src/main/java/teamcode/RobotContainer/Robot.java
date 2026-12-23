@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
 
 import teamcode.Subsystems.Intake;
+import teamcode.Subsystems.Microsystems.Lights;
 import teamcode.Subsystems.Microsystems.MatchLoader;
 import teamcode.Subsystems.Microsystems.TurretGate;
 import teamcode.Subsystems.Microsystems.TurretHood;
@@ -33,6 +34,8 @@ public class Robot {
     public MatchLoader matchLoader;
 
     public TurretHood turretHood;
+    /** Does nothing until the lights are in the config. */
+    public Lights lights;
 
     // One controller (gamepad 1) does everything. See DriveProcesses for the button list.
 
@@ -93,6 +96,7 @@ public class Robot {
         turretGate = new TurretGate(hardwareMap);
         matchLoader = new MatchLoader(hardwareMap);
         turretHood = new TurretHood(hardwareMap);
+        lights = new Lights(hardwareMap);
     }
 
     /** Kills drive, intake and flywheel. Every OpMode calls this in its finally block. */
@@ -101,5 +105,6 @@ public class Robot {
         intake.forceStop();
         shooter.emergencyShooterStop();
         vision.stop();
+        lights.off();
     }
 }

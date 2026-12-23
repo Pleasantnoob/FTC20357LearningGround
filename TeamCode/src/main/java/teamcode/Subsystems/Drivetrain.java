@@ -3,7 +3,6 @@ package teamcode.Subsystems;
 import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -16,7 +15,6 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  * Motor names must match the Driver Station config: lf_motor, lb_motor, rf_motor, rb_motor.
  */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class Drivetrain {
     // Field-centric: the field direction (degrees, our visualizer frame) each alliance's drivers
     // look toward, i.e. where "stick up" sends the robot. Red drives from the low-x side, blue

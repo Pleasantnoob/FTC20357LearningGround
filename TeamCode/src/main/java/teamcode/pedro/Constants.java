@@ -36,7 +36,7 @@ public class Constants {
     // Mecanum, Pinpoint and Foresight configs are all from the tuners on this robot.
 
 // Pinpoint odometry. Pod offsets are inches from the robot's center of rotation; that center
-// is what Pedro calls "the robot's position". Directions from the Pinpoint tuner; offsets from
+// is what Pedro calls "the robot's position". Directions from the setup page (2. Odometry); offsets from
 // Pinpoint Spin Tune (3 spins, 2026-12-12: drift circle was 2.2 in with the tuner's -2.636 / 6.459).
 // The strafe (Y) pod read backwards in TeleOp (moving right showed as left). A spin can't tell
 // "pod in front, FORWARD" from "pod behind, REVERSED", so it's REVERSED with the offset sign flipped.

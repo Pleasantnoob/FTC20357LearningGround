@@ -1,7 +1,6 @@
 package teamcode.ComplexMath;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 
 /**
  * Distance -> flywheel RPM and hood position, from equations you fit in Desmos.
@@ -20,7 +19,6 @@ import com.bylazar.configurables.annotations.Configurable;
 
 
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class ShotRegression {
     public static double RPM_A = 0;
     public static double RPM_B = 0;

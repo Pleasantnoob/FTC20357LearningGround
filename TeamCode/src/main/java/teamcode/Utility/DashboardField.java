@@ -3,7 +3,6 @@ package teamcode.Utility;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.canvas.Canvas;
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
@@ -20,7 +19,6 @@ import teamcode.Subsystems.Turret;
  * VIEW = PEDRO: the Pedro visualizer's layout ((0, 0) bottom-left, +x right, +y up), using ROTATION_DEG.
  */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class DashboardField {
     public enum View { DRIVER, PEDRO }
     public static View VIEW = View.DRIVER;
@@ -83,10 +81,6 @@ public class DashboardField {
      * it's aiming at (a dot in our alliance color, green when the robot is locked on).
      */
     public static void draw(Canvas c, double x, double y, double headingRad, HeadingAim aim) {
-        boolean blueTarget = aim.getTargetX() == Turret.blueHighX || aim.getTargetX() == Turret.blueLowX;
-        PanelsDraw.dot(aim.getTargetX(), aim.getTargetY(), 3, aim.isOnTarget() ? "#00C853" : (blueTarget ? "#4488ff" : "#ff4444"));
-        PanelsDraw.robot(x, y, headingRad);
-        PanelsDraw.send();
         drawBorder(c);
         drawRobot(c, x, y, headingRad);
         double[] t = p(aim.getTargetX(), aim.getTargetY());
@@ -94,28 +88,6 @@ public class DashboardField {
         String color = aim.isOnTarget() ? "#00C853" : (blue ? "#4488ff" : "#ff4444");
         c.setStroke(color).setFill(color).setStrokeWidth(1);
         c.fillCircle(t[0], t[1], 3);
-    }
-
-    /**
-     * Setup checks: the robot where odometry thinks it is, plus a green ring where it really
-     * should be. If the two line up on the dashboard, odometry knows where it is on the field.
-     */
-    public static void sendCheck(double x, double y, double headingRad, double expectX, double expectY) {
-        PanelsDraw.ring(expectX, expectY, 3, "#00C853");
-        PanelsDraw.robot(x, y, headingRad);
-        PanelsDraw.data("off by in", String.format(java.util.Locale.US, "%.1f", Math.hypot(x - expectX, y - expectY)));
-        PanelsDraw.send();
-        TelemetryPacket packet = newPacket();
-        Canvas c = packet.fieldOverlay();
-        double[] e = p(expectX, expectY);
-        c.setStroke("#00C853").setStrokeWidth(2);
-        c.strokeCircle(e[0], e[1], 3);
-        drawRobot(c, x, y, headingRad);
-        packet.put("x", x);
-        packet.put("y", y);
-        packet.put("heading deg", Math.toDegrees(headingRad));
-        packet.put("off by in", Math.hypot(x - expectX, y - expectY));
-        FtcDashboard.getInstance().sendTelemetryPacket(packet);
     }
 
     private static void drawBorder(Canvas c) {
@@ -146,8 +118,6 @@ public class DashboardField {
     }
 
     public static void draw(Canvas c, double x, double y, double headingRad, Turret turret) {
-        PanelsDraw.robot(x, y, headingRad);
-        PanelsDraw.send();
         // field border
         c.setStroke("#888888").setStrokeWidth(1);
         double[] a = p(0, 0), b = p(Field.SIZE, 0), d = p(Field.SIZE, Field.SIZE), e = p(0, Field.SIZE);

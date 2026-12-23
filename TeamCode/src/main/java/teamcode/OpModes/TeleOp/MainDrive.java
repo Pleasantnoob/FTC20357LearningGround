@@ -2,10 +2,10 @@ package teamcode.OpModes.TeleOp;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Velocity;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
@@ -20,6 +20,7 @@ import teamcode.Utility.DashboardField;
 import teamcode.Utility.HeadingCheck;
 import teamcode.Utility.LoopStats;
 import teamcode.Utility.PinpointGuard;
+import teamcode.Utility.TagMemory;
 import teamcode.pedro.Constants;
 
 /**
@@ -38,7 +39,6 @@ import teamcode.pedro.Constants;
  * corner (RED/BLUE_CORNER) and press Back.
  */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 @TeleOp
 public class MainDrive extends LinearOpMode {
     /**
@@ -98,6 +98,7 @@ public class MainDrive extends LinearOpMode {
 
             Follower driveFollower = Constants.create(hardwareMap);
             driveFollower.setPose(driveStartPose);
+            TagMemory.forget();
 
             // No auto ran (or the robot controller restarted): default to RED. X / B change it during init.
             if (poseStorage.getAlliance() == null || poseStorage.getAlliance() == PoseStorage.Alliance.NONE) {
@@ -113,7 +114,8 @@ public class MainDrive extends LinearOpMode {
             FtcDashboard dashboard = FtcDashboard.getInstance();
 
             // Limelight: aim at our CELL that's up (Vision.AIM_AT_UP_CELL, off until checked on the field)
-            boolean useVision = Vision.AIM_AT_UP_CELL && robot.vision.start();
+            boolean useVision = (Vision.AIM_AT_UP_CELL || Vision.FIX_DRIFT) && robot.vision.start();
+            TagMemory tagMemory = new TagMemory();
 
             // How long setup took (hardware + Pedro + Pinpoint). Shown during INIT.
             double initMs = (System.nanoTime() - initStartNs) / 1e6;
@@ -170,6 +172,7 @@ public class MainDrive extends LinearOpMode {
                 // reset position: robot sitting in our park/flower corner, intake facing the hives
                 if (gamepad1.back && !lastBack) {
                     holdHeading = Double.NaN;
+                    TagMemory.forget(); // what it remembered was from the old position
                     boolean blue = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE;
                     driveFollower.setPose(blue
                             ? new Pose(BLUE_CORNER_X, BLUE_CORNER_Y, Math.toRadians(BLUE_CORNER_HEADING_DEG))
@@ -185,7 +188,14 @@ public class MainDrive extends LinearOpMode {
                 // aim: which CELL, which heading to face it
                 if (useVision) {
                     robot.vision.update();
-                    robot.aim.setSideOverride(robot.vision.isRaisedCellOnHighY(poseStorage.getAlliance()));
+                    if (Vision.AIM_AT_UP_CELL) {
+                        robot.aim.setSideOverride(robot.vision.isRaisedCellOnHighY(poseStorage.getAlliance()));
+                    }
+                    if (Vision.FIX_DRIFT) {
+                        Velocity v = driveFollower.velocity();
+                        double[] fix = robot.vision.driftFix(tagMemory, pose, Math.hypot(v.vx, v.vy), Math.toDegrees(v.omega));
+                        if (fix != null) driveFollower.setPose(new Pose(pose.x() + fix[0], pose.y() + fix[1], pose.heading()));
+                    }
                 }
                 robot.aim.update(pose.x(), pose.y(), pose.heading());
 
@@ -194,6 +204,9 @@ public class MainDrive extends LinearOpMode {
 
                 // flywheel PID: drives the flywheel toward the target RPM DriveProcesses just set
                 robot.shooter.calculateShooterPID();
+                int target = robot.shooter.getTargetRPM();
+                robot.lights.show(robot.intake.isFull(), target > 0,
+                        Math.abs(robot.shooter.getLastRPM() - target) <= DriveProcesses.RPM_TOLERANCE);
 
                 // drive: holding aim replaces the right stick with the aim turn
                 double vertical = gamepad1.left_stick_y;
@@ -266,6 +279,8 @@ public class MainDrive extends LinearOpMode {
                         robot.aim.isSideFromVision() ? "limelight" : "field side",
                         Math.toDegrees(robot.aim.getAimHeading()), robot.aim.getDistanceToTarget());
                 if (useVision) telemetry.addData("limelight", robot.vision.status());
+                if (Vision.FIX_DRIFT) telemetry.addData("tag drift fix", "%d fixes, last %.1f in, %d tags known",
+                        tagMemory.fixes(), tagMemory.lastOffIn(), TagMemory.remembered());
                 if (pinpointGuard.getRestarts() > 0) telemetry.addData("PINPOINT RESTARTED",
                         "%d time(s), position put back. If the heading drifts: corner + Back", pinpointGuard.getRestarts());
                 telemetry.addData("shot speed", "%d rpm (dpad up/down = +/-50)", driveProcesses.getPickedRpm());

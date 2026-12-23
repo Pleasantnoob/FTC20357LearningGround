@@ -1,7 +1,6 @@
 package teamcode.RobotContainer;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 
 /**
  * "Has this been tuned yet?" switches. While a switch is false, that mechanism does nothing in
@@ -15,7 +14,6 @@ import com.bylazar.configurables.annotations.Configurable;
  * Read once when the OpMode inits, so changing them in FTC Dashboard needs a re-init.
  */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class Tuned {
     /**
      * false = this meet's fixed shooter: the turret is never built or updated (robot.turret is

@@ -1,7 +1,6 @@
 package teamcode.Subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.util.Range;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
@@ -16,7 +15,6 @@ import teamcode.Utility.Field;
  * used). The cell positions are the ones in Turret (redHighX etc.).
  */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class HeadingAim {
     /** Which way the shooter points on the robot. 0 = straight out the front. */
     public static double SHOOTER_ANGLE_DEG = 0;

@@ -22,7 +22,7 @@ public final class RobotMap {
     // ---------------- Drive (Control Hub) ----------------
     // +power on every drive motor = that wheel rolls the robot FORWARD.
     // Pedro (pedro/Constants.java) and TeleOp (Subsystems/Drivetrain.java) both read these, so
-    // they can't disagree. Checked with Pedro's Mecanum Tuner, 2026-12-10.
+    // they can't disagree. Checked 2026-12-10; recheck on the setup page (1. Drive motors).
     public static final String FRONT_LEFT = "lf_motor";
     public static final String BACK_LEFT = "lb_motor";
     public static final String FRONT_RIGHT = "rf_motor";
@@ -66,6 +66,11 @@ public final class RobotMap {
     public static final String GATE = "gate_servo";
     public static final String LOADER_LEFT = "left_matchLoader_servo";
     public static final String LOADER_RIGHT = "right_matchLoader_servo";
+
+    // ---------------- Lights (goBILDA RGB indicators, optional) ----------------
+    /** Add these as plain Servo. Not in the config = the code skips them. */
+    public static final String LIGHT_FULL = "full_light";
+    public static final String LIGHT_READY = "ready_light";
 
     // ---------------- Camera ----------------
     /** Limelight 3A on USB. */

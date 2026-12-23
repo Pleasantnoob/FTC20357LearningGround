@@ -1,63 +1,51 @@
 package teamcode.pedro;
 
 import com.pedropathing.algorithm.Foresight;
-import com.pedropathing.revhub.drivetrains.Mecanum;
-import com.pedropathing.revhub.localizers.PinpointLocalizer;
+import com.pedropathing.follower.Follower;
 import com.pedropathing.tuning.autotune.Procedure;
 import com.pedropathing.tuning.autotune.Tuner;
 
+import teamcode.pedro.procedures.CameraSetup;
+import teamcode.pedro.procedures.DriveMotorSetup;
+import teamcode.pedro.procedures.FlywheelSetup;
 import teamcode.pedro.procedures.ForesightTuner;
-import teamcode.pedro.procedures.MecanumTuner;
 import teamcode.pedro.procedures.IntakeSetup;
-import teamcode.pedro.procedures.LimelightSetup;
 import teamcode.pedro.procedures.OdometrySetup;
-import teamcode.pedro.procedures.TurretSetup;
-import teamcode.pedro.procedures.PinpointTuner;
 import teamcode.pedro.procedures.Tests;
+import teamcode.pedro.procedures.TurretSetup;
 
+/**
+ * What's on the tuner page (192.168.43.1:10158), in the order to do them. Every step that drives
+ * by itself goes through CrashGuard, so it stops when it hits something.
+ */
 public class Tuning {
-    // Tuners show up on the Pedro tuner page (192.168.43.1:10158).
-    // Robot setup order (ROBOT.md): Mecanum Tuner (motor directions) -> 1. Odometry -> 2. Intake +
-    // transfer -> 3. Turret -> 4. Limelight -> Foresight Tuner last (it changes with robot weight).
+    @Tuner
+    public static Procedure driveMotors() { return new DriveMotorSetup(); }
 
     @Tuner
-    public static Procedure odometrySetup() {
-        return new OdometrySetup();
+    public static Procedure odometry() { return new OdometrySetup(); }
+
+    @Tuner
+    public static Procedure intake() { return new IntakeSetup(); }
+
+    @Tuner
+    public static Procedure flywheel() { return new FlywheelSetup(); }
+
+    @Tuner
+    public static Procedure turret() { return new TurretSetup(); }
+
+    @Tuner
+    public static Procedure camera() { return new CameraSetup(); }
+
+    @Tuner
+    public static Procedure pathFollowing() {
+        return new ForesightTuner(CrashGuard::localizer, CrashGuard::drivetrain);
     }
 
     @Tuner
-    public static Procedure intakeSetup() {
-        return new IntakeSetup();
-    }
-
-    @Tuner
-    public static Procedure turretSetup() {
-        return new TurretSetup();
-    }
-
-    @Tuner
-    public static Procedure limelightSetup() {
-        return new LimelightSetup();
-    }
-
-    @Tuner
-    public static Procedure mecanumTuner() {
-        return new MecanumTuner();
-    }
-
-    @Tuner
-    public static Procedure tests(){
-        return new Tests(hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig), hardwareMap -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig), () -> new Foresight(Constants.foresightConfig));
-    }
-
-    @Tuner
-    public static Procedure pinpointTuner() {
-        return new PinpointTuner();
-     }
-
-    //need to run and get pinpointTuner localizer Config before running Foresight tuner
-    @Tuner
-    public static Procedure foresightTuner() {
-        return new ForesightTuner((hardwareMap) -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig), (hardwareMap) -> new Mecanum(hardwareMap, Constants.drivetrainConfig));
+    public static Procedure testDrive() {
+        return new Tests(
+                hw -> new Follower(CrashGuard.localizer(hw), CrashGuard.drivetrain(hw), new Foresight(Constants.foresightConfig)),
+                Constants::create);
     }
 }

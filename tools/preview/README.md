@@ -1,31 +1,21 @@
-# Preview without the robot
-
-A pretend robot on the laptop, so you can click through the setup steps and see the dashboard
-field check without a Control Hub.
+# Try the setup page without the robot
 
 ```powershell
 python tools/preview/preview.py
 ```
 
-Then open, in any browser (use `127.0.0.1`, not `localhost`):
+Then open http://127.0.0.1:10158 (use `127.0.0.1`, not `localhost`). Ctrl+C in the terminal stops it.
 
-| Page | Address |
-|---|---|
-| Pedro tuner page (setup steps 1-4) | http://127.0.0.1:10158 |
-| FTC Dashboard (field check) | http://127.0.0.1:8080/dash, then pick the **Field** layout at the top |
-| Panels (field check) | http://127.0.0.1:8001 |
+To see what happens when the robot hits something:
 
-Ctrl+C in the terminal stops it.
+```powershell
+python tools/preview/preview.py --crash
+```
 
-- The pages are the real ones, unpacked from the Pedro tuning and FTC Dashboard libraries in
-  the Gradle cache into `%TEMP%\biobuzz-preview` (outside the repo, short path). Build the
-  project once first. After a library update, delete that folder so it unpacks the new pages.
-- **Everything behind them is pretend.** The tuner page plays a script of our steps; Continue,
-  Submit and Stop move to the next screen, but answers change nothing and every number is an
-  example. FTC Dashboard loops the step 5 field check: the robot pushed along the red wall from
-  the audience corner to the far corner, and the green ring where it should end. Panels shows
-  the same thing on its built-in BioBuzz field picture.
-- It doesn't run our Java code. When a step in `pedro/procedures/` changes, change its script in
-  `preview.py` too.
-- Pedro's own tuners (Mecanum, Tests, Pinpoint, Foresight) show in the list but aren't scripted.
+- The page is the real one, straight from `TeamCode/src/main/assets/pedro/index.html`. Edit it and
+  reload.
+- **Everything behind it is pretend.** The numbers are made up, and your answers change nothing.
+- It doesn't run our Java. When a step in `pedro/procedures/` changes, change it in `preview.py` too.
+- FTC Dashboard is at http://127.0.0.1:8080/dash and gets the same pretend numbers (build the
+  project once first, its page comes from the library).
 - Needs only Python 3, nothing to install.

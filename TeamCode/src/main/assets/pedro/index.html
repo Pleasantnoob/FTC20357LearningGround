@@ -1,0 +1,594 @@
+<!doctype html>
+<!--
+  The robot setup page (192.168.43.1:10158). It replaces the page inside Pedro's tuning library,
+  because app assets win over library assets with the same path.
+
+  Port 12649  Pedro's tuner: which step is running, forms, results (Procedure in the Java).
+  Port 8000   FTC Dashboard's own socket: live numbers. pedro/Live.java explains the names.
+  Nothing here is about one particular step. Titles, text and numbers all come from the Java in
+  pedro/procedures. Only PICS (the little animations) lives here.
+  Try it without a robot: python tools/preview/preview.py
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot setup</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+:root{--bg:#121316;--panel:#1b1d21;--raised:#282b31;--line:#3b3f47;--text:#eef0f3;--muted:#a9afb9;
+  --accent:#5aa2f5;--good:#35c08a;--warn:#f0b03f;--bad:#ff6a5e;--stop:#d9281c}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+header{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line)}
+header .name{font-weight:650;background:none;border:0;padding:4px 0;text-align:left}
+header .right{margin-left:auto;display:flex;gap:16px;align-items:center;color:var(--muted);font-size:14px}
+header a{color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-right:6px}
+.dot.on{background:var(--good)}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
+
+/* home */
+.steps{list-style:none;margin:18px 0 0;padding:0;border-top:1px solid var(--line)}
+.steps button{display:grid;grid-template-columns:44px 1fr auto;gap:4px 12px;align-items:center;width:100%;text-align:left;
+  background:none;border:0;border-bottom:1px solid var(--line);padding:14px 8px}
+.steps button:hover{background:var(--panel)}
+.steps .n{font-size:26px;font-weight:650;color:var(--accent);grid-row:span 2;font-variant-numeric:tabular-nums}
+.steps .t{font-size:18px;font-weight:600}
+.steps .d{color:var(--muted);grid-column:2}
+.steps .last{grid-row:span 2;grid-column:3;grid-row-start:1;font-size:14px;color:var(--muted);text-align:right}
+
+/* a step */
+.run{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:28px;align-items:start}
+.run>*{min-width:0}
+.crumb{color:var(--muted);font-size:14px;margin-bottom:4px}
+.do h1{font-size:28px;line-height:1.15;letter-spacing:-.01em}
+.head{display:flex;gap:10px;align-items:flex-start}
+.info{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--muted);background:none;color:var(--muted);
+  font:italic 600 17px/1 Georgia,serif;margin-top:2px}
+.info[aria-expanded=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.brief{font-size:17px;margin:10px 0 0}
+.more{margin:12px 0 0;padding:12px 14px;background:var(--raised);border-radius:6px;color:var(--text);font-size:15px}
+.pic{margin:16px 0;background:var(--panel);border-radius:8px;overflow:hidden}
+.pic svg{display:block;width:100%;height:auto}
+.big{display:block;width:100%;border:0;border-radius:8px;padding:16px;font-size:20px;font-weight:650}
+.go{background:var(--accent);color:#07172b}
+.go:hover{background:#7bb6fa}
+.stop{background:var(--stop);color:#fff;padding:22px;font-size:26px}
+.stop:hover{background:#ef3a2d}
+.big:disabled{opacity:.55;cursor:default}
+.plain{background:none;border:1px solid var(--line);border-radius:6px;padding:9px 14px}
+.plain:hover{background:var(--raised)}
+.row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.hint{color:var(--muted);font-size:14px;margin-top:8px;text-align:center}
+.status{font-size:22px;font-weight:600;line-height:1.25;min-height:1.25em}
+.status.bad{color:var(--bad)}
+.bar{height:8px;background:var(--raised);border-radius:4px;overflow:hidden;margin:10px 0 0}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+
+/* forms */
+.field{margin:18px 0 0;border:0;padding:0}
+.field legend,.field label.l{display:block;font-weight:600;margin-bottom:6px;padding:0}
+.field input[type=number],.field input[type=text]{width:100%;background:var(--raised);border:1px solid var(--line);border-radius:6px;padding:11px 12px;font-size:18px}
+.opt{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:6px;margin-top:6px;cursor:pointer}
+.opt:hover{background:var(--panel)}
+.opt:has(input:checked){background:var(--raised);border-color:var(--accent)}
+.opt input{accent-color:var(--accent);width:18px;height:18px;margin:0}
+.field.short{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px;margin-top:10px}
+.field.short label.l{margin:0}
+.field select{width:100%;background:var(--raised);border:1px solid var(--line);border-radius:6px;padding:10px}
+
+/* results */
+.verdict{font-size:26px;font-weight:650;line-height:1.15}
+.res{list-style:none;margin:16px 0 0;padding:0}
+.res li{display:grid;grid-template-columns:78px 1fr;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}
+.res b{font-weight:600}
+.res span.v{grid-column:2;color:var(--muted);overflow-wrap:anywhere}
+.tag{font-size:13px;font-weight:650;white-space:nowrap}
+.tag.PASS{color:var(--good)}.tag.CHECK{color:var(--warn)}.tag.FAIL{color:var(--bad)}
+pre{background:#0b0c0e;border:1px solid var(--line);border-radius:6px;padding:12px;overflow:auto;font:13px/1.5 Consolas,ui-monospace,monospace;margin:8px 0 0}
+
+/* live */
+.live{display:grid;gap:16px}
+.livehead{display:flex;align-items:baseline;gap:12px;justify-content:space-between;color:var(--muted);font-size:14px}
+.empty{background:var(--panel);border-radius:8px;padding:48px 24px;color:var(--muted);text-align:center}
+.tiles{display:flex;flex-wrap:wrap;gap:10px 28px}
+.tiles div{min-width:90px}
+.tiles b{display:block;font-size:26px;font-weight:600;line-height:1.1}
+.tiles span{color:var(--muted);font-size:14px}
+.card{background:var(--panel);border-radius:8px;padding:12px 14px 10px;position:relative;min-width:0}
+.card h3{font-size:15px;font-weight:600}
+.card canvas{display:block;width:100%;height:170px;margin-top:6px;touch-action:pan-y}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.charts .card:only-child canvas{height:260px}
+.legend{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--muted);margin-top:2px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legend i.lim{background:none!important;height:0;border-top:2px dashed var(--warn)}
+.legend b{color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
+.trail canvas{height:360px}
+.readout{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:8px}
+.readout b{color:var(--text);font-variant-numeric:tabular-nums}
+.tip{position:absolute;pointer-events:none;background:#0b0c0e;border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:13px;white-space:nowrap;z-index:2}
+
+@media (max-width:860px){
+  main{padding:16px 14px 110px}
+  .run{grid-template-columns:minmax(0,1fr);gap:20px}
+  .stopbar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line);z-index:5}
+  .stopbar .hint{display:none}
+  .trail canvas{height:300px}
+  header .dashlink{display:none}
+}
+
+/* pictures */
+.floor{stroke:#33373e;stroke-width:1}
+.ink{stroke:var(--text);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.pk{stroke:var(--accent);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.lbl{fill:var(--muted);font-size:9px;font-family:system-ui,sans-serif}
+.mv{animation:4s ease-in-out infinite}
+@keyframes up{0%,12%{transform:translateY(34px)}60%,100%{transform:translateY(-34px)}}
+@keyframes left{0%,12%{transform:translateX(48px)}60%,100%{transform:translateX(-48px)}}
+@keyframes there{0%,8%{transform:translateY(34px)}45%,55%{transform:translateY(-34px)}92%,100%{transform:translateY(34px)}}
+@keyframes thereL{0%,8%{transform:translateX(48px)}45%,55%{transform:translateX(-48px)}92%,100%{transform:translateX(48px)}}
+@keyframes cw{to{transform:rotate(360deg)}}
+@keyframes ccw{to{transform:rotate(-360deg)}}
+@keyframes loop{0%,6%{transform:translate(0,0) rotate(0)}25%{transform:translate(-62px,-22px) rotate(-60deg)}50%{transform:translate(4px,-38px) rotate(30deg)}75%{transform:translate(64px,-8px) rotate(80deg)}94%,100%{transform:translate(0,0) rotate(0)}}
+@keyframes wob{0%,100%{transform:translate(-26px,6px) rotate(18deg)}50%{transform:translate(26px,-4px) rotate(-18deg)}}
+@keyframes ball{0%{transform:translate(0,0)}40%{transform:translate(58px,-8px)}75%,100%{transform:translate(96px,-58px)}}
+@keyframes shot{0%{transform:translate(0,0);opacity:1}35%{transform:translate(42px,0)}100%{transform:translate(120px,-46px);opacity:0}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.mv{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <button class="name" id="home">Robot setup</button>
+  <div class="right">
+    <a class="dashlink" id="dash" target="_blank" rel="noopener">FTC Dashboard</a>
+    <span id="batt"></span>
+    <span><i class="dot" id="dot"></i><span id="conn">Looking for the robot</span></span>
+  </div>
+</header>
+<main id="main"></main>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k);
+  return e;
+};
+const host = location.hostname || "192.168.43.1";
+$("#dash").href = `http://${host}:8080/dash`;
+const COLORS = ["#3987e5", "#d95926", "#199e70"];
+
+// ------------------------------------------------------------------ pictures
+// A plain robot seen from above: wheels, a box, and an arrow on the front (intake) side.
+const R = `<g><path d="M-18-15v11M18-15v11M-18 5v11M18 5v11" stroke="#7d8490" stroke-width="5" stroke-linecap="round"/>
+  <rect x="-15" y="-19" width="30" height="38" rx="4" fill="#3b4049" stroke="#a9afb9" stroke-width="1.5"/>
+  <path d="M-7-6 0-13 7-6" fill="none" stroke="#eef0f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+const floor = '<path class="floor" d="M0 35H240M0 75H240M0 115H240M40 0V150M80 0V150M120 0V150M160 0V150M200 0V150"/>';
+const scene = (body) => `<svg viewBox="0 0 240 150" aria-hidden="true">${floor}${body}</svg>`;
+const robotAt = (anim, dur = 4) => `<g transform="translate(120 82)"><g class="mv" style="animation-name:${anim};animation-duration:${dur}s">${R}</g></g>`;
+const PICS = {
+  "push-forward": () => scene(`${robotAt("up")}<path class="pk" d="M172 112V42M164 52l8-10 8 10"/><text class="lbl" x="184" y="80">1 tile</text>`),
+  "push-left": () => scene(`${robotAt("left")}<path class="pk" d="M158 132H82M92 124l-10 8 10 8"/><text class="lbl" x="106" y="146">1 tile</text>`),
+  "drive": () => scene(robotAt("there")),
+  "drive-left": () => scene(robotAt("thereL")),
+  "spin": () => scene(`${robotAt("cw", 5).replace("ease-in-out", "linear")}<path class="pk" d="M84 60a42 42 0 0 1 60-18M137 34l8 8-10 6"/>`),
+  "return": () => scene(`<circle cx="120" cy="82" r="27" fill="none" stroke="#35c08a" stroke-width="2.5" stroke-dasharray="6 5"/>${robotAt("loop", 7)}`),
+  "wheels": () => scene(`<g transform="translate(120 88) scale(2)">${R}
+    <rect class="w" x="-21" y="-17" width="6" height="15" rx="2"/><rect class="w" x="15" y="-17" width="6" height="15" rx="2"/>
+    <rect class="w" x="-21" y="3" width="6" height="15" rx="2"/><rect class="w" x="15" y="3" width="6" height="15" rx="2"/></g>
+    <text class="lbl" x="106" y="22">front</text>`),
+  "rollers": () => `<svg viewBox="0 0 240 150" aria-hidden="true"><path class="ink" d="M20 128H220" opacity=".4"/>
+    <g transform="translate(92 96)"><g class="mv" style="animation:cw 1.4s linear infinite"><circle class="ink" r="17"/><path class="ink" d="M-17 0H17"/></g></g>
+    <g transform="translate(150 66)"><g class="mv" style="animation:cw 1.4s linear infinite"><circle class="ink" r="17"/><path class="ink" d="M-17 0H17"/></g></g>
+    <circle class="mv" style="animation:ball 2.6s ease-in infinite" cx="44" cy="118" r="9" fill="#f5c93b"/>
+    <text class="lbl" x="76" y="142">intake</text><text class="lbl" x="172" y="70">transfer</text></svg>`,
+  "flywheel": () => `<svg viewBox="0 0 240 150" aria-hidden="true">
+    <g transform="translate(104 58)"><g class="mv" style="animation:ccw .9s linear infinite"><circle class="ink" r="34"/><circle class="ink" r="6"/><path class="ink" d="M0-34V-6M29 17 5 3M-29 17-5 3"/></g></g>
+    <circle class="mv" style="animation:shot 1.6s ease-in infinite" cx="62" cy="102" r="9" fill="#f5c93b"/><path class="ink" d="M40 114H140Q170 112 186 94" opacity=".5"/></svg>`,
+  "turret": () => {
+    const a = (d, r) => { const t = (d - 90) * Math.PI / 180; return `${(120 + r * Math.cos(t)).toFixed(1)} ${(82 + r * Math.sin(t)).toFixed(1)}`; };
+    return `<svg viewBox="0 0 240 150" aria-hidden="true"><path class="ink" opacity=".45" d="M${a(-175, 54)}A54 54 0 1 1 ${a(175, 54)}"/>
+    <path class="pk" d="M${a(0, 48)}L${a(0, 60)}"/><text class="lbl" x="126" y="19">forward = middle</text>
+    <text class="lbl" x="82" y="147">0°</text><text class="lbl" x="136" y="147">350°</text>
+    <g transform="translate(120 82)"><g id="gun"><circle class="ink" r="26"/><rect x="-6" y="-42" width="12" height="30" rx="2" fill="#5aa2f5"/></g></g></svg>`; },
+  "camera": () => scene(`<rect x="106" y="6" width="28" height="7" fill="#eef0f3"/><text class="lbl" x="140" y="13">tag</text>
+    <g transform="translate(120 104)"><g class="mv" style="animation:wob 5s ease-in-out infinite"><path d="M0-30-26-86H26Z" fill="#5aa2f5" opacity=".18"/>${R}</g></g>`),
+};
+const picture = (name) => { const d = el("div", { class: "pic" }); d.innerHTML = PICS[name] ? PICS[name]() : ""; return d; };
+
+// ------------------------------------------------------------------ live numbers
+const live = {
+  t0: null, units: new Map(), plain: new Map(), trail: [], goal: null, status: "", progress: null, dirty: false, on: false, extra: {},
+  reset() { Object.assign(this, { t0: null, units: new Map(), plain: new Map(), trail: [], goal: null, status: "", progress: null, dirty: true, extra: {} }); },
+};
+// "intake (A)" -> name + unit. Our OpModes' older names ("rpm", "battery V") work too.
+const LOOSE = [[/^(.*)\bdeg\/s$/, "deg/s"], [/^(.*)\bdeg$/, "deg"], [/^(.*)\bV$/, "V"], [/^(.*)\brpm\b(.*)$/, "rpm"], [/^(.*)\bpower$/, "power"], [/^loop ms(.*)$/, "ms"]];
+function parseKey(k) {
+  let limit = false;
+  if (k.startsWith("limit: ")) { limit = true; k = k.slice(7); }
+  const m = k.match(/^(.*) \(([^)]+)\)$/);
+  if (m) return { name: m[1], unit: m[2], limit };
+  if (k === "target rpm") return { name: "target", unit: "rpm", limit: true };
+  for (const [re, unit] of LOOSE) if (re.test(k)) return { name: k, unit, limit };
+  return { name: k, unit: "", limit };
+}
+function ingest(data, stamp) {
+  if (!live.on) return;
+  if (live.t0 == null) live.t0 = stamp;
+  const t = Math.max(0, (stamp - live.t0) / 1000), pose = {};
+  for (const [k, raw] of Object.entries(data)) {
+    if (k === "status") { live.status = String(raw); continue; }
+    const v = Number(raw);
+    if (raw === "" || raw === null || !isFinite(v)) { if (typeof raw === "string" && !/^\s*$/.test(raw)) live.plain.set(k, raw); continue; }
+    if (k === "progress") { live.progress = v; continue; }
+    if (k === "wheel") { live.extra.wheel = v; continue; }
+    if (k === "goal x") { live.goal = { ...(live.goal || {}), x: v }; continue; }
+    if (k === "goal y") { live.goal = { ...(live.goal || {}), y: v }; continue; }
+    if (k === "pose x (in)" || k === "x") { pose.x = v; continue; }
+    if (k === "pose y (in)" || k === "y") { pose.y = v; continue; }
+    if (k === "pose heading (deg)" || k === "heading deg") { pose.h = v; continue; }
+    const p = parseKey(k);
+    if (!p.unit) { live.plain.set(p.name, v); continue; }
+    if (p.name === "servo") live.extra.servo = v;
+    if (!live.units.has(p.unit)) live.units.set(p.unit, { series: new Map(), limits: new Map() });
+    const u = live.units.get(p.unit);
+    if (p.limit) { u.limits.set(p.name, v); continue; }
+    if (!u.series.has(p.name)) u.series.set(p.name, { color: COLORS[u.series.size % 3], pts: [], dash: u.series.size >= 3 });
+    const s = u.series.get(p.name).pts;
+    s.push([t, v]);
+    if (s.length > 6000) s.splice(0, 1000);
+  }
+  if (pose.x != null && pose.y != null) {
+    live.trail.push([pose.x, pose.y, pose.h || 0]);
+    if (live.trail.length > 6000) live.trail.splice(0, 1000);
+  }
+  live.dirty = true;
+}
+
+let dashSock = null, lastStatus = 0;
+function connectDash() {
+  const ws = dashSock = new WebSocket(`ws://${host}:8000`);
+  const ask = () => { if (ws.readyState === 1) ws.send('{"type":"GET_ROBOT_STATUS"}'); };
+  const timer = setInterval(ask, 1500);
+  ws.onopen = () => { setConn(true); ask(); };
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === "RECEIVE_TELEMETRY") for (const p of m.telemetry || []) ingest(p.data || {}, p.timestamp || Date.now());
+    if (m.type === "RECEIVE_ROBOT_STATUS" && m.status) {
+      const v = m.status.batteryVoltage;
+      $("#batt").textContent = v > 1 ? `Battery ${v.toFixed(1)} V${v < 12 ? ", low" : ""}` : "";
+      $("#batt").style.color = v < 12 ? "var(--warn)" : "";
+    }
+  };
+  ws.onclose = () => { clearInterval(timer); setConn(false); setTimeout(connectDash, 2000); };
+}
+function setConn(on) {
+  $("#dot").classList.toggle("on", on);
+  $("#conn").textContent = on ? "Connected" : "No robot";
+  if (on && $("#nolist")) showHome();
+}
+
+// ------------------------------------------------------------------ drawing
+const num = (v) => { const a = Math.abs(v); return a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2); };
+const UNIT_TITLE = { A: "Current", rpm: "Speed", V: "Battery", g: "How hard it's slowing down", "in/s": "Driving speed", "deg/s": "Turning speed",
+  deg: "Angle", power: "Motor power", "%": "Power", in: "Distance", ft: "Distance", ms: "Loop time" };
+const SMALLEST = { A: 2, rpm: 500, V: 2, g: 1.5, "in/s": 20, "deg/s": 60, deg: 10, power: 0.5, "%": 20, in: 2, ft: 2, ms: 20 };
+const UNIT_NAME = { A: "amps", V: "volts", deg: "degrees", "deg/s": "degrees a second", in: "inches", "in/s": "inches a second", ft: "feet" };
+function setup(c) {
+  const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+  const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  g.font = "12px system-ui,sans-serif"; g.lineJoin = g.lineCap = "round";
+  return [g, w, h];
+}
+function niceStep(range, n) { const r = range / n, p = 10 ** Math.floor(Math.log10(r)), k = r / p; return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * p; }
+
+function drawChart(card) {
+  const u = live.units.get(card.unit), [g, w, h] = setup(card.canvas);
+  if (!u) return;
+  let lo = 0, hi = 0, tEnd = 5;
+  for (const s of u.series.values()) if (s.pts.length) tEnd = Math.max(tEnd, s.pts[s.pts.length - 1][0]);
+  const tStart = Math.max(0, tEnd - 60);
+  for (const s of u.series.values()) for (const p of s.pts) if (p[0] >= tStart) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+  for (const v of u.limits.values()) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  // never zoom in so far that sensor noise looks like a problem
+  const least = SMALLEST[card.unit] || 0.1;
+  if (hi - lo < least) { if (-lo > hi) lo = hi - least; else hi = lo + least; }
+  const step = niceStep((hi - lo) * 1.08, 4); lo = lo < 0 ? Math.floor(lo * 1.04 / step) * step : 0; hi = Math.ceil(hi * 1.04 / step) * step;
+  if (card.unit === "%" && hi > 100 && lo >= 0) hi = 100;
+  const L = 42, B = 20, T = 6, X = (t) => L + (t - tStart) / (tEnd - tStart) * (w - L - 6), Y = (v) => T + (hi - v) / (hi - lo) * (h - T - B);
+  g.lineWidth = 1; g.textBaseline = "middle"; g.textAlign = "right";
+  const dec = step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)));
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    g.strokeStyle = Math.abs(v) < step / 9 ? "#5b616b" : "#2c3036"; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w - 6, Y(v)); g.stroke();
+    g.fillStyle = "#a9afb9"; g.fillText((Math.abs(v) < step / 9 ? 0 : v).toFixed(dec), L - 7, Y(v));
+  }
+  g.textBaseline = "alphabetic"; g.textAlign = "center";
+  const ts = Math.max(1, niceStep(tEnd - tStart, Math.max(3, w / 110)));
+  for (let t = Math.ceil(tStart / ts) * ts; t <= tEnd; t += ts) { g.fillStyle = "#a9afb9"; if (X(t) < w - 14) g.fillText(`${t}s`, X(t), h - 4); }
+  for (const v of u.limits.values()) { g.strokeStyle = "#f0b03f"; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w - 6, Y(v)); g.stroke(); g.setLineDash([]); }
+  for (const s of u.series.values()) {
+    g.strokeStyle = s.color; g.lineWidth = 2; if (s.dash) g.setLineDash([2, 4]); g.beginPath();
+    let first = true, lastX = -9;
+    for (const p of s.pts) { if (p[0] < tStart) continue; const x = X(p[0]); if (!first && x - lastX < 0.4) continue; first ? g.moveTo(x, Y(p[1])) : g.lineTo(x, Y(p[1])); first = false; lastX = x; }
+    g.stroke(); g.setLineDash([]);
+  }
+  // hover: the value of every line at that moment
+  if (card.hover != null) {
+    const t = tStart + (Math.max(L, Math.min(w - 6, card.hover)) - L) / (w - L - 6) * (tEnd - tStart);
+    g.strokeStyle = "#eef0f3"; g.lineWidth = 1; g.beginPath(); g.moveTo(X(t), T); g.lineTo(X(t), h - B); g.stroke();
+    card.tip.replaceChildren(el("div", {}, `${t.toFixed(1)} s`));
+    for (const [n, s] of u.series) {
+      let p = null; for (const q of s.pts) { if (q[0] > t) break; p = q; }
+      if (!p) continue;
+      g.fillStyle = s.color; g.beginPath(); g.arc(X(p[0]), Y(p[1]), 4, 0, 7); g.fill();
+      card.tip.append(el("div", {}, el("b", {}, num(p[1])), ` ${n}`));
+    }
+    card.tip.hidden = false;
+    card.tip.style.top = "40px";
+    card.tip.style.left = `${Math.min(w - card.tip.offsetWidth, Math.max(0, X(t) + 24))}px`;
+  } else card.tip.hidden = true;
+  card.legend.replaceChildren(
+    ...[...u.series].map(([n, s]) => el("span", {}, el("i", { style: `background:${s.color}` }), `${n} `, el("b", {}, s.pts.length ? num(s.pts[s.pts.length - 1][1]) : ""))),
+    ...[...u.limits].map(([n, v]) => el("span", {}, el("i", { class: "lim" }), `${u.series.has(n) ? n + " limit" : n} `, el("b", {}, num(v)))));
+}
+
+// Up on the screen is the way the robot faced at the start; its left is left.
+function drawTrail(c) {
+  const [g, w, h] = setup(c), tr = live.trail;
+  if (!tr.length) return;
+  let x0 = -14, x1 = 14, y0 = -14, y1 = 14;
+  const grow = (x, y, r) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); };
+  if (Math.abs(tr[0][0]) + Math.abs(tr[0][1]) > 40) { x0 = x1 = tr[0][0]; y0 = y1 = tr[0][1]; grow(x0, y0, 14); } // a field position, not a fresh start
+  for (const p of tr) grow(p[0], p[1], 13);
+  if (live.goal && live.goal.x != null && live.goal.y != null) grow(live.goal.x, live.goal.y, 13);
+  const k = Math.min(w / (y1 - y0), h / (x1 - x0), 7), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const P = (x, y) => [w / 2 - (y - cy) * k, h / 2 - (x - cx) * k], TILE = 23.6;
+  g.lineWidth = 1; g.strokeStyle = "#33373e";
+  for (let i = Math.floor((cy - w / k) / TILE); i * TILE < cy + w / k; i++) { const [px] = P(0, i * TILE); g.beginPath(); g.moveTo(px, 0); g.lineTo(px, h); g.stroke(); }
+  for (let i = Math.floor((cx - h / k) / TILE); i * TILE < cx + h / k; i++) { const [, py] = P(i * TILE, 0); g.beginPath(); g.moveTo(0, py); g.lineTo(w, py); g.stroke(); }
+  g.fillStyle = "#a9afb9"; g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillText("1 square = 1 tile", 8, h - 8);
+  if (live.goal && live.goal.y != null) {
+    const [gx, gy] = P(live.goal.x, live.goal.y);
+    g.strokeStyle = "#35c08a"; g.lineWidth = 2.5; g.setLineDash([7, 5]); g.beginPath(); g.arc(gx, gy, 10.5 * k, 0, 7); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.moveTo(gx - 5, gy); g.lineTo(gx + 5, gy); g.moveTo(gx, gy - 5); g.lineTo(gx, gy + 5); g.stroke();
+  }
+  const [px, py] = P(...tr[tr.length - 1]), hd = tr[tr.length - 1][2] * Math.PI / 180;
+  g.save(); g.translate(px, py); g.rotate(-hd); g.scale(k, k); // from here on in inches, front at the top
+  g.strokeStyle = "#7d8490"; g.lineWidth = 2; g.beginPath();
+  for (const wx of [-7, 7]) for (const wy of [-5.5, 2]) { g.moveTo(wx, wy); g.lineTo(wx, wy + 3.5); }
+  g.stroke();
+  g.fillStyle = "#3b4049cc"; g.strokeStyle = "#a9afb9"; g.lineWidth = 1.5 / k; g.beginPath(); g.roundRect(-6, -7, 12, 14, 1.4); g.fill(); g.stroke();
+  g.strokeStyle = "#eef0f3"; g.lineWidth = 3 / k; g.beginPath(); g.moveTo(-2.6, -2.8); g.lineTo(0, -5.4); g.lineTo(2.6, -2.8); g.stroke();
+  g.restore();
+  // path of the robot's center; a jump (a camera fix) is dotted
+  g.strokeStyle = "#5aa2f5"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(...P(...tr[0]));
+  const jumps = [];
+  for (let i = 1; i < tr.length; i++) {
+    const a = tr[i - 1], b = tr[i];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 8) { jumps.push([a, b]); g.moveTo(...P(...b)); } else g.lineTo(...P(...b));
+  }
+  g.stroke(); g.setLineDash([2, 5]); for (const [a, b] of jumps) { g.beginPath(); g.moveTo(...P(...a)); g.lineTo(...P(...b)); g.stroke(); } g.setLineDash([]);
+  const [sx, sy] = P(...tr[0]); g.fillStyle = "#eef0f3"; g.beginPath(); g.arc(sx, sy, 5, 0, 7); g.fill();
+  g.fillStyle = "#5aa2f5"; g.strokeStyle = "#1b1d21"; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 6, 0, 7); g.fill(); g.stroke();
+}
+
+/** The right half: status, tiles, trail, one graph per unit. */
+function livePanel(waiting) {
+  const cards = new Map();
+  const empty = el("div", { class: "empty" }, waiting), tiles = el("div", { class: "tiles" }), charts = el("div", { class: "charts" });
+  const trailC = el("canvas", { role: "img", "aria-label": "Path the robot has taken" }), readout = el("div", { class: "readout" });
+  const trail = el("div", { class: "card trail", hidden: true }, el("h3", {}, "Where it went"), trailC, readout);
+  const save = el("button", { class: "plain", onclick: saveCsv }, "Save numbers");
+  const head = el("div", { class: "livehead", hidden: true }, el("span", {}, "Live from the robot"), save);
+  const root = el("section", { class: "live", "aria-label": "Live numbers" }, head, empty, tiles, trail, charts);
+  root.refresh = () => {
+    const any = live.trail.length || live.units.size || live.plain.size;
+    empty.hidden = !!any; head.hidden = !any; trail.hidden = !live.trail.length;
+    tiles.hidden = !live.plain.size;
+    tiles.replaceChildren(...[...live.plain].slice(0, 8).map(([n, v]) => el("div", {}, el("b", {}, typeof v === "number" ? (Number.isInteger(v) ? String(v) : num(v)) : v), el("span", {}, n))));
+    if (live.trail.length) {
+      drawTrail(trailC);
+      const [x, y, h] = live.trail[live.trail.length - 1];
+      const part = (n, v, a, b, u) => el("span", {}, `${v >= 0 ? a : b} `, el("b", {}, Math.abs(v).toFixed(1)), ` ${u}`);
+      readout.replaceChildren(part("x", x, "forward", "back", "in"), part("y", y, "left", "right", "in"), part("h", h, "turned left", "turned right", "degrees"));
+    }
+    for (const [unit, card] of cards) if (!live.units.has(unit)) { card.root.remove(); cards.delete(unit); } // left over from the step before
+    for (const unit of live.units.keys()) {
+      if (!live.units.get(unit).series.size) continue;
+      if (!cards.has(unit)) {
+        const card = { unit, canvas: el("canvas", { role: "img", "aria-label": `${UNIT_TITLE[unit] || unit} over time` }), legend: el("div", { class: "legend" }), tip: el("div", { class: "tip", hidden: true }), hover: null };
+        const move = (e) => { card.hover = e.clientX - card.canvas.getBoundingClientRect().left; live.dirty = true; };
+        card.canvas.addEventListener("pointermove", move); card.canvas.addEventListener("pointerdown", move);
+        card.canvas.addEventListener("pointerleave", () => { card.hover = null; live.dirty = true; });
+        cards.set(unit, card);
+        charts.append(card.root = el("div", { class: "card" }, el("h3", {}, `${UNIT_TITLE[unit] || unit}, ${UNIT_NAME[unit] || unit}`.replace(/^(.*), \1$/, "$1").replace("Motor power, power", "Motor power, -1 to 1")), card.legend, card.canvas, card.tip));
+      }
+      drawChart(cards.get(unit));
+    }
+  };
+  return root;
+}
+function saveCsv() {
+  const cols = []; for (const [u, d] of live.units) for (const [n, s] of d.series) cols.push([`${n} (${u})`, s.pts]);
+  const rows = new Map(); cols.forEach(([, pts], i) => pts.forEach(([t, v]) => { const k = t.toFixed(3); if (!rows.has(k)) rows.set(k, []); rows.get(k)[i] = v; }));
+  let out = ["time (s)", ...cols.map((c) => c[0])].join(",") + "\n";
+  for (const [t, r] of [...rows].sort((a, b) => a[0] - b[0])) out += [t, ...cols.map((_, i) => r[i] ?? "")].join(",") + "\n";
+  if (live.trail.length) out += "\nx (in),y (in),heading (deg)\n" + live.trail.map((p) => p.join(",")).join("\n") + "\n";
+  const a = el("a", { href: URL.createObjectURL(new Blob([out], { type: "text/csv" })), download: "robot-numbers.csv" }); a.click(); URL.revokeObjectURL(a.href);
+}
+
+let panel = null, onLive = null;
+(function frame() {
+  if (live.dirty && panel && panel.isConnected) { live.dirty = false; panel.refresh(); if (onLive) onLive(); }
+  requestAnimationFrame(frame);
+})();
+addEventListener("resize", () => { live.dirty = true; });
+
+// ------------------------------------------------------------------ screens
+let session = null;
+const main = $("#main");
+const store = { get(k) { try { return JSON.parse(localStorage.getItem("setup:" + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem("setup:" + k, JSON.stringify(v)); } catch {} } };
+
+async function showHome() {
+  if (session) { session.quit(); session = null; }
+  live.on = false; panel = null; onLive = null;
+  let list;
+  try { list = await (await fetch("/api/tuners")).json(); }
+  catch { main.replaceChildren(el("div", { id: "nolist" }, el("h1", {}, "Can't reach the robot"), el("p", { class: "brief" }, "Turn the robot on and join its Wi-Fi. This page reconnects by itself."))); return; }
+  list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  main.replaceChildren(el("h1", {}, "What do you want to set up?"),
+    el("p", { class: "brief" }, "New robot? Go top to bottom. Changed one part? Just redo that one."),
+    el("ol", { class: "steps" }, list.map((t) => {
+      const m = t.name.match(/^(\d+)\. (.*)$/) || [null, "", t.name], last = store.get(t.name);
+      return el("li", {}, el("button", { onclick: () => startTuner(t) }, el("span", { class: "n" }, m[1]), el("span", { class: "t" }, m[2]), el("span", { class: "d" }, t.description),
+        el("span", { class: "last" }, last ? el("span", { class: "tag " + last.v }, last.v === "PASS" ? "Passed" : last.v === "CHECK" ? "Needs a look" : "Failed") : "Not run here yet", last ? el("br") : null, last ? last.when : null)));
+    })),
+    el("div", { class: "row" }, el("button", { class: "plain", onclick: showWatch }, "Just watch the robot")));
+}
+
+function showWatch() {
+  live.reset(); live.on = true;
+  panel = livePanel("Nothing yet. Start an OpMode and its numbers show up here.");
+  main.replaceChildren(el("div", { class: "row", style: "margin:0 0 16px" }, el("button", { class: "plain", onclick: showHome }, "Back"),
+    el("button", { class: "plain", onclick: () => { live.reset(); showWatch(); } }, "Clear")), panel);
+  live.dirty = true;
+}
+
+function startTuner(tuner) {
+  live.reset(); live.on = false;
+  const title = tuner.name.replace(/^\d+\. /, "");
+  const left = el("section", { class: "do", "aria-live": "polite" });
+  panel = livePanel("Graphs show up here when a step runs.");
+  main.replaceChildren(el("div", { class: "run" }, left, panel)); live.dirty = true;
+  const ws = new WebSocket(`ws://${host}:12649`);
+  let done = false, running = null, stopping = false;
+  const send = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  const s = session = {
+    quit() { if (!done) send({ type: "abort" }); done = true; ws.onclose = null; setTimeout(() => ws.close(), 100); },
+    stop() {
+      if (!running || stopping) return;
+      stopping = true;
+      send(running.canStop ? { type: "stopOpMode", requestId: running.requestId } : { type: "abort" });
+      const b = $(".stop"); if (b) { b.disabled = true; b.textContent = "Stopping"; }
+      if (!running.canStop) { done = true; setTimeout(() => { if (session === s) showHome(); }, 800); } // these can only be quit
+    },
+    get running() { return running; },
+  };
+  const show = (...kids) => left.replaceChildren(el("p", { class: "crumb" }, title), ...kids.flat().filter(Boolean));
+  const say = (text) => { const [brief, more, pic] = String(text || "").split("\n---\n"); return { brief, more, pic }; };
+  const heading = (h, t) => {
+    const more = t.more ? el("p", { class: "more", hidden: true }, t.more) : null;
+    const btn = more ? el("button", { class: "info", "aria-label": "More about this step", "aria-expanded": "false",
+      onclick: () => { more.hidden = !more.hidden; btn.setAttribute("aria-expanded", String(!more.hidden)); } }, "i") : null;
+    return [el("div", { class: "head" }, el("h1", {}, h), btn), t.brief ? el("p", { class: "brief" }, t.brief) : null, more];
+  };
+  const quitRow = () => el("div", { class: "row" }, el("button", { class: "plain", onclick: showHome }, "Quit"));
+  show(el("h1", {}, "Connecting"));
+  const late = setTimeout(() => { if (!done) show(el("h1", {}, "No answer from the robot"), el("p", { class: "brief" }, "Is this page open somewhere else too? Only one can run steps at a time."), quitRow()); }, 8000);
+
+  let last = {};
+  const on = {
+    init() { clearTimeout(late); },
+    confirm(m) {
+      const t = last = say(m.message);
+      show(heading(m.title, t), picture(t.pic), el("button", { class: "big go", onclick: (e) => { e.target.disabled = true; e.target.textContent = "Starting"; send({ type: "confirm", requestId: m.requestId }); } }, "Start"), quitRow());
+      $(".go", left).focus({ preventScroll: true });
+    },
+    opModeRunning(m) {
+      running = m; stopping = false; live.reset(); live.on = true;
+      const status = el("p", { class: "status", role: "status" }, "Starting"), fill = el("i"), bar = el("div", { class: "bar", hidden: true }, fill);
+      const pic = picture(last.pic);
+      show(heading(m.name, last), pic, status, bar,
+        el("div", { class: "stopbar", style: "margin-top:16px" }, el("button", { class: "big stop", onclick: s.stop }, "STOP"), el("p", { class: "hint" }, "or press the space bar")));
+      onLive = () => {
+        if (live.status) { status.textContent = live.status; status.classList.toggle("bad", live.status.startsWith("STOPPED")); }
+        bar.hidden = live.progress == null; fill.style.width = `${100 * Math.min(1, live.progress || 0)}%`;
+        pic.querySelectorAll(".w").forEach((w, i) => w.setAttribute("fill", i === live.extra.wheel ? "#5aa2f5" : "#7d8490"));
+        const gun = pic.querySelector("#gun"); if (gun && live.extra.servo != null) gun.setAttribute("transform", `rotate(${live.extra.servo - 175})`);
+      };
+      live.dirty = true;
+    },
+    inputs(m) {
+      running = null; live.on = false; onLive = null;
+      const t = say(m.inputs.description), get = {};
+      const many = m.inputs.fields.filter((f) => f.type === "ENUM").length > 2;
+      const fields = m.inputs.fields.map((f, i) => {
+        const id = "f" + i;
+        if (f.type === "ENUM" && many) {
+          const sel = el("select", { id }, f.options.map((o) => el("option", { value: o.name, selected: o.name === f.defaultValue }, o.displayName)));
+          get[f.id] = () => sel.value;
+          return el("div", { class: "field short" }, el("label", { class: "l", for: id }, f.name), sel);
+        }
+        if (f.type === "ENUM") {
+          get[f.id] = () => left.querySelector(`input[name=${id}]:checked`)?.value;
+          return el("fieldset", { class: "field" }, el("legend", {}, f.name), f.options.map((o) => el("label", { class: "opt" }, el("input", { type: "radio", name: id, value: o.name, checked: o.name === f.defaultValue }), o.displayName)));
+        }
+        if (f.type === "BOOLEAN") {
+          const c = el("input", { type: "checkbox", checked: f.defaultValue }); get[f.id] = () => c.checked;
+          return el("div", { class: "field" }, el("label", { class: "opt" }, c, f.name));
+        }
+        const isNum = f.type !== "STRING", c = el("input", { id, type: isNum ? "number" : "text", step: f.type === "INT" ? 1 : "any", value: f.defaultValue ?? "", min: f.min, max: f.max, required: !f.allowEmpty });
+        get[f.id] = () => isNum ? Number(c.value) : c.value;
+        return el("div", { class: "field" }, el("label", { class: "l", for: id }, f.name), c);
+      });
+      const form = el("form", { onsubmit: (e) => { e.preventDefault(); $(".go", form).disabled = true; send({ type: "inputs", requestId: m.requestId, values: Object.fromEntries(Object.entries(get).map(([k, g]) => [k, g()])) }); } },
+        fields, el("button", { class: "big go", style: "margin-top:20px" }, "Next"));
+      show(heading(m.inputs.name, t), form, quitRow());
+    },
+    complete(m) {
+      done = true; running = null; live.on = false; onLive = null;
+      const items = Object.entries(m.results || {}).map(([k, v]) => { const r = String(v).match(/^(PASS|CHECK|FAIL)\b[:,]?\s*(.*)$/s); return { k, tag: r ? r[1] : "", v: r ? r[2].replace(/^\(([^()]*)\)$/, "$1") : /^-?\d+\.\d{5,}$/.test(v) ? Number(v).toPrecision(5) : String(v) }; });
+      const worst = items.some((i) => i.tag === "FAIL") ? "FAIL" : items.some((i) => i.tag === "CHECK") ? "CHECK" : "PASS";
+      const n = items.filter((i) => i.tag === "FAIL" || i.tag === "CHECK").length;
+      store.set(tuner.name, { v: worst, when: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }) });
+      const code = Object.values(m.resultCode || {}).join("\n\n");
+      const copy = (btn, text) => { const ok = () => { const o = btn.textContent; btn.textContent = "Copied"; setTimeout(() => btn.textContent = o, 1500); };
+        // the robot's page is plain http, where the clipboard API doesn't exist
+        const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text; document.body.append(ta); ta.select(); if (document.execCommand("copy")) ok(); ta.remove(); };
+      show(el("h1", { class: "verdict" }, n === 0 ? "Done, all good" : `Done. ${n} thing${n > 1 ? "s" : ""} to look at`),
+        el("ul", { class: "res" }, items.map((i) => el("li", {}, el("span", { class: "tag " + i.tag }, { PASS: "✓ Good", CHECK: "! Check", FAIL: "✕ Fix" }[i.tag] || ""), el("b", {}, i.k), i.v ? el("span", { class: "v" }, i.v) : null))),
+        code ? [el("h3", { style: "margin-top:18px" }, "Put this in the code to keep it"), el("pre", {}, code), el("div", { class: "row" }, el("button", { class: "plain", onclick: (e) => copy(e.target, code) }, "Copy code"))] : null,
+        el("div", { class: "row", style: "margin-top:22px" }, el("button", { class: "big go", style: "width:auto;padding:12px 20px;font-size:17px", onclick: showHome }, "Back to the list"), el("button", { class: "plain", onclick: () => startTuner(tuner) }, "Run it again"),
+          el("button", { class: "plain", onclick: (e) => copy(e.target, `${tuner.name}\n` + items.map((i) => `${i.tag} ${i.k}: ${i.v}`).join("\n") + "\n" + code) }, "Copy results")));
+      live.dirty = true;
+    },
+    error(m) {
+      done = true; running = null; live.on = false; onLive = null; clearTimeout(late);
+      const text = String(m.message || "").replace(/^The backend stopped the tuning procedure:\s*/, "");
+      const self = /stopped itself/.test(text);
+      if (/ended before it completed/.test(text)) { showHome(); return; }
+      if (!m.lost) store.set(tuner.name, { v: "FAIL", when: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }) });
+      show(el("h1", { class: "verdict", style: "color:var(--bad)" }, m.lost ? "Lost the robot" : self ? "It stopped itself" : "Fix this first"), el("p", { class: "brief" }, text),
+        el("div", { class: "row" }, el("button", { class: "big go", style: "width:auto;padding:12px 20px;font-size:17px", onclick: () => startTuner(tuner) }, "Run it again"), el("button", { class: "plain", onclick: showHome }, "Back to the list")));
+      live.dirty = true;
+    },
+  };
+  ws.onopen = () => send({ type: "init", id: tuner.id });
+  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (on[m.type]) on[m.type](m); if (m.type !== "init") scrollTo({ top: 0 }); };
+  ws.onclose = () => { clearTimeout(late); if (!done && session === s) on.error({ lost: true, message: "The connection dropped. If something is still moving, turn the robot off." }); };
+}
+
+addEventListener("keydown", (e) => { if (e.code === "Space" && session && session.running) { e.preventDefault(); session.stop(); } });
+$("#home").onclick = showHome;
+connectDash();
+showHome();
+</script>
+</body>
+</html>

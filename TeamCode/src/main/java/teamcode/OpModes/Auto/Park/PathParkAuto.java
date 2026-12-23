@@ -90,6 +90,7 @@ public abstract class PathParkAuto extends LinearOpMode {
                 }
                 follower.update();
                 if (driving) Scheduler.execute();
+                robot.lights.teamColors(timer.seconds());
                 Pose now = follower.pose();
                 log.start().add(now.x()).add(now.y()).add(Math.toDegrees(now.heading()))
                         .add(follower.mode().toString()).add(driving).end();

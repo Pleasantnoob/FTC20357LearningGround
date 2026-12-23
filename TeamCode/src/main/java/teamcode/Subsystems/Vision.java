@@ -3,17 +3,24 @@ package teamcode.Subsystems;
 import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+import com.pedropathing.math.Pose;
+
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Position;
+
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.TreeSet;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
+import teamcode.Utility.CameraMount;
+import teamcode.Utility.TagMemory;
 
 /**
  * Limelight 3A (config name "limelight"): finds which CELL of each HIVE is up from the AprilTags.
@@ -26,7 +33,7 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  * Tag IDs (manual): 30-33 red far from audience, 34-37 red audience side,
  *                   38-41 blue audience side, 42-45 blue far from audience.
  *
- * Limelight setup (web UI at http://172.29.0.1:5801 with the Limelight plugged into the hub):
+ * Limelight web page settings (web UI at http://172.29.0.1:5801 with the Limelight plugged into the hub):
  * pipeline PIPELINE = AprilTag (fiducial), family 36h11, tag size 82.55 mm (3.25 in).
  *
  * Use:
@@ -36,7 +43,6 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  * Nothing talks to the Limelight until start(), so OpModes that don't use it pay nothing.
  */
 @Config
-@Configurable // also editable in Panels (Configurables widget)
 public class Vision {
     /** The four CELLS and their tag IDs. */
     public enum Cell {
@@ -89,11 +95,36 @@ public class Vision {
      */
     public static boolean FAR_CELL_IS_HIGH_Y = true;
 
-    // ---------------- Camera mount (from "4. Limelight setup" on the tuner page) ----------------
+    /**
+     * When true, MainDrive fixes odometry drift with the tags (Utility/TagMemory explains how).
+     * OFF until the camera mount below is found and the drift test on the tuner page passes.
+     */
+    public static boolean FIX_DRIFT = false;
+
+    // ---------------- Camera mount (from "6. Camera" on the tuner page) ----------------
     // Robot frame: forward / left from the robot's center of rotation, up from the floor.
-    // Pitch: + = tilted UP. Yaw: + = turned LEFT (counterclockwise). PLACEHOLDERS until measured.
+    // Pitch: + = tilted UP. Yaw: + = turned LEFT. Roll: + = clockwise as the camera sees it.
+    // All 0 = not found yet, and nothing uses the camera for position.
     public static double CAMERA_FORWARD_IN = 0, CAMERA_LEFT_IN = 0, CAMERA_UP_IN = 0;
-    public static double CAMERA_PITCH_DEG = 0, CAMERA_YAW_DEG = 0;
+    public static double CAMERA_YAW_DEG = 0, CAMERA_PITCH_DEG = 0, CAMERA_ROLL_DEG = 0;
+
+    public static boolean mountKnown() { return CAMERA_UP_IN != 0; }
+
+    public static void setMount(CameraMount m) {
+        CAMERA_FORWARD_IN = m.forward;
+        CAMERA_LEFT_IN = m.left;
+        CAMERA_UP_IN = m.up;
+        CAMERA_YAW_DEG = m.yaw;
+        CAMERA_PITCH_DEG = m.pitch;
+        CAMERA_ROLL_DEG = m.roll;
+    }
+
+    /** A tag in the newest frame, in the camera's frame: x right, y down, z away (inches). */
+    public static class Tag {
+        public final int id;
+        public final double x, y, z;
+        Tag(int id, double x, double y, double z) { this.id = id; this.x = x; this.y = y; this.z = z; }
+    }
 
     private final HardwareMap hardwareMap;
     private Limelight3A limelight;
@@ -104,6 +135,8 @@ public class Vision {
     private long lastResultStamp = -1;
     private int framesProcessed = 0;
     private final TreeSet<Integer> idsThisFrame = new TreeSet<>();
+    private final List<Tag> tags = new ArrayList<>();
+    private int framesUsed = 0;
 
     public Vision(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
@@ -141,7 +174,9 @@ public class Vision {
         redUp = null;
         blueUp = null;
         framesProcessed = 0;
+        framesUsed = 0;
         idsThisFrame.clear();
+        tags.clear();
     }
 
     // ---------------- Every loop ----------------
@@ -158,12 +193,18 @@ public class Vision {
         framesProcessed++;
 
         idsThisFrame.clear();
+        tags.clear();
         EnumMap<Cell, Boolean> seen = new EnumMap<>(Cell.class);
         if (result.isValid()) {
-            List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
-            if (tags != null) {
-                for (LLResultTypes.FiducialResult t : tags) {
+            List<LLResultTypes.FiducialResult> found = result.getFiducialResults();
+            if (found != null) {
+                for (LLResultTypes.FiducialResult t : found) {
                     idsThisFrame.add(t.getFiducialId());
+                    if (t.getTargetPoseCameraSpace() != null) {
+                        Position p = t.getTargetPoseCameraSpace().getPosition().toUnit(DistanceUnit.INCH);
+                        // all 0 = the pipeline's 3D output is off
+                        if (p.z > 0) tags.add(new Tag(t.getFiducialId(), p.x, p.y, p.z));
+                    }
                     Cell c = Cell.forTag(t.getFiducialId());
                     if (c != null) seen.put(c, true);
                 }
@@ -220,6 +261,24 @@ public class Vision {
 
     /** Tag IDs in the newest frame, e.g. "[30, 31]". */
     public String getIdsThisFrame() { return idsThisFrame.toString(); }
+
+    /** Tags with a position in the newest frame. */
+    public List<Tag> getTags() { return tags; }
+
+    /**
+     * How far odometry has drifted, from the nearest tag in a new frame: {dx, dy} to add to the
+     * robot's position, or null. Call every loop, after update().
+     */
+    public double[] driftFix(TagMemory memory, Pose robot, double speed, double turnDeg) {
+        if (!mountKnown() || framesUsed == framesProcessed) return null;
+        framesUsed = framesProcessed;
+        Tag near = null;
+        for (Tag t : tags) if (near == null || t.z < near.z) near = t;
+        if (near == null) return null;
+        double[] r = new CameraMount(CAMERA_FORWARD_IN, CAMERA_LEFT_IN, CAMERA_UP_IN,
+                CAMERA_YAW_DEG, CAMERA_PITCH_DEG, CAMERA_ROLL_DEG).toRobot(near.x, near.y, near.z);
+        return memory.look(near.id, robot.x(), robot.y(), robot.heading(), speed, turnDeg, r[0], r[1], r[2]);
+    }
 
     public Limelight3A getLimelight() { return limelight; }
 
