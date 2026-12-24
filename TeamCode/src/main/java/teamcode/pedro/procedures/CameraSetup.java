@@ -41,7 +41,7 @@ public class CameraSetup extends SetupProcedure {
     @Override
     protected void steps() throws InterruptedException {
         Inputs in = inputs("What do you want to do?", text("Start with the first one.",
-                "You need one printed AprilTag (36h11, 3.25 in) taped flat to a wall. The drift test uses the same tag.", "camera"));
+                "You need one printed AprilTag (36h11, 3.25 in) taped flat to a wall. The drift test uses the same tag."));
         Inputs.Field<Job> job = in.e("Job", Job.class).withDefault(Job.MOUNT);
         awaitInputs(in);
 
@@ -49,7 +49,7 @@ public class CameraSetup extends SetupProcedure {
         if (!c.started) abort("There's no \"limelight\" in the robot config. Plug it into the hub's USB port, scan, and save it with that name.");
         if (c.frames == 0) abort("The Limelight is in the config but sends nothing. Unplug and replug its USB cable. "
                 + "If that doesn't help, check that pipeline " + Vision.PIPELINE + " is an AprilTag pipeline (docs in Vision.java).");
-        result("Connection", "PASS: " + Math.round(c.frames / Connect.SECONDS) + " frames a second");
+        report("Connection", "PASS: " + Math.round(c.frames / Connect.SECONDS) + " frames a second");
 
         switch (job.get()) {
             case MOUNT: mount(); break;
@@ -60,7 +60,7 @@ public class CameraSetup extends SetupProcedure {
 
     private void mount() throws InterruptedException {
         Inputs in = inputs("Tag height", text("How high is the middle of the tag off the floor?",
-                "The only thing to measure. Put it about as high as the camera, on a wall with 4 ft of clear floor.", "camera"));
+                "The only thing to measure. Put it about as high as the camera, on a wall with 4 ft of clear floor."));
         Inputs.Field<Double> height = in.d("Tag height (in)").withDefault(12.0);
         awaitInputs(in);
         List<CameraMount.Look> looks = runOpMode(new Collect());
@@ -71,14 +71,14 @@ public class CameraSetup extends SetupProcedure {
         CameraMount.Fit fit = CameraMount.solve(looks, height.get());
         CameraMount m = fit.mount;
         boolean sane = fit.errorIn < 1 && Math.hypot(m.forward, m.left) < 14 && m.up > 0 && m.up < 20;
-        result("Fit", (sane ? "PASS" : "CHECK: run it again, slower") + ": within " + f2(fit.errorIn) + " in over " + fit.used + " looks");
-        result("Camera is", f1(Math.abs(m.forward)) + " in " + (m.forward >= 0 ? "in front of" : "behind") + " center, "
+        report("Fit", (sane ? "PASS" : "CHECK: run it again, slower") + ": within " + f2(fit.errorIn) + " in over " + fit.used + " looks");
+        report("Camera is", f1(Math.abs(m.forward)) + " in " + (m.forward >= 0 ? "in front of" : "behind") + " center, "
                 + f1(Math.abs(m.left)) + " in " + (m.left >= 0 ? "left" : "right") + ", " + f1(m.up) + " in up");
-        result("Camera points", f1(m.yaw) + " degrees left, " + f1(m.pitch) + " up, rolled " + f1(m.roll));
+        report("Camera points", f1(m.yaw) + " degrees left, " + f1(m.pitch) + " up, rolled " + f1(m.roll));
         RobotLog.ii("CameraSetup", String.format(Locale.US, "fit %.2f in, %d looks: fwd %.2f left %.2f up %.2f yaw %.1f pitch %.1f roll %.1f",
                 fit.errorIn, fit.used, m.forward, m.left, m.up, m.yaw, m.pitch, m.roll));
         if (sane) Vision.setMount(m); // used right away, until the robot restarts
-        code(Language.JAVA, "// Subsystems/Vision.java\n"
+        keep("// Subsystems/Vision.java\n"
                 + "public static double CAMERA_FORWARD_IN = " + f2(m.forward) + ", CAMERA_LEFT_IN = " + f2(m.left)
                 + ", CAMERA_UP_IN = " + f2(m.up) + ";\n"
                 + "public static double CAMERA_YAW_DEG = " + f1(m.yaw) + ", CAMERA_PITCH_DEG = " + f1(m.pitch)
@@ -88,14 +88,14 @@ public class CameraSetup extends SetupProcedure {
     private void drift() throws InterruptedException {
         if (!Vision.mountKnown()) abort("Run \"Find where the camera is mounted\" first.");
         double[] r = runOpMode(new DriftTest());
-        result("Tag looks", (int) r[1] + " after the first");
-        result("Biggest drift it saw", r[1] < 1 ? "none: it never came back to the tag and sat still" : f2(r[0]) + " in");
-        result("Camera agrees", r[1] < 1 ? "CHECK: run it again" : r[0] < 2 ? "PASS" : "CHECK: over 2 in. Slipping wheel, or the camera mount is off");
+        report("Tag looks", (int) r[1] + " after the first");
+        report("Biggest drift it saw", r[1] < 1 ? "none: it never came back to the tag and sat still" : f2(r[0]) + " in");
+        report("Camera agrees", r[1] < 1 ? "CHECK: run it again" : r[0] < 2 ? "PASS" : "CHECK: over 2 in. Slipping wheel, or the camera mount is off");
     }
 
     private void cells() throws InterruptedException {
         Cells seen = runOpMode(new Cells());
-        Inputs in = inputs("Which cells are up?", text("Look at the hives.", "Up = tipped up, opening high.", "camera"));
+        Inputs in = inputs("Which cells are up?", text("Look at the hives.", "Up = tipped up, opening high."));
         Inputs.Field<Up> red = in.e("Red hive", Up.class).withDefault(Up.AUDIENCE);
         Inputs.Field<Up> blue = in.e("Blue hive", Up.class).withDefault(Up.FAR);
         awaitInputs(in);
@@ -103,8 +103,8 @@ public class CameraSetup extends SetupProcedure {
         Vision.Cell b = blue.get() == Up.FAR ? Vision.Cell.BLUE_FAR : Vision.Cell.BLUE_AUDIENCE;
         boolean up = seen.cells.contains(r) || seen.cells.contains(b), down = false;
         for (Vision.Cell x : seen.cells) if (x != r && x != b) down = true;
-        result("Cells seen", seen.cells.isEmpty() ? "none" : seen.cells.toString());
-        result("Seen = up?", seen.cells.isEmpty() ? "CHECK: no hive tags in view from here"
+        report("Cells seen", seen.cells.isEmpty() ? "none" : seen.cells.toString());
+        report("Seen = up?", seen.cells.isEmpty() ? "CHECK: no hive tags in view from here"
                 : up && !down ? "PASS: only up cells. Vision.AIM_AT_UP_CELL can work"
                 : down && !up ? "FAIL: it sees the DOWN cells, so the rule in Vision is backwards for this mount"
                 : "FAIL: it sees both, so seeing a cell doesn't mean it's up");
@@ -120,7 +120,7 @@ public class CameraSetup extends SetupProcedure {
 
         Connect() {
             super("Check the camera", "Point the robot at the tag. This just listens to the camera for 4 seconds.",
-                    "The Limelight takes about 20 seconds to boot after the robot turns on.", "camera");
+                    "The Limelight takes about 20 seconds to boot after the robot turns on.");
         }
 
         @Override
@@ -146,7 +146,7 @@ public class CameraSetup extends SetupProcedure {
             super("Push it around", "Stand 3 to 4 ft from the tag. Slowly push the robot side to side and closer and farther, "
                             + "and turn it left and right. Keep the tag in view. It finishes by itself.",
                     "Slow is good: it only counts looks when the robot is nearly still. Turning matters most, "
-                            + "about 25 degrees each way.", "camera");
+                            + "about 25 degrees each way.");
         }
 
         @Override
@@ -191,7 +191,7 @@ public class CameraSetup extends SetupProcedure {
             super("Drift test", "Hold still facing the tag for 2 seconds, push the robot all around, come back to face the tag, "
                             + "and hold still again. Repeat, then press Stop.",
                     "The first look remembers where the tag is. Every look after that shows how far odometry has drifted, and fixes it. "
-                            + "A jump in the trail is a fix.", "camera");
+                            + "A jump in the trail is a fix.");
         }
 
         @Override
@@ -233,7 +233,7 @@ public class CameraSetup extends SetupProcedure {
 
         Cells() {
             super("Look at the hives", "Put the robot where it shoots from, facing the hives. It looks for 5 seconds.",
-                    "The tags are under each cell. This finds out whether the camera sees the up cells or the down ones.", "camera");
+                    "The tags are under each cell. This finds out whether the camera sees the up cells or the down ones.");
         }
 
         @Override

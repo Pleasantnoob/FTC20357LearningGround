@@ -55,7 +55,7 @@ Fill in the port column as things get wired. The names live in `RobotMap.java`.
 
 ## Setup order (do them in order; each needs the ones before it)
 
-Everything is on the **setup page**, `192.168.43.1:10158`: laptop on the robot's Wi-Fi, open it in a browser, go top to bottom. No Driver Hub or controller needed. Each step says what to do, shows live graphs and a trail of where the robot went, and ends with what's good, what to check, and code to copy. The STOP button or the space bar stops any step. FTC Dashboard is `192.168.43.1:8080/dash`. To try it without the robot: `python tools/preview/preview.py`.
+Everything is on the **setup page**, `192.168.43.1:10158`: laptop on the robot's Wi-Fi, open it in a browser, go top to bottom. No Driver Hub or controller needed. Each step says what to do, shows live graphs and a trail of where the robot went, and ends with what's good and what to check. The numbers save on the robot (`/sdcard/FIRST/data/Setup_*.txt`) and go in the code from there. The STOP button or the space bar stops any step. FTC Dashboard is `192.168.43.1:8080/dash`. To try it without the robot: `python tools/preview/preview.py`.
 
 | # | Step | Where | Status |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Everything is on the **setup page**, `192.168.43.1:10158`: laptop on the robot's
 | 2 | Odometry: push 1 tile forward, 1 tile left, then it checks the rest itself; out-and-back drift check | Setup page 2 | done 2026-12-22 (out-and-back is new, not run) |
 | 3 | Intake + transfer: directions, stall current, stops at 4 | Setup page 3 | |
 | 4 | Flywheel: direction, kS / kV, holds speed, then "Shoot 4" (every volley is saved to `/sdcard/FIRST/data/volleys.csv`) | Setup page 4 (or ShooterTuner with a controller) | kS / kV done 2026-12-18. Shoot 4 is new, not run |
-| 5 | Turret: gear off, center the servos, gear on facing forward, line up the servos, sweep. Program the Axons first: [AXON.md](AXON.md) | Setup page 5 | |
+| 5 | Turret: gear off, both servos hold 175, gear on facing forward, sweep. The rest by hand. Program the Axons first: [AXON.md](AXON.md) | Setup page 5 | |
 | 6 | Camera: where it's mounted (one tag on a wall), drift test, which hive cells it sees | Setup page 6 | |
 | 7 | Path following (Pedro speed / braking). **Changes with weight**, so last | Setup page 7 | redo when weight is close to final |
 | 8 | Test drive | Setup page 8 | |
@@ -111,10 +111,10 @@ trusting one of these, **check it on the robot** with the step listed.
 14. **Turret servos: same direction, Axon loss-of-signal = Release.** Reversing one, or Hold, makes them fight.
 15. **Shooter encoder reads backwards** (`Shooter.ENCODER_REVERSED = true`). When the shooter was rebuilt to shoot from under the wheel (2026-12-18), `SHOOTER_DIR` flipped to FORWARD; setDirection flips the encoder with it, so this stays true. *Check:* ShooterTuner with RAW_POWER 0.3: wheel spins the shooting way and rpm reads positive.
 
-16. **Turret + degrees = counterclockwise (left).** Whether "servo position up" turns it left or right depends on how the servos are mounted; `Turret.invertDirection` fixes it. *Check:* setup page 5, "Left servo".
+16. **Turret + degrees = counterclockwise (left).** Whether "servo position up" turns it left or right depends on how the servos are mounted; `Turret.invertDirection` fixes it. *Check:* setup page 5, "Sweep": it should go left first.
 17. **Does the Limelight see the UP cells' tags or the DOWN cells'?** The tags are under the cells facing down, so it depends on camera height and angle. `Vision` assumes seen = up. *Check:* setup page 6, "Which hive cells it sees", from the shooting spot.
 18. **Far-from-audience cells are the high-y ones** (`Vision.FAR_CELL_IS_HIGH_Y = true`). This follows from our frame (audience along y = 0) and the manual's tag list, so it isn't a guess anymore.
-19. **The turret's forward isn't the middle of its range yet.** It sits at 0.85 (about 297 of 350 degrees), so it can turn a lot one way and barely the other. The fix is mechanical: servos to 0.5, gear back on facing forward. Then set `Tuned.TURRET_LOCK_LEFT_POS` to 0.5 (setup page 5 does the steps and prints the line). *Check:* the slow sweep reaches the same angle both ways.
+19. **The turret's forward isn't the middle of its range yet.** It sits at 0.85 (about 297 of 350 degrees), so it can turn a lot one way and barely the other. The fix is mechanical: servos to 0.5, gear back on facing forward. Then set `Tuned.TURRET_LOCK_LEFT_POS` to 0.5 (setup page 5 holds 175 for you). *Check:* the slow sweep reaches the same angle both ways.
 20. **Only one Limelight relay.** FTC Dashboard forwards the Limelight's ports (5800/5801/5805/5807). A second one in the app crash-loops the hub whenever the Limelight is plugged in (Control Hub light blinks blue, log says `BindException: Address already in use`). Panels had one; Panels was removed 2026-12-23. *Check:* if a new dashboard library goes in, boot with the Limelight plugged in.
 21. **Nothing but real libraries in the hub's OnBot External Libraries** (`/sdcard/FIRST/ExternalLibraries`). Sloth tries to load every jar there, and a 2023 `gradle_wrapper.jar` crashed the app at the first OpMode init (`ClassNotFoundException: gradle_wrapper.jar`). It was moved to `/sdcard/FIRST/old_ExternalLibraries` on 2026-12-18.
 

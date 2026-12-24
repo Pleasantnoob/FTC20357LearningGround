@@ -35,20 +35,20 @@ public class Tests extends SetupProcedure {
     @Override
     protected void steps() throws InterruptedException {
         Inputs in = inputs("Pick a test", text("What should it drive?",
-                "Start with the straight line. Curve needs the distance both forward and to the left.", "drive"));
+                "Start with the straight line. Curve needs the distance both forward and to the left."));
         Inputs.Field<Test> test = in.e("Test", Test.class).withDefault(Test.LINE);
         Inputs.Field<Double> tiles = in.d("Distance (tiles)").withDefault(1.0);
         awaitInputs(in);
         if (test.get() == Test.HOLD) {
             double worst = runOpMode(new Hold(plain));
-            result("Pushed off by at most", f1(worst) + " in");
+            report("Pushed off by at most", f1(worst) + " in");
             return;
         }
         double d = Math.max(0.5, Math.min(4, tiles.get())) * 23.6;
         double[] miss = runOpMode(new BackAndForth(watched, test.get(), d));
         if (miss[2] < 1) abort("It was stopped before the first path finished.");
-        result("Average miss", f2(miss[0]) + " in");
-        result("Worst miss", (miss[1] < 1 ? "PASS: " : "CHECK: ") + f2(miss[1]) + " in (under 1 is good)");
+        report("Average miss", f2(miss[0]) + " in");
+        report("Worst miss", (miss[1] < 1 ? "PASS: " : "CHECK: ") + f2(miss[1]) + " in (under 1 is good)");
     }
 
     /** 3 laps. Returns {average miss, worst miss, ends reached}. */
@@ -63,7 +63,7 @@ public class Tests extends SetupProcedure {
             super("Back and forth, 3 laps", "Clear " + Math.round(d / 12 + 2) + " ft in front of it"
                             + (test == Test.CURVE ? " and to its left" : "") + ". It drives there and back 3 times.",
                     "The ring is where it should stop. A trail that misses the ring by more every lap is drift; "
-                            + "one that overshoots and comes back is tuning. If it hits something it stops itself.", "drive");
+                            + "one that overshoots and comes back is tuning. If it hits something it stops itself.");
             this.make = make;
             this.test = test;
             this.d = d;
@@ -123,7 +123,7 @@ public class Tests extends SetupProcedure {
 
         Hold(Function<HardwareMap, Follower> make) {
             super("Hold still", "It holds its spot. Shove it and it should come back. Press Stop when done.",
-                    "The motors push back, so keep fingers away from the wheels.", "return");
+                    "The motors push back, so keep fingers away from the wheels.");
             this.make = make;
         }
 

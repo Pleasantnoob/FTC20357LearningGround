@@ -10,9 +10,9 @@ public abstract class SetupOpMode<T> extends TuningOpMode<T> {
     /** Live numbers for the page. */
     protected final Live live = new Live();
 
-    /** brief = what it does, more = the (i) button, picture = see SetupProcedure.text(). */
-    protected SetupOpMode(String name, String brief, String more, String picture) {
-        super(name, SetupProcedure.text(brief, more, picture), true);
+    /** brief = what it does, more = the (i) button. */
+    protected SetupOpMode(String name, String brief, String more) {
+        super(name, SetupProcedure.text(brief, more), true);
         this.title = name;
     }
 

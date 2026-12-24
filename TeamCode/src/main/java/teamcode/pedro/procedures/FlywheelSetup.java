@@ -38,27 +38,27 @@ public class FlywheelSetup extends SetupProcedure {
         if (Math.abs(rpm) < 200) abort("It read " + Math.round(rpm) + " rpm. If the wheel was spinning, its encoder cable is loose. "
                 + "If it wasn't, check the motor wire and the name \"" + teamcode.RobotMap.SHOOTER + "\" in the config.");
         if (rpm < 0) abort("The speed reads backwards. Set Shooter.ENCODER_REVERSED to " + !Shooter.ENCODER_REVERSED + ", reinstall, run this again.");
-        result("Speed sensor", "PASS: " + Math.round(rpm) + " rpm at 30% power");
+        report("Speed sensor", "PASS: " + Math.round(rpm) + " rpm at 30% power");
 
         double[] fit = runOpMode(new PowerSteps());
         if (fit[2] < 4) abort("It was stopped before there were enough speeds to use (" + (int) fit[2] + " of 7).");
         Shooter.kS = Math.round(fit[0] * 1e4) / 1e4;
         Shooter.kV = Math.round(fit[1] * 1e7) / 1e7;
-        result("Power fit", (fit[3] < 0.02 ? "PASS" : "CHECK") + ": all speeds within " + f1(fit[3] * 100) + "% power of the line");
+        report("Power fit", (fit[3] < 0.02 ? "PASS" : "CHECK") + ": all speeds within " + f1(fit[3] * 100) + "% power of the line");
 
-        Inputs in = inputs("Test speed", text("What speed should it hold?", "Use one you really shoot at.", "flywheel"));
+        Inputs in = inputs("Test speed", text("What speed should it hold?", "Use one you really shoot at."));
         Inputs.Field<Integer> target = in.i("Speed (rpm)").withDefault(3000);
         awaitInputs(in);
         int t = Math.max(500, Math.min(5000, target.get()));
         double[] hold = runOpMode(new HoldSpeed(t));
-        result("Gets up to speed", hold[0] < 0 ? "FAIL: never settled within " + READY_RPM + " rpm" : "PASS: in " + f1(hold[0]) + " s");
-        result("Holds speed", (Math.abs(hold[1]) < 30 && hold[2] < 60 ? "PASS" : "CHECK") + ": average "
+        report("Gets up to speed", hold[0] < 0 ? "FAIL: never settled within " + READY_RPM + " rpm" : "PASS: in " + f1(hold[0]) + " s");
+        report("Holds speed", (Math.abs(hold[1]) < 30 && hold[2] < 60 ? "PASS" : "CHECK") + ": average "
                 + Math.round(t + hold[1]) + " rpm, wobbles " + Math.round(hold[2]) + " rpm");
 
         volleys(t);
         RobotLog.ii("FlywheelSetup", String.format(Locale.US, "kS %.4f kV %.7f err %.4f hold %d: %.2fs %.0f %.0f",
                 Shooter.kS, Shooter.kV, fit[3], t, hold[0], hold[1], hold[2]));
-        code(Language.JAVA, "// Subsystems/Shooter.java\n"
+        keep("// Subsystems/Shooter.java\n"
                 + "public static double kV = " + String.format(Locale.US, "%.7f", Shooter.kV) + ";\n"
                 + "public static double kS = " + String.format(Locale.US, "%.4f", Shooter.kS) + ";\n"
                 + "public static double BOOST = " + f2(Shooter.BOOST) + ";");
@@ -67,7 +67,7 @@ public class FlywheelSetup extends SetupProcedure {
     static class SpinCheck extends SetupOpMode<Double> {
         SpinCheck() {
             super("Spin it up", "Keep clear of the flywheel, nothing loaded. It spins at 30% for 3 seconds.",
-                    "Checks that the speed sensor reads, and reads the right way.", "flywheel");
+                    "Checks that the speed sensor reads, and reads the right way.");
         }
 
         @Override
@@ -95,7 +95,7 @@ public class FlywheelSetup extends SetupProcedure {
         PowerSteps() {
             super("7 speeds", "Nothing loaded. It goes from slow to fast in 7 steps, 42 seconds.",
                     "At each step it notes how much power that speed took. Those points should make a straight line, "
-                            + "and the line tells the robot how much power any speed needs.", "flywheel");
+                            + "and the line tells the robot how much power any speed needs.");
         }
 
         @Override
@@ -142,7 +142,7 @@ public class FlywheelSetup extends SetupProcedure {
         HoldSpeed(int target) {
             super("Hold " + target + " rpm", "Nothing loaded. It should climb to the dashed line and stay there.",
                     "Past the line and back is overshoot. Never reaching it means too little power (kV). "
-                            + "Bouncing around it means kP is too high.", "flywheel");
+                            + "Bouncing around it means kP is too high.");
             this.target = target;
         }
 
@@ -181,12 +181,12 @@ public class FlywheelSetup extends SetupProcedure {
             Shooter.BOOST = boost / 100;
             Volley v = runOpMode(new Shoot4(rpm));
             if (v.at.isEmpty()) {
-                if (volleys == 0) result("Shoot 4", "skipped, nothing counted");
+                if (volleys == 0) report("Shoot 4", "skipped, nothing counted");
                 break;
             }
             volleys++;
             Inputs q = inputs("How many went in?", text(v.words(), "Each volley is saved with its speeds, times and your answer, so keep going: "
-                    + "about 5 at each setting is enough to see which is best.", "flywheel"));
+                    + "about 5 at each setting is enough to see which is best."));
             Inputs.Field<Integer> went = q.i("Went in").withDefault(0);
             Inputs.Field<Next> next = q.e("Then", Next.class).withDefault(Next.AGAIN);
             Inputs.Field<Integer> speed = q.i("Speed (rpm)").withDefault(rpm);
@@ -201,8 +201,8 @@ public class FlywheelSetup extends SetupProcedure {
             boost = Math.max(0, Math.min(100, push.get()));
         }
         if (volleys == 0) return;
-        result("Volleys", volleys + " shot, " + in + " of " + shot + " went in");
-        if (best < 1e8) result("Fastest 4", f2(best) + " s at " + bestRpm + " rpm with " + Math.round(bestBoost)
+        report("Volleys", volleys + " shot, " + in + " of " + shot + " went in");
+        if (best < 1e8) report("Fastest 4", f2(best) + " s at " + bestRpm + " rpm with " + Math.round(bestBoost)
                 + "% boost, slowest pollen " + Math.round(bestDrop) + " rpm under");
     }
 
@@ -247,7 +247,7 @@ public class FlywheelSetup extends SetupProcedure {
         Shoot4(int target) {
             super("Shoot 4", "It shoots! Aim it at the hive from where you'd really shoot, load 4 pollen, press Start.",
                     "It spins up to " + target + " rpm, then both rollers feed with " + Math.round(Shooter.BOOST * 100) + "% extra power. "
-                            + "The speed line should stay near the dashed one. No pollen? Press Start, then Stop, to skip.", "flywheel");
+                            + "The speed line should stay near the dashed one. No pollen? Press Start, then Stop, to skip.");
             this.target = target;
         }
 

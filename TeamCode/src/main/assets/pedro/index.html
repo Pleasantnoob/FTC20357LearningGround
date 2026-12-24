@@ -6,7 +6,7 @@
   Port 12649  Pedro's tuner: which step is running, forms, results (Procedure in the Java).
   Port 8000   FTC Dashboard's own socket: live numbers. pedro/Live.java explains the names.
   Nothing here is about one particular step. Titles, text and numbers all come from the Java in
-  pedro/procedures. Only PICS (the little animations) lives here.
+  pedro/procedures. No pictures or code on purpose: results are saved on the robot (SetupProcedure).
   Try it without a robot: python tools/preview/preview.py
 -->
 <html lang="en">
@@ -56,8 +56,6 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
 .info[aria-expanded=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
 .brief{font-size:17px;margin:10px 0 0}
 .more{margin:12px 0 0;padding:12px 14px;background:var(--raised);border-radius:6px;color:var(--text);font-size:15px}
-.pic{margin:16px 0;background:var(--panel);border-radius:8px;overflow:hidden}
-.pic svg{display:block;width:100%;height:auto}
 .big{display:block;width:100%;border:0;border-radius:8px;padding:16px;font-size:20px;font-weight:650}
 .go{background:var(--accent);color:#07172b}
 .go:hover{background:#7bb6fa}
@@ -68,7 +66,7 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
 .plain:hover{background:var(--raised)}
 .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center}
 .hint{color:var(--muted);font-size:14px;margin-top:8px;text-align:center}
-.status{font-size:22px;font-weight:600;line-height:1.25;min-height:1.25em}
+.status{margin:18px 0 0;font-size:22px;font-weight:600;line-height:1.25;min-height:1.25em}
 .status.bad{color:var(--bad)}
 .bar{height:8px;background:var(--raised);border-radius:4px;overflow:hidden;margin:10px 0 0}
 .bar i{display:block;height:100%;background:var(--accent);width:0}
@@ -93,7 +91,6 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
 .res span.v{grid-column:2;color:var(--muted);overflow-wrap:anywhere}
 .tag{font-size:13px;font-weight:650;white-space:nowrap}
 .tag.PASS{color:var(--good)}.tag.CHECK{color:var(--warn)}.tag.FAIL{color:var(--bad)}
-pre{background:#0b0c0e;border:1px solid var(--line);border-radius:6px;padding:12px;overflow:auto;font:13px/1.5 Consolas,ui-monospace,monospace;margin:8px 0 0}
 
 /* live */
 .live{display:grid;gap:16px}
@@ -125,25 +122,6 @@ pre{background:#0b0c0e;border:1px solid var(--line);border-radius:6px;padding:12
   .trail canvas{height:300px}
   header .dashlink{display:none}
 }
-
-/* pictures */
-.floor{stroke:#33373e;stroke-width:1}
-.ink{stroke:var(--text);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.pk{stroke:var(--accent);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.lbl{fill:var(--muted);font-size:9px;font-family:system-ui,sans-serif}
-.mv{animation:4s ease-in-out infinite}
-@keyframes up{0%,12%{transform:translateY(34px)}60%,100%{transform:translateY(-34px)}}
-@keyframes left{0%,12%{transform:translateX(48px)}60%,100%{transform:translateX(-48px)}}
-@keyframes there{0%,8%{transform:translateY(34px)}45%,55%{transform:translateY(-34px)}92%,100%{transform:translateY(34px)}}
-@keyframes thereL{0%,8%{transform:translateX(48px)}45%,55%{transform:translateX(-48px)}92%,100%{transform:translateX(48px)}}
-@keyframes cw{to{transform:rotate(360deg)}}
-@keyframes ccw{to{transform:rotate(-360deg)}}
-@keyframes loop{0%,6%{transform:translate(0,0) rotate(0)}25%{transform:translate(-62px,-22px) rotate(-60deg)}50%{transform:translate(4px,-38px) rotate(30deg)}75%{transform:translate(64px,-8px) rotate(80deg)}94%,100%{transform:translate(0,0) rotate(0)}}
-@keyframes wob{0%,100%{transform:translate(-26px,6px) rotate(18deg)}50%{transform:translate(26px,-4px) rotate(-18deg)}}
-@keyframes ball{0%{transform:translate(0,0)}40%{transform:translate(58px,-8px)}75%,100%{transform:translate(96px,-58px)}}
-@keyframes shot{0%{transform:translate(0,0);opacity:1}35%{transform:translate(42px,0)}100%{transform:translate(120px,-46px);opacity:0}}
-@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
-@media (prefers-reduced-motion:reduce){.mv{animation:none!important}}
 </style>
 </head>
 <body>
@@ -174,48 +152,10 @@ const host = location.hostname || "192.168.43.1";
 $("#dash").href = `http://${host}:8080/dash`;
 const COLORS = ["#3987e5", "#d95926", "#199e70"];
 
-// ------------------------------------------------------------------ pictures
-// A plain robot seen from above: wheels, a box, and an arrow on the front (intake) side.
-const R = `<g><path d="M-18-15v11M18-15v11M-18 5v11M18 5v11" stroke="#7d8490" stroke-width="5" stroke-linecap="round"/>
-  <rect x="-15" y="-19" width="30" height="38" rx="4" fill="#3b4049" stroke="#a9afb9" stroke-width="1.5"/>
-  <path d="M-7-6 0-13 7-6" fill="none" stroke="#eef0f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-const floor = '<path class="floor" d="M0 35H240M0 75H240M0 115H240M40 0V150M80 0V150M120 0V150M160 0V150M200 0V150"/>';
-const scene = (body) => `<svg viewBox="0 0 240 150" aria-hidden="true">${floor}${body}</svg>`;
-const robotAt = (anim, dur = 4) => `<g transform="translate(120 82)"><g class="mv" style="animation-name:${anim};animation-duration:${dur}s">${R}</g></g>`;
-const PICS = {
-  "push-forward": () => scene(`${robotAt("up")}<path class="pk" d="M172 112V42M164 52l8-10 8 10"/><text class="lbl" x="184" y="80">1 tile</text>`),
-  "push-left": () => scene(`${robotAt("left")}<path class="pk" d="M158 132H82M92 124l-10 8 10 8"/><text class="lbl" x="106" y="146">1 tile</text>`),
-  "drive": () => scene(robotAt("there")),
-  "drive-left": () => scene(robotAt("thereL")),
-  "spin": () => scene(`${robotAt("cw", 5).replace("ease-in-out", "linear")}<path class="pk" d="M84 60a42 42 0 0 1 60-18M137 34l8 8-10 6"/>`),
-  "return": () => scene(`<circle cx="120" cy="82" r="27" fill="none" stroke="#35c08a" stroke-width="2.5" stroke-dasharray="6 5"/>${robotAt("loop", 7)}`),
-  "wheels": () => scene(`<g transform="translate(120 88) scale(2)">${R}
-    <rect class="w" x="-21" y="-17" width="6" height="15" rx="2"/><rect class="w" x="15" y="-17" width="6" height="15" rx="2"/>
-    <rect class="w" x="-21" y="3" width="6" height="15" rx="2"/><rect class="w" x="15" y="3" width="6" height="15" rx="2"/></g>
-    <text class="lbl" x="106" y="22">front</text>`),
-  "rollers": () => `<svg viewBox="0 0 240 150" aria-hidden="true"><path class="ink" d="M20 128H220" opacity=".4"/>
-    <g transform="translate(92 96)"><g class="mv" style="animation:cw 1.4s linear infinite"><circle class="ink" r="17"/><path class="ink" d="M-17 0H17"/></g></g>
-    <g transform="translate(150 66)"><g class="mv" style="animation:cw 1.4s linear infinite"><circle class="ink" r="17"/><path class="ink" d="M-17 0H17"/></g></g>
-    <circle class="mv" style="animation:ball 2.6s ease-in infinite" cx="44" cy="118" r="9" fill="#f5c93b"/>
-    <text class="lbl" x="76" y="142">intake</text><text class="lbl" x="172" y="70">transfer</text></svg>`,
-  "flywheel": () => `<svg viewBox="0 0 240 150" aria-hidden="true">
-    <g transform="translate(104 58)"><g class="mv" style="animation:ccw .9s linear infinite"><circle class="ink" r="34"/><circle class="ink" r="6"/><path class="ink" d="M0-34V-6M29 17 5 3M-29 17-5 3"/></g></g>
-    <circle class="mv" style="animation:shot 1.6s ease-in infinite" cx="62" cy="102" r="9" fill="#f5c93b"/><path class="ink" d="M40 114H140Q170 112 186 94" opacity=".5"/></svg>`,
-  "turret": () => {
-    const a = (d, r) => { const t = (d - 90) * Math.PI / 180; return `${(120 + r * Math.cos(t)).toFixed(1)} ${(82 + r * Math.sin(t)).toFixed(1)}`; };
-    return `<svg viewBox="0 0 240 150" aria-hidden="true"><path class="ink" opacity=".45" d="M${a(-175, 54)}A54 54 0 1 1 ${a(175, 54)}"/>
-    <path class="pk" d="M${a(0, 48)}L${a(0, 60)}"/><text class="lbl" x="126" y="19">forward = middle</text>
-    <text class="lbl" x="82" y="147">0°</text><text class="lbl" x="136" y="147">350°</text>
-    <g transform="translate(120 82)"><g id="gun"><circle class="ink" r="26"/><rect x="-6" y="-42" width="12" height="30" rx="2" fill="#5aa2f5"/></g></g></svg>`; },
-  "camera": () => scene(`<rect x="106" y="6" width="28" height="7" fill="#eef0f3"/><text class="lbl" x="140" y="13">tag</text>
-    <g transform="translate(120 104)"><g class="mv" style="animation:wob 5s ease-in-out infinite"><path d="M0-30-26-86H26Z" fill="#5aa2f5" opacity=".18"/>${R}</g></g>`),
-};
-const picture = (name) => { const d = el("div", { class: "pic" }); d.innerHTML = PICS[name] ? PICS[name]() : ""; return d; };
-
 // ------------------------------------------------------------------ live numbers
 const live = {
-  t0: null, units: new Map(), plain: new Map(), trail: [], goal: null, status: "", progress: null, dirty: false, on: false, extra: {},
-  reset() { Object.assign(this, { t0: null, units: new Map(), plain: new Map(), trail: [], goal: null, status: "", progress: null, dirty: true, extra: {} }); },
+  t0: null, units: new Map(), plain: new Map(), trail: [], goal: null, status: "", progress: null, dirty: false, on: false,
+  reset() { Object.assign(this, { t0: null, units: new Map(), plain: new Map(), trail: [], goal: null, status: "", progress: null, dirty: true }); },
 };
 // "intake (A)" -> name + unit. Our OpModes' older names ("rpm", "battery V") work too.
 const LOOSE = [[/^(.*)\bdeg\/s$/, "deg/s"], [/^(.*)\bdeg$/, "deg"], [/^(.*)\bV$/, "V"], [/^(.*)\brpm\b(.*)$/, "rpm"], [/^(.*)\bpower$/, "power"], [/^loop ms(.*)$/, "ms"]];
@@ -237,7 +177,6 @@ function ingest(data, stamp) {
     const v = Number(raw);
     if (raw === "" || raw === null || !isFinite(v)) { if (typeof raw === "string" && !/^\s*$/.test(raw)) live.plain.set(k, raw); continue; }
     if (k === "progress") { live.progress = v; continue; }
-    if (k === "wheel") { live.extra.wheel = v; continue; }
     if (k === "goal x") { live.goal = { ...(live.goal || {}), x: v }; continue; }
     if (k === "goal y") { live.goal = { ...(live.goal || {}), y: v }; continue; }
     if (k === "pose x (in)" || k === "x") { pose.x = v; continue; }
@@ -245,7 +184,6 @@ function ingest(data, stamp) {
     if (k === "pose heading (deg)" || k === "heading deg") { pose.h = v; continue; }
     const p = parseKey(k);
     if (!p.unit) { live.plain.set(p.name, v); continue; }
-    if (p.name === "servo") live.extra.servo = v;
     if (!live.units.has(p.unit)) live.units.set(p.unit, { series: new Map(), limits: new Map() });
     const u = live.units.get(p.unit);
     if (p.limit) { u.limits.set(p.name, v); continue; }
@@ -492,7 +430,7 @@ function startTuner(tuner) {
     get running() { return running; },
   };
   const show = (...kids) => left.replaceChildren(el("p", { class: "crumb" }, title), ...kids.flat().filter(Boolean));
-  const say = (text) => { const [brief, more, pic] = String(text || "").split("\n---\n"); return { brief, more, pic }; };
+  const say = (text) => { const [brief, more] = String(text || "").split("\n---\n"); return { brief, more }; };
   const heading = (h, t) => {
     const more = t.more ? el("p", { class: "more", hidden: true }, t.more) : null;
     const btn = more ? el("button", { class: "info", "aria-label": "More about this step", "aria-expanded": "false",
@@ -508,20 +446,17 @@ function startTuner(tuner) {
     init() { clearTimeout(late); },
     confirm(m) {
       const t = last = say(m.message);
-      show(heading(m.title, t), picture(t.pic), el("button", { class: "big go", onclick: (e) => { e.target.disabled = true; e.target.textContent = "Starting"; send({ type: "confirm", requestId: m.requestId }); } }, "Start"), quitRow());
+      show(heading(m.title, t), el("button", { class: "big go", onclick: (e) => { e.target.disabled = true; e.target.textContent = "Starting"; send({ type: "confirm", requestId: m.requestId }); } }, "Start"), quitRow());
       $(".go", left).focus({ preventScroll: true });
     },
     opModeRunning(m) {
       running = m; stopping = false; live.reset(); live.on = true;
       const status = el("p", { class: "status", role: "status" }, "Starting"), fill = el("i"), bar = el("div", { class: "bar", hidden: true }, fill);
-      const pic = picture(last.pic);
-      show(heading(m.name, last), pic, status, bar,
+      show(heading(m.name, last), status, bar,
         el("div", { class: "stopbar", style: "margin-top:16px" }, el("button", { class: "big stop", onclick: s.stop }, "STOP"), el("p", { class: "hint" }, "or press the space bar")));
       onLive = () => {
         if (live.status) { status.textContent = live.status; status.classList.toggle("bad", live.status.startsWith("STOPPED")); }
         bar.hidden = live.progress == null; fill.style.width = `${100 * Math.min(1, live.progress || 0)}%`;
-        pic.querySelectorAll(".w").forEach((w, i) => w.setAttribute("fill", i === live.extra.wheel ? "#5aa2f5" : "#7d8490"));
-        const gun = pic.querySelector("#gun"); if (gun && live.extra.servo != null) gun.setAttribute("transform", `rotate(${live.extra.servo - 175})`);
       };
       live.dirty = true;
     },
@@ -558,15 +493,9 @@ function startTuner(tuner) {
       const worst = items.some((i) => i.tag === "FAIL") ? "FAIL" : items.some((i) => i.tag === "CHECK") ? "CHECK" : "PASS";
       const n = items.filter((i) => i.tag === "FAIL" || i.tag === "CHECK").length;
       store.set(tuner.name, { v: worst, when: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }) });
-      const code = Object.values(m.resultCode || {}).join("\n\n");
-      const copy = (btn, text) => { const ok = () => { const o = btn.textContent; btn.textContent = "Copied"; setTimeout(() => btn.textContent = o, 1500); };
-        // the robot's page is plain http, where the clipboard API doesn't exist
-        const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text; document.body.append(ta); ta.select(); if (document.execCommand("copy")) ok(); ta.remove(); };
       show(el("h1", { class: "verdict" }, n === 0 ? "Done, all good" : `Done. ${n} thing${n > 1 ? "s" : ""} to look at`),
         el("ul", { class: "res" }, items.map((i) => el("li", {}, el("span", { class: "tag " + i.tag }, { PASS: "✓ Good", CHECK: "! Check", FAIL: "✕ Fix" }[i.tag] || ""), el("b", {}, i.k), i.v ? el("span", { class: "v" }, i.v) : null))),
-        code ? [el("h3", { style: "margin-top:18px" }, "Put this in the code to keep it"), el("pre", {}, code), el("div", { class: "row" }, el("button", { class: "plain", onclick: (e) => copy(e.target, code) }, "Copy code"))] : null,
-        el("div", { class: "row", style: "margin-top:22px" }, el("button", { class: "big go", style: "width:auto;padding:12px 20px;font-size:17px", onclick: showHome }, "Back to the list"), el("button", { class: "plain", onclick: () => startTuner(tuner) }, "Run it again"),
-          el("button", { class: "plain", onclick: (e) => copy(e.target, `${tuner.name}\n` + items.map((i) => `${i.tag} ${i.k}: ${i.v}`).join("\n") + "\n" + code) }, "Copy results")));
+        el("div", { class: "row", style: "margin-top:22px" }, el("button", { class: "big go", style: "width:auto;padding:12px 20px;font-size:17px", onclick: showHome }, "Back to the list"), el("button", { class: "plain", onclick: () => startTuner(tuner) }, "Run it again")));
       live.dirty = true;
     },
     error(m) {

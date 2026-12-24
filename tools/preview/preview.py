@@ -172,7 +172,7 @@ def each_wheel():
     for i, n in enumerate(("Front left", "Front right", "Back left", "Back right")):
         for j in range(44):
             t = j * DT; on = t < 1.5
-            yield {"status": n + (" is spinning" if on else " done"), "wheel": i, "progress": (i + t / 2.2) / 4,
+            yield {"status": n + (" is spinning" if on else " done"), "progress": (i + t / 2.2) / 4,
                    "motor (A)": (.8 + 2.6 * math.exp(-t * 7) + noise(.05)) if on else abs(noise(.02))}
 
 def rollers_each():
@@ -228,15 +228,7 @@ def turret(a, b, status):
     t = 0.0
     while True:
         t += DT
-        sweep = abs(b - a) > .1
-        p = a if a == b else (a + b) / 2 + (b - a) / 2 * math.sin(2 * math.pi * t / 8) if sweep else (a if t % 3 < 1 else b)
-        yield {"status": status if a == b or sweep else "At the center" if p == a else "Moved", "servo (deg)": p * 350, "limit: center (deg)": 175, "hub (A)": .42 + noise(.02)}
-
-def line_up():
-    for i in range(17):
-        off = -5.6 + 11.2 * i / 16
-        for _ in range(11):
-            yield {"status": f"Trying {off:.1f} degrees", "progress": i / 17, "hub (A)": .4 + max(0, abs(off - .9) - .8) * .22 + noise(.02), "offset (deg)": off}
+        yield {"status": status, "servo (deg)": 350 * ((a + b) / 2 + (b - a) / 2 * math.sin(2 * math.pi * t / 8)), "limit: center (deg)": 175, "hub (A)": .42 + noise(.02)}
 
 def cam_check():
     for j in range(80):
@@ -280,120 +272,106 @@ def laps():
 # ---------------------------------------------------------------------------------------------
 # The screens, in step with pedro/procedures/*.java
 # ---------------------------------------------------------------------------------------------
-def text(brief, more, pic): return f"{brief}\n---\n{more}\n---\n{pic}"
-def step(title, brief, more, pic, sim, stop=True): return {"type": "step", "title": title, "message": text(brief, more, pic), "sim": sim, "stop": stop}
+def text(brief, more): return f"{brief}\n---\n{more}"
+def step(title, brief, more, sim, stop=True): return {"type": "step", "title": title, "message": text(brief, more), "sim": sim, "stop": stop}
 def inputs(name, desc, *fields): return {"type": "inputs", "inputs": {"name": name, "description": desc, "fields": list(fields)}}
 def num(n, v, kind="DOUBLE"): return {"id": n, "name": n, "type": kind, "defaultValue": v}
 def pick(n, v, *opts): return {"id": n, "name": n, "type": "ENUM", "defaultValue": v, "options": [{"name": a, "displayName": b} for a, b in opts]}
-def done(results, code=None): return {"type": "complete", "results": results, "resultCode": {"JAVA": code} if code else {}}
+def done(results): return {"type": "complete", "results": {**results, "Saved on the robot": ""}, "resultCode": {}}
 WENT = (("CORRECT", "In / up (right)"), ("BACKWARDS", "Out / down (backwards)"), ("STILL", "Didn't move"))
 SPUN = (("FORWARD", "Forward"), ("BACKWARD", "Backward"), ("WRONG", "Wrong wheel / nothing"))
-TURN = (("CCW", "Left (counterclockwise from above)"), ("CW", "Right (clockwise)"), ("STILL", "Didn't move"))
 
 TUNERS = [
     ("motors", "1. Drive motors", "Is each wheel plugged in right and turning the right way?", [
         step("Spin each wheel", "Lift the robot so the wheels are off the floor. Each wheel spins by itself: front left, front right, back left, back right.",
-             "Set it on a box or a book. On the floor it would drag itself sideways. A wheel that uses a lot more amps than the others is rubbing on something.", "wheels", each_wheel),
-        inputs("Which way did they turn?", text("Pick what each wheel did.", "Forward means it would roll the robot toward the intake side.", "wheels"),
+             "Set it on a box or a book. On the floor it would drag itself sideways. A wheel that uses a lot more amps than the others is rubbing on something.", each_wheel),
+        inputs("Which way did they turn?", text("Pick what each wheel did.", "Forward means it would roll the robot toward the intake side."),
                *[pick(n, "FORWARD", *SPUN) for n in ("Front left", "Front right", "Back left", "Back right")]),
         done({"Front left": "PASS (0.8 A)", "Front right": "PASS (0.8 A)", "Back left": "PASS (0.9 A)", "Back right": "PASS (0.8 A)"}),
     ]),
     ("odom", "2. Odometry", "Does the robot know how far it moved? About 2 minutes.", [
         step("Push it forward", "Push the robot forward (intake side first) about one tile, then let go. It finishes by itself.",
-             "It doesn't have to be exact or perfectly straight. This only checks which way the pod counts.", "push-forward", lambda: push(True)),
+             "It doesn't have to be exact or perfectly straight. This only checks which way the pod counts.", lambda: push(True)),
         step("Push it left", "Push the robot to its own left about one tile, then let go. It finishes by itself.",
-             "It doesn't have to be exact or perfectly straight. This only checks which way the pod counts. Its left is your left if you sat on it facing the intake.", "push-left", lambda: push(False)),
+             "It doesn't have to be exact or perfectly straight. This only checks which way the pod counts. Its left is your left if you sat on it facing the intake.", lambda: push(False)),
         step("It drives a little", "Give it 2 ft of space. It drives forward a bit, then left a bit.",
-             "This checks that the motors and the odometry agree on which way is which. If it hits something it stops itself.", "drive", drive_a_bit),
+             "This checks that the motors and the odometry agree on which way is which. If it hits something it stops itself.", drive_a_bit),
         step("It spins 3 times", "Give it 2 ft of space. It spins in place, clockwise.",
-             "A spinning robot shouldn't change position. If the trail draws a circle, the pod offsets are off, and the size of the circle says by how much.", "spin", spin),
+             "A spinning robot shouldn't change position. If the trail draws a circle, the pod offsets are off, and the size of the circle says by how much.", spin),
         step("Out and back", "Put the robot in a corner or against tape and press Start. Push it all around, bring it back to the same spot, then press Stop.",
-             "Nothing to measure. The robot should think it's back at the ring. Whatever is left over is drift. Turn it and go sideways too; that's where drift shows up.", "return", out_and_back),
+             "Nothing to measure. The robot should think it's back at the ring. Whatever is left over is drift. Turn it and go sideways too; that's where drift shows up.", out_and_back),
         done({"Push forward": "PASS: read 24.1 in (one tile is 23.6)", "Push left": "PASS: read 24.1 in (one tile is 23.6)", "Motors agree": "PASS: forward 8.9 in, left 7.0 in",
               "Turn direction": "PASS", "Pod offsets": "PASS: 0.10 in circle (under 0.5 is good)", "Out and back": "PASS: off by 0.6 in and 1.1 degrees after 18.4 ft"}),
     ]),
     ("intake", "3. Intake + transfer", "Finds the stall current, so it can tell when it's holding 4 pollen.", [
-        step("Run each roller", "Hands clear, no pollen. The intake runs, then the transfer.", "Half power, a second and a half each. Watch which way each one pulls.", "rollers", rollers_each),
-        inputs("Which way did they go?", text("The intake should pull in. The transfer should lift up.", "If one went backwards you'll get the exact line to change.", "rollers"),
+        step("Run each roller", "Hands clear, no pollen. The intake runs, then the transfer.", "Half power, a second and a half each. Watch which way each one pulls.", rollers_each),
+        inputs("Which way did they go?", text("The intake should pull in. The transfer should lift up.", "If one went backwards, the results say which direction to flip."),
                pick("Intake", "CORRECT", *WENT), pick("Transfer", "CORRECT", *WENT)),
-        step("Run empty", "No pollen in the robot. Both rollers run for 2 seconds.", "This is the normal current while collecting. The other half of the answer comes from the next step.", "rollers", lambda: both("Running empty", 1.6, 1.3)),
+        step("Run empty", "No pollen in the robot. Both rollers run for 2 seconds.", "This is the normal current while collecting. The other half of the answer comes from the next step.", lambda: both("Running empty", 1.6, 1.3)),
         step("Run full", "Load 4 pollen and block the top so they can't get out. The rollers push against them for 2 seconds.",
-             "The motors stall on purpose here, so the current jumps. Two seconds won't hurt them. Keep fingers out.", "rollers", lambda: both("Pushing against 4 pollen", 7.1, 5.2)),
+             "The motors stall on purpose here, so the current jumps. Two seconds won't hurt them. Keep fingers out.", lambda: both("Pushing against 4 pollen", 7.1, 5.2)),
         step("Try it", "Empty the robot, keep the top blocked, then feed it pollen one at a time. It should stop itself at 4.",
-             "This is exactly what matches use. The dashed lines are the new limits; it stops when a motor stays over its line for 200 ms. Press Stop if it never does.", "rollers", try_it),
-        inputs("Did it stop at 4?", text("It called itself full after 6.6 s.", "Too early: raise Intake.STALL_MS so a pollen squeezing past doesn't count. Too late: run this again.", "rollers"),
+             "This is exactly what matches use. The dashed lines are the new limits; it stops when a motor stays over its line for 200 ms. Press Stop if it never does.", try_it),
+        inputs("Did it stop at 4?", text("It called itself full after 6.6 s.", "Too early: raise Intake.STALL_MS so a pollen squeezing past doesn't count. Too late: run this again."),
                pick("Stopped", "YES", ("YES", "Yes, at 4 pollen"), ("EARLY", "Too early"), ("LATE", "Too late or never"))),
-        done({"Intake direction": "PASS", "Transfer direction": "PASS", "Intake current": "1.6 A empty, 7.1 A full", "Transfer current": "1.3 A empty, 5.2 A full", "Stops at 4 pollen": "PASS"},
-             "// Subsystems/Intake.java\npublic static boolean WATCH_INTAKE = true;\npublic static boolean WATCH_TRANSFER = true;\npublic static double INTAKE_STALL_AMPS = 4.6;\n"
-             "public static double TRANSFER_STALL_AMPS = 3.4;\n// RobotContainer/Tuned.java, once it stops at 4\npublic static boolean INTAKE_FULL_STOP = true;"),
+        done({"Intake direction": "PASS", "Transfer direction": "PASS", "Intake current": "1.6 A empty, 7.1 A full", "Transfer current": "1.3 A empty, 5.2 A full", "Stops at 4 pollen": "PASS"}),
     ]),
     ("fly", "4. Flywheel", "Gets it to hold the right speed. About 2 minutes.", [
-        step("Spin it up", "Keep clear of the flywheel, nothing loaded. It spins at 30% for 3 seconds.", "Checks that the speed sensor reads, and reads the right way.", "flywheel", lambda: wheel_at(.3, 3, 0.0, "Spinning at 30%")),
+        step("Spin it up", "Keep clear of the flywheel, nothing loaded. It spins at 30% for 3 seconds.", "Checks that the speed sensor reads, and reads the right way.", lambda: wheel_at(.3, 3, 0.0, "Spinning at 30%")),
         step("7 speeds", "Nothing loaded. It goes from slow to fast in 7 steps, 42 seconds.",
-             "At each step it notes how much power that speed took. Those points should make a straight line, and the line tells the robot how much power any speed needs.", "flywheel", seven_speeds),
-        inputs("Test speed", text("What speed should it hold?", "Use one you really shoot at.", "flywheel"), num("Speed (rpm)", 3000, "INT")),
+             "At each step it notes how much power that speed took. Those points should make a straight line, and the line tells the robot how much power any speed needs.", seven_speeds),
+        inputs("Test speed", text("What speed should it hold?", "Use one you really shoot at."), num("Speed (rpm)", 3000, "INT")),
         step("Hold 3000 rpm", "Nothing loaded. It should climb to the dashed line and stay there.",
-             "Past the line and back is overshoot. Never reaching it means too little power (kV). Bouncing around it means kP is too high.", "flywheel", hold_speed),
+             "Past the line and back is overshoot. Never reaching it means too little power (kV). Bouncing around it means kP is too high.", hold_speed),
         step("Shoot 4", "It shoots! Aim it at the hive from where you'd really shoot, load 4 pollen, press Start.",
-             "It spins up to 3000 rpm, then both rollers feed with 40% extra power. The speed line should stay near the dashed one. No pollen? Press Start, then Stop, to skip.", "flywheel", shots),
-        inputs("How many went in?", text("Counted 4 in 0.86 s. Wheel speed at each: 2990, 2935, 2918, 2907 rpm.", "Each volley is saved with its speeds, times and your answer, so keep going: about 5 at each setting is enough to see which is best.", "flywheel"),
+             "It spins up to 3000 rpm, then both rollers feed with 40% extra power. The speed line should stay near the dashed one. No pollen? Press Start, then Stop, to skip.", shots),
+        inputs("How many went in?", text("Counted 4 in 0.86 s. Wheel speed at each: 2990, 2935, 2918, 2907 rpm.", "Each volley is saved with its speeds, times and your answer, so keep going: about 5 at each setting is enough to see which is best."),
                num("Went in", 0, "INT"), pick("Then", "DONE", ("AGAIN", "Shoot 4 more"), ("DONE", "Done")), num("Speed (rpm)", 3000, "INT"), num("Boost (%)", 40, "DOUBLE")),
         done({"Speed sensor": "PASS: 1148 rpm at 30% power", "Power fit": "PASS: all speeds within 0.8% power of the line", "Gets up to speed": "PASS: in 1.6 s",
-              "Holds speed": "PASS: average 3001 rpm, wobbles 38 rpm", "Volleys": "1 shot, 3 of 4 went in", "Fastest 4": "0.86 s at 3000 rpm with 40% boost, slowest pollen 93 rpm under"},
-             "// Subsystems/Shooter.java\npublic static double kV = 0.0001690;\npublic static double kS = 0.1060;\npublic static double BOOST = 0.40;"),
+              "Holds speed": "PASS: average 3001 rpm, wobbles 38 rpm", "Volleys": "1 shot, 3 of 4 went in", "Fastest 4": "0.86 s at 3000 rpm with 40% boost, slowest pollen 93 rpm under"}),
     ]),
-    ("turret", "5. Turret", "Centers it so forward is the middle of its range, then lines up the two servos.", [
-        step("Center the servos", "Take the big turret gear off first. Both servos go to the middle and hold. Put the gear on with the turret facing straight forward, then press Stop.",
-             "Middle is 175 of 350 degrees. Until this is done, forward sits far to one side and the turret runs out of travel. With the gear off, the servos can't fight each other.", "turret", lambda: turret(.5, .5, "Holding the center")),
-        step("Left servo", "Only the left servo moves, a little. Watch which way the turret turns, then press Stop.", "The right servo is limp. It goes back and forth so you can look twice.", "turret", lambda: turret(.5, .55, "")),
-        inputs("Left servo", text("Which way did the turret turn first?", "Looking down at it from above.", "turret"), pick("First it turned:", "CCW", *TURN)),
-        step("Right servo", "Now only the right servo. It must turn the same way. Then press Stop.", "The left servo is limp. If they turn opposite ways, together they'd fight and burn out.", "turret", lambda: turret(.5, .55, "")),
-        inputs("Right servo", text("Which way did the turret turn first?", "Looking down at it from above.", "turret"), pick("First it turned:", "CCW", *TURN)),
-        step("Line up the servos", "Both servos hold together while it finds the spot where they fight least. 10 seconds.",
-             "Buzzing on the way is normal. The graph is the current: it should dip to a low point, and that's the answer.", "turret", line_up),
-        step("Look at the center", "Both servos hold the center. Is the turret straight forward? Then press Stop.", "Small errors are normal, because gear teeth only fit every few degrees. The next screen trims it.", "turret", lambda: turret(.5, .5, "Holding the center")),
-        inputs("Straight forward?", text("How far off is it? 0 if it looks straight.", "Up to about 5 degrees is just gear teeth. More than that: move the gear over a tooth and run this again.", "turret"),
-               num("Degrees off", 0.0), pick("It points", "LEFT", ("LEFT", "left of forward"), ("RIGHT", "right of forward"))),
-        step("Slow sweep", "It turns 90 degrees each way. Watch the wires. Press Stop when you've seen both sides.", "Press Stop right away if a wire gets tight.", "turret", lambda: turret(.243, .757, "Sweeping")),
-        inputs("How was the sweep?", text("Did it turn freely both ways?", "Fix the wires before letting it aim by itself.", "turret"), pick("Sweep", "GOOD", ("GOOD", "Smooth, wires fine"), ("BAD", "Wires pulled or it hit something"))),
-        done({"Servos agree": "PASS: both turn left", "Line-up offset": "PASS: 0.003 (0.9 degrees)", "Center": "PASS: 0.500, so 170 degrees each way", "Sweep": "PASS"},
-             "// Subsystems/Turret.java\npublic static double centerPos = 0.500;\npublic static boolean invertDirection = false;\npublic static double rightOffsetPos = 0.0026;\npublic static double travelLimitDeg = 170;\n"
-             "// RobotContainer/Tuned.java: forward is the center now, not 0.85\npublic static double TURRET_LOCK_LEFT_POS = 0.500;"),
+    ("turret", "5. Turret", "Holds both servos at 175 while you put the gear on, then sweeps it.", [
+        step("Hold 175", "Turret gear off first. Both servos go to 175 and hold. Put the gear on facing straight forward, then press Stop.",
+             "175 is the middle of their 350 degrees, so the turret can turn the same amount both ways.", lambda: turret(.5, .5, "Holding 175")),
+        step("Sweep", "Slowly turns 90 degrees each way. Watch the wires. Press Stop when you've seen both sides.",
+             "Stop right away if a wire gets tight or it buzzes hard (the two servos are fighting). It should go left first. If it goes right first, Turret.invertDirection has to be flipped.", lambda: turret(.243, .757, "Sweeping")),
+        inputs("How was the sweep?", text("Did it turn freely both ways?", "If it buzzed, check each servo alone in TuningStation."),
+               pick("Sweep", "GOOD", ("GOOD", "Smooth, wires fine"), ("WIRES", "Wires pulled or it hit something"), ("FIGHT", "Buzzed or barely moved"))),
+        done({"Sweep": "PASS"}),
     ]),
     ("cam", "6. Camera", "Finds where the Limelight is mounted, so tags can fix odometry drift.", lambda job: [
-        step("Check the camera", "Point the robot at the tag. This just listens to the camera for 4 seconds.", "The Limelight takes about 20 seconds to boot after the robot turns on.", "camera", cam_check),
+        step("Check the camera", "Point the robot at the tag. This just listens to the camera for 4 seconds.", "The Limelight takes about 20 seconds to boot after the robot turns on.", cam_check),
         *({"MOUNT": [
-            inputs("Tag height", text("How high is the middle of the tag off the floor?", "The only thing to measure. Put it about as high as the camera, on a wall with 4 ft of clear floor.", "camera"), num("Tag height (in)", 12.0)),
+            inputs("Tag height", text("How high is the middle of the tag off the floor?", "The only thing to measure. Put it about as high as the camera, on a wall with 4 ft of clear floor."), num("Tag height (in)", 12.0)),
             step("Push it around", "Stand 3 to 4 ft from the tag. Slowly push the robot side to side and closer and farther, and turn it left and right. Keep the tag in view. It finishes by itself.",
-                 "Slow is good: it only counts looks when the robot is nearly still. Turning matters most, about 25 degrees each way.", "camera", cam_push),
-            done({"Connection": "PASS: 90 frames a second", "Fit": "PASS: within 0.31 in over 44 looks", "Camera is": "6.4 in in front of center, 0.3 in left, 11.2 in up", "Camera points": "0.8 degrees left, 18.9 up, rolled -0.4"},
-                 "// Subsystems/Vision.java\npublic static double CAMERA_FORWARD_IN = 6.42, CAMERA_LEFT_IN = 0.31, CAMERA_UP_IN = 11.18;\npublic static double CAMERA_YAW_DEG = 0.8, CAMERA_PITCH_DEG = 18.9, CAMERA_ROLL_DEG = -0.4;")],
+                 "Slow is good: it only counts looks when the robot is nearly still. Turning matters most, about 25 degrees each way.", cam_push),
+            done({"Connection": "PASS: 90 frames a second", "Fit": "PASS: within 0.31 in over 44 looks", "Camera is": "6.4 in in front of center, 0.3 in left, 11.2 in up", "Camera points": "0.8 degrees left, 18.9 up, rolled -0.4"})],
            "DRIFT": [
             step("Drift test", "Hold still facing the tag for 2 seconds, push the robot all around, come back to face the tag, and hold still again. Repeat, then press Stop.",
-                 "The first look remembers where the tag is. Every look after that shows how far odometry has drifted, and fixes it. A jump in the trail is a fix.", "camera", cam_drift),
+                 "The first look remembers where the tag is. Every look after that shows how far odometry has drifted, and fixes it. A jump in the trail is a fix.", cam_drift),
             done({"Connection": "PASS: 90 frames a second", "Tag looks": "2 after the first", "Biggest drift it saw": "2.60 in", "Camera agrees": "CHECK: over 2 in. Slipping wheel, or the camera mount is off"})],
            "CELLS": [
-            step("Look at the hives", "Put the robot where it shoots from, facing the hives. It looks for 5 seconds.", "The tags are under each cell. This finds out whether the camera sees the up cells or the down ones.", "camera", cells),
-            inputs("Which cells are up?", text("Look at the hives.", "Up = tipped up, opening high.", "camera"),
+            step("Look at the hives", "Put the robot where it shoots from, facing the hives. It looks for 5 seconds.", "The tags are under each cell. This finds out whether the camera sees the up cells or the down ones.", cells),
+            inputs("Which cells are up?", text("Look at the hives.", "Up = tipped up, opening high."),
                    pick("Red hive", "AUDIENCE", ("AUDIENCE", "Audience side"), ("FAR", "Far side")), pick("Blue hive", "FAR", ("AUDIENCE", "Audience side"), ("FAR", "Far side"))),
             done({"Connection": "PASS: 90 frames a second", "Cells seen": "[RED_AUDIENCE, BLUE_FAR]", "Seen = up?": "PASS: only up cells. Vision.AIM_AT_UP_CELL can work"})]}[job]),
     ]),
     ("path", "7. Path following", "Teaches Pedro how fast it drives and brakes. Do this last, and again if the robot gets heavier.", [
         inputs("How much room?", text("Clear floor in front of the robot and to its left. More is better.",
-               "It gets up to full speed, and coasts a couple of feet past the distance you type. Under 48 in, it may not reach top speed and the numbers come out low. If it hits something it stops itself.", "drive"), num("Distance (in)", 48.0)),
-        step("Full speed forward", "It drives 48 in forward at FULL speed, then coasts.", "Finds its top speed.", "drive", lambda: body([(1, 0, 0, .9, ""), (0, 0, 0, .8, "")]), False),
-        step("Full speed left", "It drives 48 in to its left at FULL speed, then coasts.", "Sideways is slower on mecanum wheels, so it gets its own number.", "drive-left", lambda: body([(0, 1, 0, 1, ""), (0, 0, 0, .8, "")]), False),
+               "It gets up to full speed, and coasts a couple of feet past the distance you type. Under 48 in, it may not reach top speed and the numbers come out low. If it hits something it stops itself."), num("Distance (in)", 48.0)),
+        step("Full speed forward", "It drives 48 in forward at FULL speed, then coasts.", "Finds its top speed.", lambda: body([(1, 0, 0, .9, ""), (0, 0, 0, .8, "")]), False),
+        step("Full speed left", "It drives 48 in to its left at FULL speed, then coasts.", "Sideways is slower on mecanum wheels, so it gets its own number.", lambda: body([(0, 1, 0, 1, ""), (0, 0, 0, .8, "")]), False),
         done({"maxAchievableForwardVelocity": "75.18740978308978", "maxAchievableStrafeVelocity": "59.26722020586541", "Note": "the real one has 8 more moves after this"}),
     ]),
     ("test", "8. Test drive", "Does it end up where it's told? Drives short paths by itself.", [
-        inputs("Pick a test", text("What should it drive?", "Start with the straight line. Curve needs the distance both forward and to the left.", "drive"),
+        inputs("Pick a test", text("What should it drive?", "Start with the straight line. Curve needs the distance both forward and to the left."),
                pick("Test", "LINE", ("LINE", "Straight line"), ("TURN", "Line while turning around"), ("CURVE", "Curve"), ("HOLD", "Hold still (you shove it)")), num("Distance (tiles)", 1.0)),
         step("Back and forth, 3 laps", "Clear 4 ft in front of it. It drives there and back 3 times.",
-             "The ring is where it should stop. A trail that misses the ring by more every lap is drift; one that overshoots and comes back is tuning. If it hits something it stops itself.", "drive", laps),
+             "The ring is where it should stop. A trail that misses the ring by more every lap is drift; one that overshoots and comes back is tuning. If it hits something it stops itself.", laps),
         done({"Average miss": "0.38 in", "Worst miss": "PASS: 0.61 in (under 1 is good)"}),
     ]),
 ]
-CAM_JOB = inputs("What do you want to do?", text("Start with the first one.", "You need one printed AprilTag (36h11, 3.25 in) taped flat to a wall. The drift test uses the same tag.", "camera"),
+CAM_JOB = inputs("What do you want to do?", text("Start with the first one.", "You need one printed AprilTag (36h11, 3.25 in) taped flat to a wall. The drift test uses the same tag."),
                  pick("Job", "MOUNT", ("MOUNT", "Find where the camera is mounted"), ("DRIFT", "Test fixing drift with a tag"), ("CELLS", "Which hive cells it sees (needs a field)")))
 
 # ---------------------------------------------------------------------------------------------

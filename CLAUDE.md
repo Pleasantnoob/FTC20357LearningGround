@@ -48,6 +48,7 @@ No internet on the robot Wi-Fi? Build first while online, then on the robot Wi-F
 Useful while debugging:
 - TuningStation saves a CSV of every run (flywheel, intake amps, turret, flower mech, battery, loop time) to `/sdcard/FIRST/data/`. Pull with `adb pull /sdcard/FIRST/data`, watch live with `adb logcat -s DATA`. `Utility/DataLog.java` adds the same to any OpMode.
 - Live log of the robot app: `adb logcat -s RobotCore`. Crashes show up as `FATAL EXCEPTION` or `AndroidRuntime`, so grep for those.
+- Every setup page run saves its results, and the numbers as Java, to `/sdcard/FIRST/data/Setup_<name>_<date-time>.txt`. Pull those and put the numbers in the code. Skip the ones that say `finished: NO`.
 - Pull the full log: `adb pull /sdcard/robotControllerLog.txt`
 - Web pages on the robot Wi-Fi: FTC Dashboard at `192.168.43.1:8080/dash`, Pedro tuner at `192.168.43.1:10158`, robot config / manage page at `192.168.43.1:8080`.
 - If the code installed but an OpMode is missing from the list, check it isn't `@Disabled` and has `@TeleOp` / `@Autonomous`.
@@ -56,7 +57,7 @@ Useful while debugging:
 - FTC SDK 12.0. Pedro Pathing 3.0.1 (core, revhub, tuning) plus Ivy commands for the autos.
 - goBILDA Pinpoint odometry.
 - FTC Dashboard (the slothboard fork) at `192.168.43.1:8080/dash`.
-- Setup page (`192.168.43.1:10158`) is our own single file, `TeamCode/src/main/assets/pedro/index.html`; it replaces the page in Pedro's tuning library because app assets win. Plain look on purpose: no team logo, colors or robot picture. Live numbers go through FTC Dashboard's socket; `pedro/Live.java` explains the names. We use FTC Dashboard only (Panels was removed 2026-12-23).
+- Setup page (`192.168.43.1:10158`) is our own single file, `TeamCode/src/main/assets/pedro/index.html`; it replaces the page in Pedro's tuning library because app assets win. Plain look on purpose: no team logo, colors, pictures or animations, and no code to copy. Live numbers go through FTC Dashboard's socket; `pedro/Live.java` explains the names. We use FTC Dashboard only (Panels was removed 2026-12-23).
 - Pedro's auto-tuner is a web page at `192.168.43.1:10158`. The tuners are registered with `@Tuner` in `pedro/Tuning.java`.
 
 ## Layout
@@ -74,7 +75,7 @@ Useful while debugging:
 | `Utility/PinpointGuard.java` | Sits between the Pinpoint and Pedro and hides failed (0, 0, 0) reads |
 | `Utility/LoopStats.java` | Loop timing and the "send telemetry every 50 ms" throttle |
 | `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
-| `pedro/procedures/` + `pedro/Tuning.java` | The setup page's steps, one file per part of the robot. Text = brief, more (the i button), picture name |
+| `pedro/procedures/` + `pedro/Tuning.java` | The setup page's steps, one file per part of the robot. Text = brief, more (the i button). `report()` = a line on the results page, `keep()` = numbers for the saved file |
 | `pedro/CrashGuard.java`, `CrashDetector.java` | Stops a setup step when the robot hits something or can't move. Not used in matches |
 | `Utility/CameraMount.java`, `TagMemory.java` | Works out where the camera is mounted; fixes odometry drift from a tag seen earlier |
 | `Subsystems/Microsystems/Lights.java` | Two optional goBILDA lights: 4 pollen held, flywheel ready; team colors in auto |

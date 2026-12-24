@@ -50,7 +50,7 @@ public class Turret {
     /**
      * Servo position where the turret points straight forward. 0.5 = the middle of the servo (1500 us),
      * so it reaches 170 deg both ways. Needs the turret gear put on that way: "5. Turret" on the
-     * tuner page. Until then forward is really at Tuned.TURRET_LOCK_LEFT_POS.
+     * setup page. Until then forward is really at Tuned.TURRET_LOCK_LEFT_POS.
      */
     public static double centerPos = 0.5;
     /**

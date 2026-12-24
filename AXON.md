@@ -25,9 +25,9 @@ Not written to the servos yet (2026-12-23). Worked out from Axon's documentation
 Right now forward is at 0.85, about 122 degrees off center. To fix it:
 
 1. Take the big turret gear off.
-2. Setup page, **5. Turret**, "Center the servos". Both go to 0.5 and hold.
+2. Setup page, **5. Turret**, "Hold 175". Both go to 0.5 and hold.
 3. Put the gear on with the turret facing forward. Press Stop.
-4. Finish the steps and copy the code it gives you. It sets `TURRET_LOCK_LEFT_POS` to 0.5.
+4. Run the sweep and watch the wires. Then `TURRET_LOCK_LEFT_POS` in the code becomes 0.5.
 
 Changing `TURRET_LOCK_LEFT_POS` **before** moving the gear points the turret the wrong way.
 

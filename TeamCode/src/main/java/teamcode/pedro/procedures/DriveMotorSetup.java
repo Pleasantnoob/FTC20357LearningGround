@@ -31,13 +31,13 @@ public class DriveMotorSetup extends SetupProcedure {
     protected void steps() throws InterruptedException {
         double[] amps = runOpMode(new EachWheel());
         Inputs in = inputs("Which way did they turn?", text("Pick what each wheel did.",
-                "Forward means it would roll the robot toward the intake side.", "wheels"));
+                "Forward means it would roll the robot toward the intake side."));
         Inputs.Field<Spun>[] spun = new Inputs.Field[4];
         for (int i = 0; i < 4; i++) spun[i] = in.e(WHEEL[i], Spun.class).withDefault(Spun.FORWARD);
         awaitInputs(in);
         for (int i = 0; i < 4; i++) {
             Spun s = spun[i].get();
-            result(WHEEL[i], s == Spun.FORWARD ? "PASS (" + f1(amps[i]) + " A)"
+            report(WHEEL[i], s == Spun.FORWARD ? "PASS (" + f1(amps[i]) + " A)"
                     : s == Spun.BACKWARD ? "FAIL: set RobotMap." + CONST[i] + " to "
                     + (DIR[i] == DcMotorSimple.Direction.FORWARD ? "REVERSE" : "FORWARD")
                     : "FAIL: check that \"" + NAME[i] + "\" is on the right motor port, and its wire");
@@ -51,7 +51,7 @@ public class DriveMotorSetup extends SetupProcedure {
             super("Spin each wheel", "Lift the robot so the wheels are off the floor. Each wheel spins by itself: "
                     + "front left, front right, back left, back right.",
                     "Set it on a box or a book. On the floor it would drag itself sideways. "
-                            + "A wheel that uses a lot more amps than the others is rubbing on something.", "wheels");
+                            + "A wheel that uses a lot more amps than the others is rubbing on something.");
         }
 
         @Override
@@ -72,7 +72,7 @@ public class DriveMotorSetup extends SetupProcedure {
                     if (!on) m[i].setPower(0);
                     double a = m[i].getCurrent(CurrentUnit.AMPS);
                     if (on && seconds() - t0 > 0.4) { sum += a; n++; }
-                    live.status(WHEEL[i] + (on ? " is spinning" : " done")).put("wheel", i)
+                    live.status(WHEEL[i] + (on ? " is spinning" : " done"))
                             .progress((i + (seconds() - t0) / (SECONDS + GAP)) / 4).put("motor (A)", a).send();
                 }
                 m[i].setPower(0);

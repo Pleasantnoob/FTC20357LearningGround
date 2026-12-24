@@ -43,12 +43,12 @@ public class IntakeSetup extends SetupProcedure {
     protected void steps() throws InterruptedException {
         runOpMode(new EachRoller());
         Inputs in = inputs("Which way did they go?", text("The intake should pull in. The transfer should lift up.",
-                "If one went backwards you'll get the exact line to change.", "rollers"));
+                "If one went backwards, the results say which direction to flip."));
         Inputs.Field<Went> i = in.e("Intake", Went.class).withDefault(Went.CORRECT);
         Inputs.Field<Went> t = in.e("Transfer", Went.class).withDefault(Went.CORRECT);
         awaitInputs(in);
-        result("Intake direction", verdict(i.get(), "INTAKE_DIR", RobotMap.INTAKE_DIR));
-        result("Transfer direction", verdict(t.get(), "TRANSFER_DIR", RobotMap.TRANSFER_DIR));
+        report("Intake direction", verdict(i.get(), "INTAKE_DIR", RobotMap.INTAKE_DIR));
+        report("Transfer direction", verdict(t.get(), "TRANSFER_DIR", RobotMap.TRANSFER_DIR));
         if (i.get() != Went.CORRECT || t.get() != Went.CORRECT) {
             abort("Intake: " + verdict(i.get(), "INTAKE_DIR", RobotMap.INTAKE_DIR) + ". Transfer: "
                     + verdict(t.get(), "TRANSFER_DIR", RobotMap.TRANSFER_DIR) + ". Then run this again.");
@@ -64,8 +64,8 @@ public class IntakeSetup extends SetupProcedure {
         // free/jam = {intake average, transfer average, intake peak, transfer peak}
         boolean useI = jam[0] > free[2] * 1.3, useT = jam[1] > free[3] * 1.3;
         double limI = (free[2] + jam[0]) / 2, limT = (free[3] + jam[1]) / 2;
-        result("Intake current", f1(free[0]) + " A empty, " + f1(jam[0]) + " A full");
-        result("Transfer current", f1(free[1]) + " A empty, " + f1(jam[1]) + " A full");
+        report("Intake current", f1(free[0]) + " A empty, " + f1(jam[0]) + " A full");
+        report("Transfer current", f1(free[1]) + " A empty, " + f1(jam[1]) + " A full");
         RobotLog.ii("IntakeSetup", String.format(Locale.US, "free avg %.2f/%.2f peak %.2f/%.2f, full avg %.2f/%.2f, limits %.2f/%.2f",
                 free[0], free[1], free[2], free[3], jam[0], jam[1], limI, limT));
         if (!useI && !useT) {
@@ -79,13 +79,13 @@ public class IntakeSetup extends SetupProcedure {
 
         double sec = runOpMode(new TryIt());
         Inputs q = inputs("Did it stop at 4?", text(sec > 0 ? "It called itself full after " + f1(sec) + " s." : "It never called itself full.",
-                "Too early: raise Intake.STALL_MS so a pollen squeezing past doesn't count. Too late: run this again.", "rollers"));
+                "Too early: raise Intake.STALL_MS so a pollen squeezing past doesn't count. Too late: run this again."));
         Inputs.Field<Stopped> s = q.e("Stopped", Stopped.class).withDefault(sec > 0 ? Stopped.YES : Stopped.LATE);
         awaitInputs(q);
-        result("Stops at 4 pollen", s.get() == Stopped.YES ? "PASS"
+        report("Stops at 4 pollen", s.get() == Stopped.YES ? "PASS"
                 : s.get() == Stopped.EARLY ? "CHECK: too early. Raise STALL_MS to " + Math.round(Intake.STALL_MS * 1.5)
                 : "CHECK: too late. Run this again with the pollen packed tighter in \"Run full\"");
-        code(Language.JAVA, "// Subsystems/Intake.java\n"
+        keep("// Subsystems/Intake.java\n"
                 + "public static boolean WATCH_INTAKE = " + useI + ";\n"
                 + "public static boolean WATCH_TRANSFER = " + useT + ";\n"
                 + "public static double INTAKE_STALL_AMPS = " + f1(Intake.INTAKE_STALL_AMPS) + ";\n"
@@ -114,7 +114,7 @@ public class IntakeSetup extends SetupProcedure {
     static class EachRoller extends SetupOpMode<Void> {
         EachRoller() {
             super("Run each roller", "Hands clear, no pollen. The intake runs, then the transfer.",
-                    "Half power, a second and a half each. Watch which way each one pulls.", "rollers");
+                    "Half power, a second and a half each. Watch which way each one pulls.");
         }
 
         @Override
@@ -143,7 +143,7 @@ public class IntakeSetup extends SetupProcedure {
         final String doing;
 
         Both(String name, String brief, String more, String doing) {
-            super(name, brief, more, "rollers");
+            super(name, brief, more);
             this.doing = doing;
         }
 
@@ -177,7 +177,7 @@ public class IntakeSetup extends SetupProcedure {
         TryIt() {
             super("Try it", "Empty the robot, keep the top blocked, then feed it pollen one at a time. It should stop itself at 4.",
                     "This is exactly what matches use. The dashed lines are the new limits; it stops when a motor "
-                            + "stays over its line for " + Math.round(Intake.STALL_MS) + " ms. Press Stop if it never does.", "rollers");
+                            + "stays over its line for " + Math.round(Intake.STALL_MS) + " ms. Press Stop if it never does.");
         }
 
         @Override

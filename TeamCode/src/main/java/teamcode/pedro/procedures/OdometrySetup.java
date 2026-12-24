@@ -50,29 +50,29 @@ public class OdometrySetup extends SetupProcedure {
             abort("The motors drove it " + (moved[0].x() < 0.5 ? "forward" : "left") + ", but odometry says it went "
                     + f1(moved[0].x() < 0.5 ? moved[0].x() : moved[1].y()) + " in. Run \"1. Drive motors\" first.");
         }
-        result("Motors agree", "PASS: forward " + f1(moved[0].x()) + " in, left " + f1(moved[1].y()) + " in");
+        report("Motors agree", "PASS: forward " + f1(moved[0].x()) + " in, left " + f1(moved[1].y()) + " in");
 
         // 4. spin
         double[] spin = runOpMode(new SpinStep());
         if (Math.abs(spin[0]) < 360) abort("It only turned " + f1(spin[0]) + " degrees, not enough to use. Run this again.");
         double dx = spin[1], dy = spin[2], radius = Math.hypot(dx, dy);
-        result("Turn direction", spin[0] < 0 ? "PASS" : "FAIL: clockwise counted as +. Check how the Pinpoint is mounted.");
+        report("Turn direction", spin[0] < 0 ? "PASS" : "FAIL: clockwise counted as +. Check how the Pinpoint is mounted.");
         double x = Constants.localizerConfig.xPodOffset.get(), y = Constants.localizerConfig.yPodOffset.get();
         double newX = x + dy, newY = y + dx;
-        result("Pod offsets", radius < 0.5 ? "PASS: " + f2(radius) + " in circle (under 0.5 is good)"
-                : "CHECK: " + f2(radius) + " in circle. Use the code below, then run this again.");
+        report("Pod offsets", radius < 0.5 ? "PASS: " + f2(radius) + " in circle (under 0.5 is good)"
+                : "CHECK: " + f2(radius) + " in circle. The fixed pod offsets are saved. Put them in the code, then run this again.");
         RobotLog.ii("OdometrySetup", String.format(Locale.US,
                 "fwd %.2f/%.2f left %.2f/%.2f motors %.2f/%.2f turned %.0f circle %.3f offsets %.3f,%.3f -> %.3f,%.3f",
                 fwd.x(), fwd.y(), left.x(), left.y(), moved[0].x(), moved[1].y(), spin[0], radius, x, y, newX, newY));
         if (radius >= 0.5) {
-            code(Language.JAVA, "// pedro/Constants.java, localizerConfig\n"
+            keep("// pedro/Constants.java, localizerConfig\n"
                     + "c.xPodOffset.set(" + f3(newX) + ");\n"
                     + "c.yPodOffset.set(" + f3(newY) + ");");
         }
 
         // 5. out and back
         double[] back = runOpMode(new ReturnStep());
-        result("Out and back", back[2] < 24 ? "CHECK: you only pushed it " + f1(back[2]) + " in. Go farther next time."
+        report("Out and back", back[2] < 24 ? "CHECK: you only pushed it " + f1(back[2]) + " in. Go farther next time."
                 : (back[0] < 1.5 && Math.abs(back[1]) < 3 ? "PASS" : "CHECK") + ": off by " + f1(back[0]) + " in and "
                 + f1(back[1]) + " degrees after " + f1(back[2] / 12) + " ft");
     }
@@ -84,7 +84,7 @@ public class OdometrySetup extends SetupProcedure {
                     : "The " + port + " pod didn't read (" + f1(along) + " in). Check its cable, that it's in the Pinpoint's "
                     + port + " port, and that its wheel touches the floor.");
         }
-        result(name, along > 0 ? "PASS: read " + f1(along) + " in (one tile is " + f1(Field.TILE) + ")" : "FAIL: counted backwards. " + fix);
+        report(name, along > 0 ? "PASS: read " + f1(along) + " in (one tile is " + f1(Field.TILE) + ")" : "FAIL: counted backwards. " + fix);
     }
 
     // ---------------- steps that run on the robot ----------------
@@ -115,8 +115,7 @@ public class OdometrySetup extends SetupProcedure {
             super(name, "Push the robot " + (forward ? "forward (intake side first)" : "to its own left")
                             + " about one tile, then let go. It finishes by itself.",
                     "It doesn't have to be exact or perfectly straight. This only checks which way the pod counts"
-                            + (forward ? "." : ". Its left is your left if you sat on it facing the intake."),
-                    forward ? "push-forward" : "push-left");
+                            + (forward ? "." : ". Its left is your left if you sat on it facing the intake."));
             this.forward = forward;
         }
 
@@ -151,7 +150,7 @@ public class OdometrySetup extends SetupProcedure {
         DriveStep() {
             super("It drives a little", "Give it 2 ft of space. It drives forward a bit, then left a bit.",
                     "This checks that the motors and the odometry agree on which way is which. "
-                            + "If it hits something it stops itself.", "drive");
+                            + "If it hits something it stops itself.");
         }
 
         @Override
@@ -205,7 +204,7 @@ public class OdometrySetup extends SetupProcedure {
         SpinStep() {
             super("It spins 3 times", "Give it 2 ft of space. It spins in place, clockwise.",
                     "A spinning robot shouldn't change position. If the trail draws a circle, the pod offsets are off, "
-                            + "and the size of the circle says by how much.", "spin");
+                            + "and the size of the circle says by how much.");
         }
 
         @Override
@@ -245,7 +244,7 @@ public class OdometrySetup extends SetupProcedure {
             super("Out and back", "Put the robot in a corner or against tape and press Start. Push it all around, "
                             + "bring it back to the same spot, then press Stop.",
                     "Nothing to measure. The robot should think it's back at the ring. "
-                            + "Whatever is left over is drift. Turn it and go sideways too; that's where drift shows up.", "return");
+                            + "Whatever is left over is drift. Turn it and go sideways too; that's where drift shows up.");
         }
 
         @Override
