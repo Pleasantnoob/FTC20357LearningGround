@@ -89,6 +89,7 @@ Useful while debugging:
 | `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. Ours are built on `SetupProcedure` |
 | `Utility/MatchLog.java`, `tools/matchlog/` | Records every loop of autos and MainDrive; the laptop tool pulls the logs, lists problems and makes a replay. A new column goes in both |
 | `tools/sim/` | Runs the real OpModes on this laptop. The SDK's own hub code talks to a pretend Control Hub + Expansion Hub (`src/sim/Hubs.java`) with real ports, command times and hub-speed code. Times steps, checks walls and hive frame, pulls cables out (`--all`), makes a replay page |
+| `tools/camera_angle.py` | Best Limelight tilt for each mounting height (42 degrees, lens 8 to 12 in up) |
 | `tools/shot_table.py` | Estimated rpm for each distance and launch angle, including the transfer's push |
 | `tools/preview/` | Pretend robot for the laptop: the real setup page with pretend live numbers (`python tools/preview/preview.py`, add `--crash` to see a crash stop). Update its script when a setup step changes |
 
@@ -113,7 +114,7 @@ The turret is two Axon MAX servos, 1:1. Both servo gears drive one center gear, 
 - **Shoot on the move:** aims at a "virtual goal" shifted by robot velocity × (feed time + flight time). Toggle with `Turret.SHOOT_ON_THE_MOVE` or gamepad 2 right bumper. `FEED_TIME_SEC` and `TOF_A`/`TOF_B` are placeholders.
 - **Shooter:** feedforward (kS + kV·rpm, scaled by battery voltage) plus a P term. While feeding (`setFeeding(true)`) and under target it adds `BOOST` power so 4 in a row lose less speed. If the encoder reads nothing it runs on feedforward alone. The turret and shoot-on-the-move parts above only apply once `HAS_TURRET` is true.
 - **Intake full stop:** with the gate closed, 4 balls jam the rollers and the motor current jumps. `Intake.update()` reads the current while collecting; over `*_STALL_AMPS` for `STALL_MS` = full, and `collect()` stays off until `feed()` (gate open, shooting) or `eject()`. Use `feed()`, not `collect()`, when the gate is open. Current reads aren't in the bulk read, so they only happen while collecting.
-- **Targets:** by default the turret picks our alliance's cell on the robot's half of the field (y = 70.75 split). With `Vision.AIM_AT_UP_CELL` on, MainDrive runs the Limelight and aims at our cell that's up instead (a cell whose tags the Limelight can see counts as up), falling back to the field-side rule while it doesn't know. Off until checked on setup page 6.
+- **Targets:** by default the turret picks our alliance's cell on the robot's half of the field (y = 70.75 split). With `Vision.AIM_AT_UP_CELL` on, MainDrive runs the Limelight and aims at our cell that's up instead (told apart by how high its tags are), falling back to the field-side rule while it doesn't know. Off until checked on setup page 6.
 
 ## Axon servo setup (turret)
 Settings and steps are in `AXON.md`. Analog feedback (4th wire) would be an Analog Input named `turretEncoder`; check with a multimeter that it stays at or under 3.3 V before plugging it into the hub.
@@ -142,7 +143,7 @@ To make the other alliance's version of an auto, rotate it 180° about the cente
 - Gate and hood positions (placeholders). Match loader is tuned.
 - The ShotRegression Desmos coefficients.
 - Shoot-on-the-move feed time and flight time.
-- Limelight: AprilTag 36h11 pipeline (tag size 82.55 mm) in slot `Vision.PIPELINE`, then whether "visible = up" holds on the field.
+- Limelight: AprilTag 36h11 pipeline (tag size 82.55 mm) in slot `Vision.PIPELINE`, camera mount from setup page 6, then its "Can it tell which cells are up" test on a real hive.
 - The reset poses in MainDrive.
 
 ## Conventions

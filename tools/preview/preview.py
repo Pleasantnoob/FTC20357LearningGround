@@ -232,7 +232,7 @@ def turret(a, b, status):
 
 def cam_check():
     for j in range(80):
-        yield {"status": "Connected, no tag in view" if j < 15 else "It sees tag [34]", "progress": j / 80, "frames": int(j * 4.5)}
+        yield {"status": "Connected, no tags in view" if j < 15 else "It sees tags [34, 35, 36, 37]", "progress": j / 80, "frames": int(j * 4.5)}
 
 def cam_push():
     t, looks = 0.0, 0
@@ -249,11 +249,11 @@ def cam_drift():
         t += DT
         k = (t % 9) / 9; a = 2 * math.pi * k; fixes = int(t / 9); err = 2.2 * k
         x, y = 30 * math.sin(a) + err, 18 * (1 - math.cos(a)) - err * .6
-        yield dict(pose(x, y, 50 * math.sin(a)), status="Face the tag and hold still" if t < 1 else "Hold still to check" if k > .92 else "Tag remembered. Push it around, then come back",
+        yield dict(pose(x, y, 50 * math.sin(a)), status="Face the cell and hold still" if t < 1 else "Hold still to check" if k > .92 else "Got it. Push it around, then come back",
                    **{"drift (in)": 0 if not fixes else 2.6, "fixes": fixes})
 
 def cells():
-    for j in range(100): yield {"status": "Sees " + ("nothing yet" if j < 12 else "[RED_AUDIENCE, BLUE_FAR]"), "progress": j / 100}
+    for j in range(100): yield {"status": "No tags in view" if j < 12 else "It sees tags [30, 31, 32, 33, 34, 35, 36, 37]", "progress": j / 100}
 
 def laps():
     d = TILE
@@ -340,28 +340,38 @@ TUNERS = [
         done({"Sweep": "PASS"}),
     ]),
     ("cam", "6. Camera", "Finds where the Limelight is mounted, so tags can fix odometry drift.", lambda job: [
-        step("Check the camera", "Point the robot at the tag. This just listens to the camera for 4 seconds.", "The Limelight takes about 20 seconds to boot after the robot turns on.", cam_check),
+        step("Check the camera", "Point the robot at the tipped-up cell. This just listens to the camera for 4 seconds.", "The Limelight takes about 20 seconds to boot after the robot turns on.", cam_check),
         *({"MOUNT": [
-            inputs("Tag height", text("How high is the middle of the tag off the floor?", "The only thing to measure. Put it about as high as the camera, on a wall with 4 ft of clear floor."), num("Tag height (in)", 12.0)),
-            step("Push it around", "Stand 3 to 4 ft from the tag. Slowly push the robot side to side and closer and farther, and turn it left and right. Keep the tag in view. It finishes by itself.",
+            step("Push it around", "Face the tipped-up cell from 3 to 5 ft away. Slowly push the robot side to side and closer and farther, and turn it left and right. Keep the tags in view. It finishes by itself.",
                  "Slow is good: it only counts looks when the robot is nearly still. Turning matters most, about 25 degrees each way.", cam_push),
-            done({"Connection": "PASS: 90 frames a second", "Fit": "PASS: within 0.31 in over 44 looks", "Camera is": "6.4 in in front of center, 0.3 in left, 11.2 in up", "Camera points": "0.8 degrees left, 18.9 up, rolled -0.4"})],
+            done({"Connection": "PASS: 90 frames a second", "Fit": "PASS: within 0.31 in over 44 looks", "Camera is": "6.4 in in front of center, 0.3 in left, 11.2 in up", "Camera points": "0.8 degrees left, 41.3 up, rolled -0.4", "Tilt": "PASS"})],
            "DRIFT": [
-            step("Drift test", "Hold still facing the tag for 2 seconds, push the robot all around, come back to face the tag, and hold still again. Repeat, then press Stop.",
-                 "The first look remembers where the tag is. Every look after that shows how far odometry has drifted, and fixes it. A jump in the trail is a fix.", cam_drift),
+            step("Drift test", "Hold still facing the tipped-up cell for 2 seconds, push the robot all around, come back to face it, and hold still again. Repeat, then press Stop.",
+                 "The first look remembers where the tags are. Every look after that shows how far odometry has drifted, and fixes it. A jump in the trail is a fix.", cam_drift),
             done({"Connection": "PASS: 90 frames a second", "Tag looks": "2 after the first", "Biggest drift it saw": "2.60 in", "Camera agrees": "CHECK: over 2 in. Slipping wheel, or the camera mount is off"})],
            "CELLS": [
-            step("Look at the hives", "Put the robot where it shoots from, facing the hives. It looks for 5 seconds.", "The tags are under each cell. This finds out whether the camera sees the up cells or the down ones.", cells),
+            step("Look at the hives", "Put the robot where it shoots from, facing a tipped-up cell. It looks for 5 seconds.", "Up close it also sees the tipped-down cell behind it. This checks that it can tell them apart.", cells),
             inputs("Which cells are up?", text("Look at the hives.", "Up = tipped up, opening high."),
                    pick("Red hive", "AUDIENCE", ("AUDIENCE", "Audience side"), ("FAR", "Far side")), pick("Blue hive", "FAR", ("AUDIENCE", "Audience side"), ("FAR", "Far side"))),
-            done({"Connection": "PASS: 90 frames a second", "Cells seen": "[RED_AUDIENCE, BLUE_FAR]", "Seen = up?": "PASS: only up cells. Vision.AIM_AT_UP_CELL can work"})]}[job]),
+            done({"Connection": "PASS: 90 frames a second", "Red hive": "PASS: got it right", "Blue hive": "couldn't see it from here"})]}[job]),
     ]),
     ("path", "7. Path following", "Teaches Pedro how fast it drives and brakes. Do this last, and again if the robot gets heavier.", [
         inputs("How much room?", text("Clear floor in front of the robot and to its left. More is better.",
                "It gets up to full speed, and coasts a couple of feet past the distance you type. Under 48 in, it may not reach top speed and the numbers come out low. If it hits something it stops itself."), num("Distance (in)", 48.0)),
         step("Full speed forward", "It drives 48 in forward at FULL speed, then coasts.", "Finds its top speed.", lambda: body([(1, 0, 0, .9, ""), (0, 0, 0, .8, "")]), False),
         step("Full speed left", "It drives 48 in to its left at FULL speed, then coasts.", "Sideways is slower on mecanum wheels, so it gets its own number.", lambda: body([(0, 1, 0, 1, ""), (0, 0, 0, .8, "")]), False),
-        done({"maxAchievableForwardVelocity": "75.18740978308978", "maxAchievableStrafeVelocity": "59.26722020586541", "Note": "the real one has 8 more moves after this"}),
+        step("Coast forward", "It speeds up forward, cuts power and rolls to a stop.", "Finds how fast it slows down by itself.", lambda: body([(1, 0, 0, .6, ""), (0, 0, 0, 1, "")]), False),
+        step("Coast left", "It speeds up to its left, cuts power and rolls to a stop.", "Finds how fast it slows down sideways.", lambda: body([(0, 1, 0, .7, ""), (0, 0, 0, 1, "")]), False),
+        step("Spin and brake", "It spins left and right at 12 speeds. About a minute.", "Finds how far it keeps turning after the power is cut.", lambda: body([seg for i in range(1, 7) for seg in ((0, 0, i / 6 * (-1) ** i, .5, ""), (0, 0, 0, .4, ""))]), False),
+        step("Quick spin", "One short spin, about a second.", "Finds how hard to correct when it points the wrong way.", lambda: body([(0, 0, .6, .5, ""), (0, 0, 0, .5, "")]), False),
+        step("Brake forward", "It drives forward and back at many speeds. Keep 36 in clear in front, and a tile behind.", "Finds how far ahead it has to start braking.", lambda: body([seg for i in range(1, 7) for seg in ((i / 6 * (-1) ** i, 0, 0, .4, ""), (0, 0, 0, .4, ""))]), False),
+        step("Brake sideways", "It drives left and right at many speeds. Keep 36 in clear on both sides.", "Finds how far ahead it has to start braking, sideways.", lambda: body([seg for i in range(1, 7) for seg in ((0, i / 6 * (-1) ** i, 0, .4, ""), (0, 0, 0, .4, ""))]), False),
+        step("Nudge forward", "It drives 1 to 2 ft forward and stops.", "Finds how hard to correct when it is short of the target.", lambda: body([(.6, 0, 0, .5, ""), (0, 0, 0, .7, "")]), False),
+        step("Nudge left", "It drives 1 to 2 ft to its left and stops.", "Finds how hard to correct when it is off to the side.", lambda: body([(0, .7, 0, .5, ""), (0, 0, 0, .7, "")]), False),
+        done({"maxAchievableForwardVelocity": "75.18740978308978", "maxAchievableStrafeVelocity": "59.26722020586541", "naturalForwardDeceleration": "41.2", "naturalStrafeDeceleration": "68.9",
+              "headingBrakingLinearCoefficient": "0.071", "headingBrakingQuadraticCoefficient": "0.0032", "heading kP": "2.14", "forwardBrakingLinearCoefficient": "0.093", "forwardBrakingQuadraticCoefficient": "0.0011",
+              "strafeBrakingLinearCoefficient": "0.081", "strafeBrakingQuadraticCoefficient": "0.0013", "forwardTranslational Primary kP": "0.12", "forwardTranslational Secondary kP": "0.21",
+              "strafeTranslational Primary kP": "0.15", "strafeTranslational Secondary kP": "0.24", "coast kV": "0.0131", "brake kV": "0.0118"}),
     ]),
     ("test", "8. Test drive", "Does it end up where it's told? Drives short paths by itself.", [
         inputs("Pick a test", text("What should it drive?", "Start with the straight line. Curve needs the distance both forward and to the left."),
@@ -371,8 +381,8 @@ TUNERS = [
         done({"Average miss": "0.38 in", "Worst miss": "PASS: 0.61 in (under 1 is good)"}),
     ]),
 ]
-CAM_JOB = inputs("What do you want to do?", text("Start with the first one.", "You need one printed AprilTag (36h11, 3.25 in) taped flat to a wall. The drift test uses the same tag."),
-                 pick("Job", "MOUNT", ("MOUNT", "Find where the camera is mounted"), ("DRIFT", "Test fixing drift with a tag"), ("CELLS", "Which hive cells it sees (needs a field)")))
+CAM_JOB = inputs("What do you want to do?", text("You need a hive with a cell tipped up. Start with the first one.", "It uses the 4 tags under the cell. Best camera mount: tilted 42 degrees up, lens 8 to 12 in off the floor, level, facing the same way as the shooter."),
+                 pick("Job", "MOUNT", ("MOUNT", "Find where the camera is mounted"), ("DRIFT", "Test fixing drift"), ("CELLS", "Can it tell which cells are up")))
 
 # ---------------------------------------------------------------------------------------------
 # Setup page backend (Pedro's protocol)

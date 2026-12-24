@@ -11,9 +11,9 @@ import java.util.List;
  * Pitch + = tilted up, yaw + = turned left, roll + = clockwise as the camera sees it (degrees).
  * Camera frame (Limelight): x right, y down, z out of the lens.
  *
- * solve(): the robot is pushed around in front of one tag that doesn't move. Odometry says where
- * the robot was, the camera says where the tag was from there. Only one mount makes all of those
- * agree that the tag stayed still, so nothing has to be measured except the tag's height.
+ * solve(): the robot is pushed around in front of tags that don't move. Odometry says where the
+ * robot was, the camera says where each tag was from there. Only one mount makes all of those agree
+ * that the tags stayed still. The tags only have to be at the same, known height (a hive cell's are).
  */
 public class CameraMount {
     public double forward, left, up, yaw, pitch, roll;
@@ -43,11 +43,12 @@ public class CameraMount {
         return new double[]{f2 * cy - l1 * sy, f2 * sy + l1 * cy, u2};
     }
 
-    /** One look at the tag: robot pose (inches, radians) and the tag in the camera frame (inches). */
+    /** One look at one tag: its ID, robot pose (inches, radians) and the tag in the camera frame (inches). */
     public static class Look {
+        final int id;
         final double x, y, h, cx, cy, cz;
-        public Look(double x, double y, double h, double cx, double cy, double cz) {
-            this.x = x; this.y = y; this.h = h; this.cx = cx; this.cy = cy; this.cz = cz;
+        public Look(int id, double x, double y, double h, double cx, double cy, double cz) {
+            this.id = id; this.x = x; this.y = y; this.h = h; this.cx = cx; this.cy = cy; this.cz = cz;
         }
     }
 
@@ -61,7 +62,18 @@ public class CameraMount {
     /** How ready a set of looks is, 0..1: it needs enough of them, turned and moved enough. */
     public static double coverage(List<Look> looks) {
         if (looks.isEmpty()) return 0;
-        return Math.min(looks.size() / 40.0, Math.min(turnedDeg(looks) / 50, moved(looks) / 15));
+        return Math.min(spots(looks) / 40.0, Math.min(turnedDeg(looks) / 50, moved(looks) / 15));
+    }
+
+    /** How many different robot positions the looks came from (one gives a look per tag). */
+    public static int spots(List<Look> looks) {
+        int n = 0;
+        Look last = null;
+        for (Look k : looks) {
+            if (last == null || k.x != last.x || k.y != last.y || k.h != last.h) n++;
+            last = k;
+        }
+        return n;
     }
 
     /** Degrees between the most-left and most-right look (assumes under 180, the tag has to stay in view). */
@@ -82,13 +94,18 @@ public class CameraMount {
         return m;
     }
 
-    /** Needs about 40 looks with 50 degrees of turning. tagHeight = tag center off the floor. */
+    /** Needs about 40 spots with 50 degrees of turning. tagHeight = middle of the tags off the floor. */
     public static Fit solve(List<Look> looks, double tagHeight) {
+        ids = new ArrayList<>();
+        for (Look k : looks) if (!ids.contains(k.id)) ids.add(k.id);
         double[] best = null;
         double bestErr = Double.MAX_VALUE;
         List<Look> use = new ArrayList<>(looks);
         for (int start = 0; start < 4; start++) { // the camera could face any side
-            double[] p = fit(use, new double[]{start * Math.PI / 2, 0, 0, 0, 0, 0, 0, 0});
+            double[] guess = new double[6 + 2 * ids.size()];
+            guess[0] = start * Math.PI / 2;
+            guess[1] = Math.toRadians(30); // it has to look up to see a hive
+            double[] p = fit(use, guess);
             double e = rms(use, p);
             if (e < bestErr) { bestErr = e; best = p; }
         }
@@ -105,7 +122,7 @@ public class CameraMount {
             best[1] = Math.PI - best[1];
             best[2] += Math.PI;
         }
-        f.mount = new CameraMount(best[3], best[4], best[7] + tagHeight, deg(best[0]), deg(best[1]), deg(best[2]));
+        f.mount = new CameraMount(best[3], best[4], best[5] + tagHeight, deg(best[0]), deg(best[1]), deg(best[2]));
         f.errorIn = rms(use, best);
         f.used = use.size();
         return f;
@@ -114,11 +131,14 @@ public class CameraMount {
     private static double deg(double rad) { return Math.toDegrees(Math.atan2(Math.sin(rad), Math.cos(rad))); }
     private static double norm(double[] v) { return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
 
-    // p = yaw, pitch, roll, forward, left, tag x, tag y, (camera height - tag height)
+    private static List<Integer> ids = new ArrayList<>();
+
+    // p = yaw, pitch, roll, forward, left, (camera height - tag height), then x, y of each tag in ids
     private static double[] residual(Look k, double[] p) {
         double[] r = rotate(p[0], p[1], p[2], k.cx, k.cy, k.cz);
+        int t = 6 + 2 * ids.indexOf(k.id);
         double f = r[0] + p[3], l = r[1] + p[4], c = Math.cos(k.h), s = Math.sin(k.h);
-        return new double[]{k.x + f * c - l * s - p[5], k.y + f * s + l * c - p[6], r[2] + p[7]};
+        return new double[]{k.x + f * c - l * s - p[t], k.y + f * s + l * c - p[t + 1], r[2] + p[5]};
     }
 
     private static double rms(List<Look> looks, double[] p) {

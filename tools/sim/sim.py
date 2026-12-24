@@ -3,7 +3,7 @@ Runs the real robot code on this laptop: no hub, no field.
 
     python tools/sim/sim.py              both garden autos, then opens the replay
     python tools/sim/sim.py --teleop     mashes TeleOp's buttons for 40 s, with and without broken sensors
-    python tools/sim/sim.py --all        starts and stops every OpMode, then pulls cables out mid-run
+    python tools/sim/sim.py --all        starts and stops every OpMode, checks the camera math, then pulls cables out
     python tools/sim/sim.py --log-cost   how long the match log holds up the loop
 
 The FTC SDK's own hub code runs on a pretend Control Hub and Expansion Hub (src/sim/Hubs.java), with
@@ -152,6 +152,7 @@ def everything(cp):
     for i in range(0, len(ops), 6):  # a few at a time, or they slow each other down
         for o, out in zip(ops[i:i + 6], run(cp, [("sim.RunAny", [o, "4"], {}) for o in ops[i:i + 6]])):
             print("  " + (out.splitlines()[0] if ": ok" in out else o + "\n" + out))
+    print("\n" + run(cp, [("sim.CameraCheck", [], {})])[0].strip())
     print("\nCable out 3 s in (should stop or carry on, never crash or drive off):")
     tele, garden, park = "teamcode.OpModes.TeleOp.MainDrive", AUTOS[0], "teamcode.OpModes.Auto.Park.RedGardensPark"
     jobs = [("sim.RunAny", [tele, "8"], {"fault": "expansionHub"})]

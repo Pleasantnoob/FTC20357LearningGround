@@ -69,12 +69,19 @@ public final class Field {
 
     // ---------------- AprilTags (36h11, 3.25 in) ----------------
     // Four per cell, on the BOTTOM of each cell facing DOWN at the tiles, bottom edge toward the
-    // field center [manual 9.9]. You only see them from below, i.e. on a tipped-down cell.
+    // field center [manual 9.9]. Tipped 30 deg, a cell's tags lean toward whoever is standing on the
+    // side of its HIGH end. So in front of an UP cell you see its tags, and often also the tags of
+    // the DOWN cell behind it. From the other side you see neither.
     public static final int[] TAGS_RED_HIGH_Y = {30, 31, 32, 33};   // red cell, far from audience
     public static final int[] TAGS_RED_LOW_Y = {34, 35, 36, 37};    // red cell, audience side
     public static final int[] TAGS_BLUE_LOW_Y = {38, 39, 40, 41};   // blue cell, audience side
     public static final int[] TAGS_BLUE_HIGH_Y = {42, 43, 44, 45};  // blue cell, far from audience
     public static final double TAG_SIZE = 3.25;
+    /**
+     * Middle of the tags, inches off the floor. All 4 in a cell are the same height. Worked out from
+     * the manual's hive drawing and the FTC SDK's tag layout (tools/camera_angle.py has the math).
+     */
+    public static final double UP_TAG_HEIGHT = 50.5, DOWN_TAG_HEIGHT = 34.7;
 
     // ---------------- GARDENS (tape, opposite corners) ----------------
     // [manual: 23 in x 2 in, tape on tile A1 (red) and F6 (blue)]. Along the audience wall (red)

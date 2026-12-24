@@ -20,15 +20,18 @@ import java.util.TreeSet;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.Utility.CameraMount;
+import teamcode.Utility.Field;
 import teamcode.Utility.TagMemory;
 
 /**
  * Limelight 3A (config name "limelight"): finds which CELL of each HIVE is up from the AprilTags.
  *
- * The tags are on the BOTTOM of each CELL, facing down. A CELL that is up shows its tags to a
- * camera looking up at the hive; a CELL that is down has its tags low and turned away. So
- * "we can see this CELL's tags" means "this CELL is up". Check that on the real field with
- * setup page 6 ("Which hive cells it sees") before turning on Vision.AIM_AT_UP_CELL.
+ * The tags are on the BOTTOM of each CELL. In front of an UP cell the camera sees its tags, and up
+ * close also the tags of the DOWN cell behind it. So seeing a cell doesn't prove it's up: the height
+ * of its tags does (50.5 in up, 34.7 in down). That needs the camera mount from setup page 6.
+ *
+ * Mount the camera tilted 42 degrees up, lens 8 to 12 in off the floor, level, facing the same way
+ * as the shooter (python tools/camera_angle.py).
  *
  * Tag IDs (manual): 30-33 red far from audience, 34-37 red audience side,
  *                   38-41 blue audience side, 42-45 blue far from audience.
@@ -84,9 +87,9 @@ public class Vision {
     public static boolean AIM_AT_UP_CELL = false;
 
     // ---------------- Deciding which CELL is up ----------------
-    /** A CELL counts as seen recently for this long. Bridges dropped frames. */
+    /** canSee() says yes for this long after a CELL was last seen. */
     public static double SEEN_TIMEOUT_MS = 500;
-    /** Frames in a row a CELL must be seen before we believe it flipped up. Stops one bad frame. */
+    /** Frames in a row that must agree before we believe a HIVE tipped. Stops one bad frame. */
     public static int CONFIRM_FRAMES = 3;
     /**
      * Which field half each CELL is on, for the turret targets (Turret.redHighX etc. split at
@@ -110,6 +113,11 @@ public class Vision {
 
     public static boolean mountKnown() { return CAMERA_UP_IN != 0; }
 
+    private static CameraMount mount() {
+        return new CameraMount(CAMERA_FORWARD_IN, CAMERA_LEFT_IN, CAMERA_UP_IN,
+                CAMERA_YAW_DEG, CAMERA_PITCH_DEG, CAMERA_ROLL_DEG);
+    }
+
     public static void setMount(CameraMount m) {
         CAMERA_FORWARD_IN = m.forward;
         CAMERA_LEFT_IN = m.left;
@@ -130,8 +138,9 @@ public class Vision {
     private Limelight3A limelight;
 
     private final EnumMap<Cell, Long> lastSeenNanos = new EnumMap<>(Cell.class);
-    private final EnumMap<Cell, Integer> framesInARow = new EnumMap<>(Cell.class);
     private Cell redUp = null, blueUp = null;
+    private final Cell[] maybeUp = new Cell[2]; // red, blue: what the newest frames say
+    private final int[] agree = new int[2];     // how many in a row said so
     private long lastResultStamp = -1;
     private int framesProcessed = 0;
     private final TreeSet<Integer> idsThisFrame = new TreeSet<>();
@@ -169,8 +178,9 @@ public class Vision {
     public void reset() {
         for (Cell c : Cell.values()) {
             lastSeenNanos.put(c, 0L);
-            framesInARow.put(c, 0);
         }
+        maybeUp[0] = maybeUp[1] = null;
+        agree[0] = agree[1] = 0;
         redUp = null;
         blueUp = null;
         framesProcessed = 0;
@@ -212,28 +222,48 @@ public class Vision {
         }
 
         long now = System.nanoTime();
-        for (Cell c : Cell.values()) {
-            if (seen.containsKey(c)) {
-                lastSeenNanos.put(c, now);
-                framesInARow.put(c, framesInARow.get(c) + 1);
-            } else {
-                framesInARow.put(c, 0);
-            }
-        }
-        redUp = decide(redUp, Cell.RED_FAR, Cell.RED_AUDIENCE);
-        blueUp = decide(blueUp, Cell.BLUE_FAR, Cell.BLUE_AUDIENCE);
+        for (Cell c : seen.keySet()) lastSeenNanos.put(c, now);
+        redUp = decide(0, redUp, upInFrame(seen, Cell.RED_FAR, Cell.RED_AUDIENCE));
+        blueUp = decide(1, blueUp, upInFrame(seen, Cell.BLUE_FAR, Cell.BLUE_AUDIENCE));
     }
 
-    /**
-     * Switch to a CELL only once it's been seen CONFIRM_FRAMES in a row and the other one hasn't
-     * been seen lately. Both seen at once (shouldn't happen) keeps the current answer.
-     */
-    private Cell decide(Cell current, Cell a, Cell b) {
-        boolean aOk = framesInARow.get(a) >= CONFIRM_FRAMES;
-        boolean bOk = framesInARow.get(b) >= CONFIRM_FRAMES;
-        if (aOk && !bOk && current != a && !isRecent(b)) return a;
-        if (bOk && !aOk && current != b && !isRecent(a)) return b;
-        return current;
+    /** Which of a HIVE's two CELLS is up according to this one frame, or null if it can't tell. */
+    private Cell upInFrame(EnumMap<Cell, Boolean> seen, Cell a, Cell b) {
+        boolean sawA = seen.containsKey(a), sawB = seen.containsKey(b);
+        if (!sawA && !sawB) return null;
+        if (sawA && sawB) { // the up one is higher in the picture
+            double ha = slope(a), hb = slope(b);
+            return Double.isNaN(ha) || Double.isNaN(hb) ? null : ha > hb ? a : b;
+        }
+        Cell one = sawA ? a : b, other = sawA ? b : a;
+        double h = height(one);
+        if (Double.isNaN(h)) return null; // mount not known: could be either
+        return h > (Field.UP_TAG_HEIGHT + Field.DOWN_TAG_HEIGHT) / 2 ? one : other;
+    }
+
+    /** How high a CELL's tags are in the picture (up / away), NaN if there's no 3D position. */
+    private double slope(Cell c) {
+        double sum = 0;
+        int n = 0;
+        for (Tag t : tags) if (Cell.forTag(t.id) == c) { sum += -t.y / t.z; n++; }
+        return n == 0 ? Double.NaN : sum / n;
+    }
+
+    /** Height of a CELL's tags off the floor (in), NaN until the camera mount is known. */
+    private double height(Cell c) {
+        if (!mountKnown()) return Double.NaN;
+        double sum = 0;
+        int n = 0;
+        for (Tag t : tags) if (Cell.forTag(t.id) == c) { sum += mount().toRobot(t.x, t.y, t.z)[2]; n++; }
+        return n == 0 ? Double.NaN : sum / n;
+    }
+
+    /** Keeps the current answer until CONFIRM_FRAMES in a row say something else. */
+    private Cell decide(int hive, Cell current, Cell frame) {
+        if (frame == null || frame != maybeUp[hive]) agree[hive] = 0;
+        maybeUp[hive] = frame;
+        if (frame != null) agree[hive]++;
+        return agree[hive] >= CONFIRM_FRAMES ? frame : current;
     }
 
     private boolean isRecent(Cell c) {
@@ -265,6 +295,19 @@ public class Vision {
     /** Tags with a position in the newest frame. */
     public List<Tag> getTags() { return tags; }
 
+    /** The newest frame's tags from each HIVE's higher CELL (the up one, if it's in view). Works without the mount. */
+    public List<Tag> getHighestCellTags() {
+        List<Tag> out = new ArrayList<>();
+        for (Tag t : tags) {
+            Cell c = Cell.forTag(t.id);
+            if (c == null) continue;
+            boolean higher = true;
+            for (Cell o : Cell.values()) if (o != c && o.alliance == c.alliance && slope(o) > slope(c)) higher = false;
+            if (higher) out.add(t);
+        }
+        return out;
+    }
+
     /**
      * How far odometry has drifted, from the nearest tag in a new frame: {dx, dy} to add to the
      * robot's position, or null. Call every loop, after update().
@@ -275,8 +318,7 @@ public class Vision {
         Tag near = null;
         for (Tag t : tags) if (near == null || t.z < near.z) near = t;
         if (near == null) return null;
-        double[] r = new CameraMount(CAMERA_FORWARD_IN, CAMERA_LEFT_IN, CAMERA_UP_IN,
-                CAMERA_YAW_DEG, CAMERA_PITCH_DEG, CAMERA_ROLL_DEG).toRobot(near.x, near.y, near.z);
+        double[] r = mount().toRobot(near.x, near.y, near.z);
         return memory.look(near.id, robot.x(), robot.y(), robot.heading(), speed, turnDeg, r[0], r[1], r[2]);
     }
 

@@ -65,7 +65,7 @@ Everything is on the **setup page**, `192.168.43.1:10158`: laptop on the robot's
 | 3 | Intake + transfer: directions, stall current, stops at 4 | Setup page 3 | |
 | 4 | Flywheel: direction, kS / kV, holds speed, then "Shoot 4" (every volley is saved to `/sdcard/FIRST/data/volleys.csv`) | Setup page 4 (or ShooterTuner with a controller) | kS / kV done 2026-12-18. Shoot 4 is new, not run |
 | 5 | Turret: gear off, both servos hold 175, gear on facing forward, sweep. The rest by hand. Program the Axons first: [AXON.md](AXON.md) | Setup page 5 | |
-| 6 | Camera: where it's mounted (one tag on a wall), drift test, which hive cells it sees | Setup page 6 | |
+| 6 | Camera: where it's mounted (push it around in front of a tipped-up cell), drift test, which cells are up | Setup page 6 | |
 | 7 | Path following (Pedro speed / braking). **Changes with weight**, so last | Setup page 7 | redo when weight is close to final |
 | 8 | Test drive | Setup page 8 | |
 
@@ -112,7 +112,7 @@ trusting one of these, **check it on the robot** with the step listed.
 15. **Shooter encoder reads backwards** (`Shooter.ENCODER_REVERSED = true`). When the shooter was rebuilt to shoot from under the wheel (2026-12-18), `SHOOTER_DIR` flipped to FORWARD; setDirection flips the encoder with it, so this stays true. *Check:* ShooterTuner with RAW_POWER 0.3: wheel spins the shooting way and rpm reads positive.
 
 16. **Turret + degrees = counterclockwise (left).** Whether "servo position up" turns it left or right depends on how the servos are mounted; `Turret.invertDirection` fixes it. *Check:* setup page 5, "Sweep": it should go left first.
-17. **Does the Limelight see the UP cells' tags or the DOWN cells'?** The tags are under the cells facing down, so it depends on camera height and angle. `Vision` assumes seen = up. *Check:* setup page 6, "Which hive cells it sees", from the shooting spot.
+17. **The camera sees DOWN cells too.** Tipped 30 degrees, both cells' tags lean toward whoever stands in front of the UP one. Up close the DOWN cell's tags (34.7 in up) are in view behind the UP cell's (50.5 in up), so `Vision` tells them apart by height, not by what it can see. Heights are worked out from the manual and SDK, not measured. *Check:* setup page 6, "Can it tell which cells are up", on a real hive.
 18. **Far-from-audience cells are the high-y ones** (`Vision.FAR_CELL_IS_HIGH_Y = true`). This follows from our frame (audience along y = 0) and the manual's tag list, so it isn't a guess anymore.
 19. **The turret's forward isn't the middle of its range yet.** It sits at 0.85 (about 297 of 350 degrees), so it can turn a lot one way and barely the other. The fix is mechanical: servos to 0.5, gear back on facing forward. Then set `Tuned.TURRET_LOCK_LEFT_POS` to 0.5 (setup page 5 holds 175 for you). *Check:* the slow sweep reaches the same angle both ways.
 20. **Only one Limelight relay.** FTC Dashboard forwards the Limelight's ports (5800/5801/5805/5807). A second one in the app crash-loops the hub whenever the Limelight is plugged in (Control Hub light blinks blue, log says `BindException: Address already in use`). Panels had one; Panels was removed 2026-12-23. *Check:* if a new dashboard library goes in, boot with the Limelight plugged in.
@@ -137,5 +137,7 @@ trusting one of these, **check it on the robot** with the step listed.
 30. **Loop time is mostly hub commands, not our math.** Each one takes 2 to 4 ms. Asking for the same value twice in a loop (`getVelocity()` and then again) makes the hub send everything again, and `motor.getPower()` can also be a hub trip. Read once, keep it in a variable. *Check:* `python tools/sim/sim.py --teleop` prints hub commands per loop. The Expansion Hub's time was matched to a robot log; the Control Hub's (2.5 ms) is a guess until a match log comes off the robot.
 
 31. **LB + LT waits for the aim (0.7 s at most, `DriveProcesses.AIM_MAX_SEC`), LT alone doesn't.** The aim gains aren't tuned on the robot, so see if it hesitates. *Check:* hold LB + LT from off angle; it should turn, then feed.
+
+32. **Camera mount: 42 degrees up, lens 8 to 12 in off the floor, level, facing the same way as the shooter** (`tools/camera_angle.py`). Good from about 26 to 75 in from the cell opening to the lens. The auto shoots from 30 in (robot center), so keep the lens within about 4 in in front of the center at 8 in high, 8 in at 12 high. Below 38 it loses the tags up close, above 44 it loses them far away. *Check:* setup page 6 says the real tilt.
 
 Add to this list whenever something turns out backwards.
