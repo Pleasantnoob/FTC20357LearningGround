@@ -82,6 +82,13 @@ public class MashTeleOp {
         check(world.x > x0 + 2, "stick forward (red) didn't drive away from red's wall");
         hold(.4);
         check(drive() == 0, "wheels still on with the sticks centered");
+        // turned 90 left, stick forward: field-centric has to strafe right, and the screen has to say so
+        world.h = Math.PI / 2; hold(.3);
+        pad.left_stick_y = -1; hold(.4);
+        String says = world.screen.get("sticks") + " / " + world.screen.get("robot goes") + " / " + world.screen.get("robot thinks it's facing");
+        pad.left_stick_y = 0; hold(.3);
+        System.out.println("  turned 90 left, stick forward: " + says);
+        check(says.startsWith("forward 1.00 / ") && (lost ? says.contains("/ forward 1.00 / unknown") : says.contains("/ right ") && says.matches(".*(8|9)\\d deg left of away from you")), "stick telemetry is wrong");
 
         // random
         Random r = world.random;

@@ -97,7 +97,7 @@ trusting one of these, **check it on the robot** with the step listed.
    **Confirmed 2026-12-22:** pushing left raised y, so REVERSED with offset −5.185 is right.
    *Check:* setup page 2, "Push it left" (y must go up).
 2. **"Left" means the robot's left**, not the driver's. A blue driver faces the other way, so their left is the field's right.
-3. **Field-centric depends on alliance:** red drivers look along +x (heading 0), blue along −x (180). It's in `Drivetrain.RED/BLUE_DRIVER_HEADING_DEG`.
+3. **Field-centric depends on alliance:** red drivers look along +x (heading 0), blue along −x (180). It's in `Drivetrain.RED/BLUE_DRIVER_HEADING_DEG`. If the robot was turned or carried after START (or started facing another way), stick forward drives sideways and it looks like wrong motor powers (2026-12-27: 92 deg off on the stand, motors were fine). The Driver Station's "sticks", "robot goes" and "robot thinks it's facing" show it. *Fix:* face it straight away from you and press Back (also resets position to the corner), or Y for robot-centric.
 4. **The dashboard field picture can be drawn rotated.** It doesn't mean the pose is wrong. `DashboardField.VIEW` = DRIVER turns the picture to match each alliance's view; PEDRO shows the visualizer frame.
 5. **Other alliance = rotate 180°, never mirror.** The BioBuzz field only has rotational symmetry, so a mirror swaps the robot's left and right. That includes the visualizer's mirror button.
 6. **Sign flips in the drive math:** stick up is negative, drive +turn is clockwise, but heading + is counterclockwise. The aim and heading-hold code negate on purpose; read the comment before changing a sign.

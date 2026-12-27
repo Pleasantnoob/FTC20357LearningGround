@@ -122,6 +122,18 @@ public class Drivetrain {
     /** True once we've driven the wheels in this OpMode. False = only Pedro has (autos). */
     public boolean drivenByUs() { return ours; }
 
+    /** Which way the wheels are really driving the robot: {forward, right, turn right}, from the powers sent. */
+    public double[] getMotion() {
+        return new double[]{(sent[0] + sent[1] + sent[2] + sent[3]) / 4, (sent[0] - sent[1] - sent[2] + sent[3]) / 4,
+                (sent[0] + sent[1] - sent[2] - sent[3]) / 4};
+    }
+
+    /** How far the robot thinks it's turned from facing straight away from our drivers (deg, + = left). */
+    public static double turnedFromDriver(double headingRad, PoseStorage.Alliance alliance) {
+        double d = Math.toDegrees(headingRad) - (alliance == PoseStorage.Alliance.BLUE ? BLUE_DRIVER_HEADING_DEG : RED_DRIVER_HEADING_DEG);
+        return Math.IEEEremainder(d, 360);
+    }
+
     // What we last told each wheel. Doesn't ask the hub, and doesn't know what Pedro sends.
     public double getLFMotorPower() { return sent[0]; }
     public double getLBMotorPower() { return sent[1]; }

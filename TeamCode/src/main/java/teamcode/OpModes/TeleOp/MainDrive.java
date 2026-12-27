@@ -11,10 +11,13 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import java.util.Locale;
+
 import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.RobotContainer.DriveProcesses;
 import teamcode.RobotContainer.Robot;
 import teamcode.RobotContainer.Tuned;
+import teamcode.Subsystems.Drivetrain;
 import teamcode.Subsystems.Vision;
 import teamcode.Utility.DashboardField;
 import teamcode.Utility.HeadingCheck;
@@ -160,6 +163,8 @@ public class MainDrive extends LinearOpMode {
                                 : (restarted ? "where TeleOp stopped" : "from auto") + ", Y = default spot instead");
                 telemetry.addData("position now", "%.1f, %.1f, %.1f deg", initPose.x(), initPose.y(),
                         Math.toDegrees(initPose.heading()));
+                telemetry.addData("sticks", directions(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x));
+                telemetry.addData("robot thinks it's facing", facing(initPose.heading()));
                 telemetry.addData("gp1", controllerLine(gamepad1));
                 telemetry.update();
                 sleep(20);
@@ -268,6 +273,13 @@ public class MainDrive extends LinearOpMode {
                 packet.put("x", pose.x());
                 packet.put("y", pose.y());
                 packet.put("heading deg", Math.toDegrees(pose.heading()));
+                double[] motion = robot.drivetrain.getMotion();
+                packet.put("stick forward", -gamepad1.left_stick_y);
+                packet.put("stick right", gamepad1.left_stick_x);
+                packet.put("stick turn right", gamepad1.right_stick_x);
+                packet.put("robot forward", motion[0]);
+                packet.put("robot right", motion[1]);
+                packet.put("robot turn right", motion[2]);
                 packet.put("loop ms", loop.lastMs());
                 packet.put("loop ms avg", loop.avgMs());
                 packet.put("loop ms max", loop.maxMs());
@@ -280,6 +292,9 @@ public class MainDrive extends LinearOpMode {
                 telemetry.addData("loop", loop.summary());
                 telemetry.addData("alliance", poseStorage.getAlliance());
                 telemetry.addData("drive", fieldCentric && !lost ? "FIELD-centric (Y)" : "robot-centric (Y)");
+                telemetry.addData("sticks", directions(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x));
+                telemetry.addData("robot goes", directions(motion[0], motion[1], motion[2]));
+                telemetry.addData("robot thinks it's facing", lost ? "unknown" : facing(pose.heading()));
                 telemetry.addData("position", "%.1f, %.1f, %.1f deg",
                         pose.x(), pose.y(), Math.toDegrees(pose.heading()));
                 telemetry.addData("aim", "%s  error %.1f deg  trim %.0f",
@@ -313,6 +328,22 @@ public class MainDrive extends LinearOpMode {
             if (headingCheck != null) headingCheck.close();
             if (log != null) log.close();
         }
+    }
+
+    /** "forward 0.58, turn left 0.20". On the robot, "forward" is out the front, whichever way it faces. */
+    private static String directions(double forward, double right, double turnRight) {
+        String s = word(forward, "forward", "back") + word(right, "right", "left") + word(turnRight, "turn right", "turn left");
+        return s.isEmpty() ? "none" : s.substring(2);
+    }
+
+    private static String word(double v, String plus, String minus) {
+        return Math.abs(v) < STICK_DEADBAND ? "" : String.format(Locale.US, ", %s %.2f", v > 0 ? plus : minus, Math.abs(v));
+    }
+
+    /** Field-centric turns the sticks by this much, so if it's wrong the robot drives the wrong way. */
+    private String facing(double headingRad) {
+        double off = Drivetrain.turnedFromDriver(headingRad, poseStorage.getAlliance());
+        return Math.abs(off) < 10 ? "away from you" : String.format(Locale.US, "%.0f deg %s of away from you", Math.abs(off), off > 0 ? "left" : "right");
     }
 
     private String controllerLine(Gamepad pad) {
