@@ -280,10 +280,11 @@ public class MainDrive extends LinearOpMode {
                 packet.put("robot forward", motion[0]);
                 packet.put("robot right", motion[1]);
                 packet.put("robot turn right", motion[2]);
-                packet.put("amps left front", robot.drivetrain.getAmps(0));
-                packet.put("amps left back", robot.drivetrain.getAmps(1));
-                packet.put("amps right front", robot.drivetrain.getAmps(2));
-                packet.put("amps right back", robot.drivetrain.getAmps(3));
+                // "(A)" puts them on one graph on the setup page ("Just watch the robot")
+                packet.put("left front (A)", robot.drivetrain.getAmps(0));
+                packet.put("left back (A)", robot.drivetrain.getAmps(1));
+                packet.put("right front (A)", robot.drivetrain.getAmps(2));
+                packet.put("right back (A)", robot.drivetrain.getAmps(3));
                 packet.put("loop ms", loop.lastMs());
                 packet.put("loop ms avg", loop.avgMs());
                 packet.put("loop ms max", loop.maxMs());

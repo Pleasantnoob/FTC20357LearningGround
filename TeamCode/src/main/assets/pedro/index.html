@@ -150,7 +150,7 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 const host = location.hostname || "192.168.43.1";
 $("#dash").href = `http://${host}:8080/dash`;
-const COLORS = ["#3987e5", "#d95926", "#199e70"];
+const COLORS = ["#3987e5", "#d95926", "#199e70", "#c98500"];
 
 // ------------------------------------------------------------------ live numbers
 const live = {
@@ -187,7 +187,7 @@ function ingest(data, stamp) {
     if (!live.units.has(p.unit)) live.units.set(p.unit, { series: new Map(), limits: new Map() });
     const u = live.units.get(p.unit);
     if (p.limit) { u.limits.set(p.name, v); continue; }
-    if (!u.series.has(p.name)) u.series.set(p.name, { color: COLORS[u.series.size % 3], pts: [], dash: u.series.size >= 3 });
+    if (!u.series.has(p.name)) u.series.set(p.name, { color: COLORS[u.series.size % COLORS.length], pts: [], dash: u.series.size >= COLORS.length });
     const s = u.series.get(p.name).pts;
     s.push([t, v]);
     if (s.length > 6000) s.splice(0, 1000);
