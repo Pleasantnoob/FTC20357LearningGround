@@ -80,10 +80,24 @@ public class MashTeleOp {
         world.h = 0; double x0 = world.x;
         pad.left_stick_y = -1; hold(.4); pad.left_stick_y = 0;
         check(world.x > x0 + 2, "stick forward (red) didn't drive away from red's wall");
-        hold(.4);
+        hold(.7);
         check(drive() == 0, "wheels still on with the sticks centered");
+        // something twists it 12 deg while driving, and again as it stops: heading hold has to straighten it
+        double[] twist = new double[2], past = new double[2];
+        for (int i = 0; i < 2; i++) {
+            world.x = 40; pad.left_stick_y = 0; hold(.7); face(0);
+            pad.left_stick_y = -1; hold(.35);
+            double h0 = world.h;
+            if (i == 1) pad.left_stick_y = 0;
+            world.h -= Math.toRadians(12);
+            for (int k = 0; k < 45; k++) { hold(.01); past[i] = Math.max(past[i], Math.toDegrees(world.h - h0)); }
+            twist[i] = Math.toDegrees(world.h - h0);
+        }
+        pad.left_stick_y = 0; hold(.7);
+        System.out.printf(Locale.US, "  twisted 12 deg: %.1f left after 0.45 s driving, %.1f after stopping, swung past %.1f%n", twist[0], twist[1], Math.max(past[0], past[1]));
+        check(lost || Math.abs(twist[0]) < 4 && Math.abs(twist[1]) < 6 && Math.max(past[0], past[1]) < 5, "heading hold didn't straighten it");
         // turned 90 left, stick forward: field-centric has to strafe right, and the screen has to say so
-        world.h = Math.PI / 2; hold(.3);
+        face(Math.PI / 2);
         pad.left_stick_y = -1; hold(.4);
         String says = world.screen.get("sticks") + " / " + world.screen.get("robot goes") + " / " + world.screen.get("robot thinks it's facing");
         pad.left_stick_y = 0; hold(.3);
@@ -118,6 +132,11 @@ public class MashTeleOp {
         if (crash[0] != null) { System.out.print("  CRASHED: "); crash[0].printStackTrace(System.out); }
         System.out.println(wrong.isEmpty() && crash[0] == null ? "  all good" : "  WRONG: " + String.join("; ", wrong));
         System.exit(0);
+    }
+
+    /** Put it down facing this way. Tapping the right stick makes heading hold lock onto the new heading. */
+    static void face(double h) throws InterruptedException {
+        pad.right_stick_x = .1f; hold(.1); pad.right_stick_x = 0; hold(.1); world.h = h; hold(.4);
     }
 
     static double aimError(MainDrive op) { return ((teamcode.RobotContainer.Robot) World.field(op, "robot")).aim.getErrorDeg(); }

@@ -55,9 +55,12 @@ public class MainDrive extends LinearOpMode {
     /**
      * Heading hold: when the right stick is let go (and not aiming), keep the heading the robot had
      * then, so it drives straight instead of veering. HOLD_KP = turn power per degree off.
+     * HOLD_KD = turn power per degree/second: it pushes back as soon as the robot starts to twist, and
+     * keeps it from swinging past. Hard starts and stops twist this robot 5 to 20 deg (2026-12-27).
+     * HOLD_AFTER_SEC = keep straightening this long after the left stick is let go.
      */
     public static boolean HEADING_HOLD = true;
-    public static double HOLD_KP = 0.015, HOLD_MAX = 0.3, HOLD_SETTLE_SEC = 0.25, STICK_DEADBAND = 0.05;
+    public static double HOLD_KP = 0.02, HOLD_KD = 0.004, HOLD_MAX = 0.5, HOLD_AFTER_SEC = 0.5, HOLD_SETTLE_SEC = 0.25, STICK_DEADBAND = 0.05;
 
     // Default start spot when no auto ran: the "Park by Gardens" auto start. Heading 0 (red) /
     // 180 (blue) = intake facing the hives, the same orientation as the Park autos.
@@ -113,6 +116,7 @@ public class MainDrive extends LinearOpMode {
             boolean lastBack = false;
             double holdHeading = Double.NaN;
             ElapsedTime turnTimer = new ElapsedTime();
+            ElapsedTime moveTimer = new ElapsedTime(); // since the left stick was last pushed
             boolean fieldCentric = FIELD_CENTRIC, lastY = false;
 
             // Driver Station gets plain telemetry. The dashboard gets one packet per loop with
@@ -226,7 +230,7 @@ public class MainDrive extends LinearOpMode {
                 double vertical = gamepad1.left_stick_y;
                 double strafe = gamepad1.left_stick_x;
                 double turn;
-                boolean moving = Math.abs(vertical) > STICK_DEADBAND || Math.abs(strafe) > STICK_DEADBAND;
+                if (Math.abs(vertical) > STICK_DEADBAND || Math.abs(strafe) > STICK_DEADBAND) moveTimer.reset();
                 if (driveProcesses.isAiming() && !lost) {
                     turn = robot.aim.getTurnPower();
                     holdHeading = Double.NaN;
@@ -241,8 +245,9 @@ public class MainDrive extends LinearOpMode {
                     if (Double.isNaN(holdHeading)) holdHeading = pose.heading();
                     double errDeg = Math.toDegrees(Math.atan2(Math.sin(holdHeading - pose.heading()),
                             Math.cos(holdHeading - pose.heading())));
-                    // + turn = clockwise, + error = needs counterclockwise
-                    turn = moving ? -Math.max(-HOLD_MAX, Math.min(HOLD_MAX, HOLD_KP * errDeg)) : 0;
+                    // + turn = clockwise, + error = needs counterclockwise, + omega = turning counterclockwise
+                    double left = HOLD_KP * errDeg - HOLD_KD * Math.toDegrees(driveFollower.velocity().omega);
+                    turn = moveTimer.seconds() < HOLD_AFTER_SEC ? -Math.max(-HOLD_MAX, Math.min(HOLD_MAX, left)) : 0;
                 }
                 if (gamepad1.y && !lastY) fieldCentric = !fieldCentric;
                 lastY = gamepad1.y;

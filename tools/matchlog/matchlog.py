@@ -124,7 +124,7 @@ WHEELS = {"lf": "Left front", "lb": "Left back", "rf": "Right front", "rb": "Rig
 
 def wheels_and_pods(rows):
     """Findings about one odd wheel, or an odometry pod that isn't reading."""
-    find, t0 = [], rows[0]["t"]
+    find, dead, t0 = [], [], rows[0]["t"]
     if "lf_amps" in rows[0]:
         hard = [r for r in rows if min(abs(r[w]) for w in WHEELS) > 0.4]
         if len(hard) > 100:
@@ -142,7 +142,19 @@ def wheels_and_pods(rows):
             k = sum(w * s for w, s in v) / (sum(w * w for w, _ in v) or 1)
             left = sorted(abs(s - k * w) for w, s in v)
             if left and left[int(len(left) * .995)] < 0.6:
+                dead.append(pod)
                 find.append((2, t0, f"The {pod} odometry pod never moved. Check its cable at the Pinpoint, and that its wheel touches the floor."))
+        if "sideways" not in dead:
+            told = []  # sideways speed (turning removed) in the direction it was told to strafe
+            for a, b in zip(rows, rows[15:]):  # the robot takes a moment to follow
+                push = (a["lb"] + a["rf"] - a["lf"] - a["rb"]) / 4
+                if abs(push) > .3 and abs(b["turn_rate"]) < 45 and not b["flags"] & LOST:
+                    c, s, w = math.cos(math.radians(b["heading"])), math.sin(math.radians(b["heading"])), math.radians(b["turn_rate"])
+                    told.append((b["vy"] * c - b["vx"] * s - k * w) * (1 if push > 0 else -1))
+            real = [v for v in told if abs(v) > 3]
+            if len(real) > 100 and sum(v < 0 for v in real) > .8 * len(real):
+                find.append((2, t0, "The sideways odometry pod reads backwards when strafing. Run setup step 2 (Odometry). "
+                             "If the robot itself strafes the wrong way, check the mecanum wheels first."))
     return find
 
 
