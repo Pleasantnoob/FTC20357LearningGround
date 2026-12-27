@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Match replay</title>
 <style>
-:root{--bg:#f9f9f9;--card:#fff;--ink:#191919;--dim:#666;--line:#e7e7e7;--axis:#c2c2c2;--a:#257de0;--b:#f47230;--bad:#dc3c3d;--warn:#b87700;--field:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#0b0b0b;--card:#191919;--ink:#efefef;--dim:#9c9c9c;--line:#303030;--axis:#474747;--a:#338ced;--b:#e76624;--bad:#eb6263;--warn:#fbb315;--field:#191919}}
+:root{--bg:#f9f9f9;--card:#fff;--ink:#191919;--dim:#666;--line:#e7e7e7;--axis:#c2c2c2;--a:#257de0;--b:#f47230;--c:#00b894;--d:#f2a600;--bad:#dc3c3d;--warn:#b87700;--field:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0b0b;--card:#191919;--ink:#efefef;--dim:#9c9c9c;--line:#303030;--axis:#474747;--a:#338ced;--b:#e76624;--c:#00a888;--d:#d28e05;--bad:#eb6263;--warn:#fbb315;--field:#191919}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif;padding:16px}
 header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px}h1{font-size:17px;margin:0}h2{font-size:14px;margin:0 0 8px}
 main{display:grid;grid-template-columns:minmax(300px,620px) minmax(300px,1fr);gap:16px;align-items:start}@media(max-width:820px){main{grid-template-columns:1fr}#field{width:min(100%,65vh)!important;margin:auto}}
@@ -23,8 +23,8 @@ i.k{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:
 <div class="card wide"><h2>Every run</h2><table id="all"></table></div>
 <script>
 const DATA=/*DATA*/null,F=141.5,$=i=>document.getElementById(i),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const T=0,PX=1,PY=2,H=3,SPEED=4,TARGET=5,RPM=6,VOLTS=7,AIM=8,LOOP=9,FLAGS=10,IN=11,TR=12;
-const CHARTS=[['Flywheel (rpm)',[[RPM,'--a','speed'],[TARGET,'--b','target']],0],['Driving speed (in/s)',[[SPEED,'--a','speed']],0],['Aim error (deg)',[[AIM,'--a','error']],0,-45,45],['Battery (V)',[[VOLTS,'--a','battery']],1,9,13.5],['Slowest loop (ms)',[[LOOP,'--a','loop']],0]];
+const T=0,PX=1,PY=2,H=3,SPEED=4,TARGET=5,RPM=6,VOLTS=7,AIM=8,LOOP=9,FLAGS=10,IN=11,TR=12,AMPS=13;
+const CHARTS=[['Flywheel (rpm)',[[RPM,'--a','speed'],[TARGET,'--b','target']],0],['Driving speed (in/s)',[[SPEED,'--a','speed']],0],['Aim error (deg)',[[AIM,'--a','error']],0,-45,45],['Battery (V)',[[VOLTS,'--a','battery']],1,9,13.5],['Wheel current (A)',[[AMPS,'--a','left front'],[AMPS+1,'--b','left back'],[AMPS+2,'--c','right front'],[AMPS+3,'--d','right back']],1],['Slowest loop (ms)',[[LOOP,'--a','loop']],0]];
 let run=DATA[DATA.length-1],t=0,playing=false,speed=1,last=0;
 const at=time=>{const R=run.rows;let a=0,b=R.length-1;while(a<b){const m=a+b+1>>1;R[m][T]<=time?a=m:b=m-1}return a};
 const end=()=>run.rows[run.rows.length-1][T];

@@ -280,6 +280,10 @@ public class MainDrive extends LinearOpMode {
                 packet.put("robot forward", motion[0]);
                 packet.put("robot right", motion[1]);
                 packet.put("robot turn right", motion[2]);
+                packet.put("amps left front", robot.drivetrain.getAmps(0));
+                packet.put("amps left back", robot.drivetrain.getAmps(1));
+                packet.put("amps right front", robot.drivetrain.getAmps(2));
+                packet.put("amps right back", robot.drivetrain.getAmps(3));
                 packet.put("loop ms", loop.lastMs());
                 packet.put("loop ms avg", loop.avgMs());
                 packet.put("loop ms max", loop.maxMs());
@@ -320,6 +324,8 @@ public class MainDrive extends LinearOpMode {
                 telemetry.addData("wheel power lf/lb/rf/rb", "%.2f %.2f %.2f %.2f",
                         robot.drivetrain.getLFMotorPower(), robot.drivetrain.getLBMotorPower(),
                         robot.drivetrain.getRFMotorPower(), robot.drivetrain.getRBMotorPower());
+                telemetry.addData("wheel amps lf/lb/rf/rb", "%.1f %.1f %.1f %.1f", robot.drivetrain.getAmps(0),
+                        robot.drivetrain.getAmps(1), robot.drivetrain.getAmps(2), robot.drivetrain.getAmps(3));
                 telemetry.addData("gp1", controllerLine(gamepad1));
                 telemetry.update();
             }

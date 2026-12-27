@@ -119,6 +119,33 @@ def volleys(rows):
     return out
 
 
+WHEELS = {"lf": "Left front", "lb": "Left back", "rf": "Right front", "rb": "Right back"}
+
+
+def wheels_and_pods(rows):
+    """Findings about one odd wheel, or an odometry pod that isn't reading."""
+    find, t0 = [], rows[0]["t"]
+    if "lf_amps" in rows[0]:
+        hard = [r for r in rows if min(abs(r[w]) for w in WHEELS) > 0.4]
+        if len(hard) > 100:
+            amps = {w: middle([abs(r[w + "_amps"]) for r in hard]) for w in WHEELS}
+            said = ", ".join(f"{WHEELS[w].lower()} {a:.1f}" for w, a in amps.items())
+            for w, a in amps.items():
+                rest = middle([amps[o] for o in amps if o != w])
+                if rest > 0.3 and (a < 0.5 * rest or a > 2 * rest):
+                    find.append((2, hard[0]["t"], f"{WHEELS[w]} pulls {a:.1f} A, the others about {rest:.1f}: "
+                                 + ("slipping, or not touching the floor." if a < rest else "rubbing or stuck.") + f" ({said})"))
+    # The Pinpoint takes the pod's offset out while turning. If the leftover speed is always 0, that pod never moved.
+    if sum(b["t"] - a["t"] for a, b in zip(rows, rows[1:]) if abs(b["turn_rate"]) > 45) > 2:  # it's on the floor
+        for pod, part in (("forward", lambda r, c, s: r["vx"] * c + r["vy"] * s), ("sideways", lambda r, c, s: r["vy"] * c - r["vx"] * s)):
+            v = [(math.radians(r["turn_rate"]), part(r, math.cos(math.radians(r["heading"])), math.sin(math.radians(r["heading"])))) for r in rows if not r["flags"] & LOST]
+            k = sum(w * s for w, s in v) / (sum(w * w for w, _ in v) or 1)
+            left = sorted(abs(s - k * w) for w, s in v)
+            if left and left[int(len(left) * .995)] < 0.6:
+                find.append((2, t0, f"The {pod} odometry pod never moved. Check its cable at the Pinpoint, and that its wheel touches the floor."))
+    return find
+
+
 def study(run):
     """Numbers for the table, and findings as (how bad 0-2, when, what)."""
     rows, find = run["rows"], []
@@ -189,6 +216,8 @@ def study(run):
         if b - a > 4:
             find.append((0, a, f"Sat still for {b - a:.0f} s without shooting (longest)."))
 
+    find += wheels_and_pods(rows)
+
     # battery
     volts = [r["battery"] for r in rows]
     if min(volts) < 10:
@@ -255,7 +284,7 @@ def main():
         for a, b in zip([r["rows"][0]] + r["rows"], r["rows"]):
             worst = max(worst, (b["t"] - a["t"]) * 1000)
             if b["t"] - last >= 0.04:
-                slim.append([round(v, 3) for v in (b["t"], b["x"], b["y"], b["heading"], b["speed"], b["rpm_target"], b["rpm"], b["battery"], b["aim_error"], worst, b["flags"], b["intake"], b["transfer"])])
+                slim.append([round(v, 3) for v in (b["t"], b["x"], b["y"], b["heading"], b["speed"], b["rpm_target"], b["rpm"], b["battery"], b["aim_error"], worst, b["flags"], b["intake"], b["transfer"], *(b.get(w + "_amps", 0) for w in WHEELS))])
                 last, worst = b["t"], 0
         page.append(dict(title=f"Match {r['match']}: {r['name']} {r['alliance'].lower()}", when=f"{r['start']:%b %d %H:%M}", rows=slim, events=r["events"], **s))
     text = json.dumps(page).replace("</", "<\\/")

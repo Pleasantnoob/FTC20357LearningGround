@@ -33,8 +33,9 @@ import teamcode.RobotContainer.Robot;
  *
  * It can't hold the robot up: the loop only copies numbers into memory that's already set aside,
  * and a low-priority thread writes them to /sdcard/FIRST/data. If that thread falls behind, rows
- * are dropped, never waited for. It asks the hubs for nothing. It times itself, and the last line of
- * every log says what it cost. About 2 MB a match.
+ * are dropped, never waited for. The only thing it asks the hubs for
+ * is wheel amps and speed (Drivetrain.MEASURE_WHEELS turns that off). It times itself, and the last line of
+ * every log says what it cost. About 3 MB a match.
  */
 @Config
 public class MatchLog {
@@ -42,7 +43,8 @@ public class MatchLog {
 
     /** One number per column, every loop. Keep in the same order as record(). */
     private static final String COLUMNS = "t,x,y,heading,vx,vy,turn_rate,stick_x,stick_y,stick_turn,lt,rt,buttons,"
-            + "lf,lb,rf,rb,aim_error,aim_heading,distance,rpm_target,rpm,rpm_power,shots,battery,intake,transfer,flags";
+            + "lf,lb,rf,rb,aim_error,aim_heading,distance,rpm_target,rpm,rpm_power,shots,battery,intake,transfer,flags,"
+            + "lf_amps,lb_amps,rf_amps,rb_amps,lf_speed,lb_speed,rf_speed,rb_speed";
     private static final int WIDTH = COLUMNS.split(",").length;
     /** Bits of "flags". */
     private static final int LOST = 1, FEEDING = 2, READY = 4, ON_TARGET = 8, FLOWER_DOWN = 16, NO_RPM = 32;
@@ -105,6 +107,7 @@ public class MatchLog {
     /** Once per loop, after everything has been updated. */
     public void record(Robot robot, Follower follower, Gamepad pad) {
         if (!running) return;
+        robot.drivetrain.measure();
         long now = System.nanoTime();
         if (written - saved >= ROWS) { dropped++; return; }
         Pose p = follower.pose();
@@ -129,6 +132,8 @@ public class MatchLog {
         put((PinpointGuard.of(follower).isLost() ? LOST : 0) | (robot.shooter.isFeeding() ? FEEDING : 0)
                 | (robot.shooter.isReady() ? READY : 0) | (robot.aim.isOnTarget() ? ON_TARGET : 0)
                 | (robot.matchLoader.isDeployed() ? FLOWER_DOWN : 0) | (robot.shooter.isSensorLost() ? NO_RPM : 0));
+        for (int i = 0; i < 4; i++) put(robot.drivetrain.getAmps(i));
+        for (int i = 0; i < 4; i++) put(robot.drivetrain.getSpeed(i));
         if (at == rows.length) at = 0;
         written++; // the writer may read the row from here on
         count++;

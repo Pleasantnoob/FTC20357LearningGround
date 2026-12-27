@@ -4,8 +4,11 @@ import teamcode.RobotMap;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
 
@@ -32,7 +35,11 @@ public class Drivetrain {
     private DcMotor rb_motor;
     /** Wheel power changes smaller than this aren't sent. */
     public static double SMALLEST_CHANGE = 0.01;
+    /** Read each wheel's amps and motor speed for the match log. Costs about one hub trip a loop. */
+    public static boolean MEASURE_WHEELS = true;
     private final double[] sent = new double[4]; // lf, lb, rf, rb
+    private final double[] amps = new double[4], speeds = new double[4]; // same order
+    private int nextRead = 0;
     private boolean ours = false; // we drive the wheels in this OpMode, not Pedro
 
     public Drivetrain(HardwareMap hardwareMap){
@@ -133,6 +140,24 @@ public class Drivetrain {
         double d = Math.toDegrees(headingRad) - (alliance == PoseStorage.Alliance.BLUE ? BLUE_DRIVER_HEADING_DEG : RED_DRIVER_HEADING_DEG);
         return Math.IEEEremainder(d, 360);
     }
+
+    /**
+     * Call once a loop. Reads one thing each time (one wheel's amps, or all four speeds, which come
+     * together), so each number is 5 loops old at most. On the floor all four should pull about the
+     * same amps: much less = slipping or off the ground, much more = rubbing or stuck.
+     */
+    public void measure() {
+        if (!MEASURE_WHEELS) return;
+        DcMotor[] motors = {lf_motor, lb_motor, rf_motor, rb_motor};
+        if (nextRead < 4) amps[nextRead] = ((DcMotorEx) motors[nextRead]).getCurrent(CurrentUnit.AMPS);
+        else for (int i = 0; i < 4; i++) speeds[i] = ((DcMotorEx) motors[i]).getVelocity();
+        nextRead = (nextRead + 1) % 5;
+    }
+
+    /** Amps for lf, lb, rf, rb. 0 until measure() has run. */
+    public double getAmps(int wheel) { return amps[wheel]; }
+    /** Encoder ticks per second for lf, lb, rf, rb. Stays 0 if that motor's encoder cable isn't plugged in. */
+    public double getSpeed(int wheel) { return speeds[wheel]; }
 
     // What we last told each wheel. Doesn't ask the hub, and doesn't know what Pedro sends.
     public double getLFMotorPower() { return sent[0]; }
