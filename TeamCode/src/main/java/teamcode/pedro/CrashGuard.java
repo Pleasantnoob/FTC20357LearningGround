@@ -42,6 +42,7 @@ public class CrashGuard {
     private final CrashDetector detector = new CrashDetector();
     private final Live live = new Live();
     private Runnable stopMotors = () -> {};
+    private boolean watchStuck = true;
     private double forward, strafe, turn;
 
     /** Pinpoint with the config in the code, watched. Make this before drivetrain(). */
@@ -62,6 +63,9 @@ public class CrashGuard {
         return g;
     }
 
+    /** Only stop for a hit, not for "isn't moving". For steps that have to work with a dead pod. */
+    public CrashGuard hitsOnly() { watchStuck = false; return this; }
+
     /** What the drive is being told to do, -1..1 each. */
     public void power(double forward, double strafe, double turn) {
         this.forward = forward;
@@ -78,7 +82,7 @@ public class CrashGuard {
         Vector2D own = l.twist().toVector2D(); // the robot's own forward / left
         double speed = Math.hypot(v.vx, v.vy);
         detector.maxDecelG = MAX_DECEL_G;
-        detector.stuckSec = STUCK_SEC;
+        detector.stuckSec = watchStuck ? STUCK_SEC : 1e9;
         String hit = detector.update(System.nanoTime() / 1e9, own.x(), own.y(), Math.toDegrees(v.omega));
         live.pose(l.pose()).put("speed (in/s)", speed).put("turn rate (deg/s)", Math.toDegrees(v.omega))
                 .put("forward (power)", forward).put("left (power)", strafe).put("turn (power)", turn)

@@ -50,7 +50,7 @@ public class IntakeSetup extends SetupProcedure {
         report("Intake direction", verdict(i.get(), "INTAKE_DIR", RobotMap.INTAKE_DIR));
         report("Transfer direction", verdict(t.get(), "TRANSFER_DIR", RobotMap.TRANSFER_DIR));
         if (i.get() != Went.CORRECT || t.get() != Went.CORRECT) {
-            abort("Intake: " + verdict(i.get(), "INTAKE_DIR", RobotMap.INTAKE_DIR) + ". Transfer: "
+            fail("Intake: " + verdict(i.get(), "INTAKE_DIR", RobotMap.INTAKE_DIR) + ". Transfer: "
                     + verdict(t.get(), "TRANSFER_DIR", RobotMap.TRANSFER_DIR) + ". Then run this again.");
         }
 
@@ -69,7 +69,7 @@ public class IntakeSetup extends SetupProcedure {
         RobotLog.ii("IntakeSetup", String.format(Locale.US, "free avg %.2f/%.2f peak %.2f/%.2f, full avg %.2f/%.2f, limits %.2f/%.2f",
                 free[0], free[1], free[2], free[3], jam[0], jam[1], limI, limT));
         if (!useI && !useT) {
-            abort("Full and empty use about the same current (intake " + f1(free[0]) + " to " + f1(jam[0]) + " A, transfer "
+            fail("Full and empty use about the same current (intake " + f1(free[0]) + " to " + f1(jam[0]) + " A, transfer "
                     + f1(free[1]) + " to " + f1(jam[1]) + " A), so it can't tell them apart. Were the pollen really blocked at the top?");
         }
         Intake.WATCH_INTAKE = useI;
@@ -123,6 +123,7 @@ public class IntakeSetup extends SetupProcedure {
                     motor(hardwareMap, RobotMap.TRANSFER, RobotMap.TRANSFER_DIR)};
             String[] name = {"intake", "transfer"};
             waitForStart();
+            countdown();
             for (int i = 0; i < 2 && !isStopRequested(); i++) {
                 double t0 = seconds();
                 m[i].setPower(0.5);
@@ -152,6 +153,7 @@ public class IntakeSetup extends SetupProcedure {
             DcMotorEx intake = motor(hardwareMap, RobotMap.INTAKE, RobotMap.INTAKE_DIR);
             DcMotorEx transfer = motor(hardwareMap, RobotMap.TRANSFER, RobotMap.TRANSFER_DIR);
             waitForStart();
+            countdown();
             double sumI = 0, sumT = 0, maxI = 0, maxT = 0, t0 = seconds();
             int n = 0;
             intake.setPower(1);
@@ -185,6 +187,7 @@ public class IntakeSetup extends SetupProcedure {
             Intake intake = new Intake(hardwareMap);
             intake.setFullStop(true);
             waitForStart();
+            countdown();
             double t0 = seconds();
             try {
                 while (!isStopRequested() && seconds() - t0 < 60) {

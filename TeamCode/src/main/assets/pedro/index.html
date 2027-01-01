@@ -4,7 +4,10 @@
   because app assets win over library assets with the same path.
 
   Port 12649  Pedro's tuner: which step is running, forms, results (Procedure in the Java).
-  Port 8000   FTC Dashboard's own socket: live numbers. pedro/Live.java explains the names.
+  Port 8000   FTC Dashboard's own socket: live numbers (pedro/Live.java explains the names), and which
+              steps are done (pedro/SetupProgress.java), so every phone and laptop shows the same.
+  Also works over the USB cable (tools/robot.ps1 open), but then steps that drive are blocked: the
+  cable would get ripped out, and without it this page is gone, Stop button included.
   Nothing here is about one particular step. Titles, text and numbers all come from the Java in
   pedro/procedures. No pictures or code on purpose: results are saved on the robot (SetupProcedure).
   Try it without a robot: python tools/preview/preview.py
@@ -44,6 +47,13 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
 .steps .t{font-size:18px;font-weight:600}
 .steps .d{color:var(--muted);grid-column:2}
 .steps .last{grid-row:span 2;grid-column:3;grid-row-start:1;font-size:14px;color:var(--muted);text-align:right}
+.steps .todo{grid-column:2;color:var(--text);font-size:15px}
+.next{background:var(--panel);border-radius:8px;padding:18px 20px;margin:18px 0 0}
+.next h2{font-size:22px;line-height:1.2}
+.next .big{margin-top:14px;max-width:340px}
+.list{margin:14px 0 0;padding-left:22px}
+.list li{margin-top:8px}
+.list b{font-size:18px}
 
 /* a step */
 .run{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:28px;align-items:start}
@@ -59,6 +69,7 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
 .big{display:block;width:100%;border:0;border-radius:8px;padding:16px;font-size:20px;font-weight:650}
 .go{background:var(--accent);color:#07172b}
 .go:hover{background:#7bb6fa}
+.more+.big{margin-top:16px}
 .stop{background:var(--stop);color:#fff;padding:22px;font-size:26px}
 .stop:hover{background:#ef3a2d}
 .big:disabled{opacity:.55;cursor:default}
@@ -90,7 +101,7 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
 .res b{font-weight:600}
 .res span.v{grid-column:2;color:var(--muted);overflow-wrap:anywhere}
 .tag{font-size:13px;font-weight:650;white-space:nowrap}
-.tag.PASS{color:var(--good)}.tag.CHECK{color:var(--warn)}.tag.FAIL{color:var(--bad)}
+.tag.PASS{color:var(--good)}.tag.CHECK,.tag.HALF{color:var(--warn)}.tag.FAIL{color:var(--bad)}
 
 /* live */
 .live{display:grid;gap:16px}
@@ -121,6 +132,10 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
   .stopbar .hint{display:none}
   .trail canvas{height:300px}
   header .dashlink{display:none}
+  .steps button{grid-template-columns:36px 1fr}
+  .steps .last{grid-column:2;grid-row:auto;text-align:left}
+  .steps .last br{display:none}
+  .next .big{max-width:none}
 }
 </style>
 </head>
@@ -149,6 +164,7 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 const host = location.hostname || "192.168.43.1";
+const USB = (/^(127\.|localhost)/.test(host) && !window.PREVIEW) || location.search === "?usb"; // through adb forward
 $("#dash").href = `http://${host}:8080/dash`;
 const COLORS = ["#3987e5", "#d95926", "#199e70", "#c98500"];
 
@@ -204,10 +220,14 @@ function connectDash() {
   const ws = dashSock = new WebSocket(`ws://${host}:8000`);
   const ask = () => { if (ws.readyState === 1) ws.send('{"type":"GET_ROBOT_STATUS"}'); };
   const timer = setInterval(ask, 1500);
-  ws.onopen = () => { setConn(true); ask(); };
+  ws.onopen = () => { setConn(true); ask(); askProgress(); };
   ws.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if (m.type === "RECEIVE_TELEMETRY") for (const p of m.telemetry || []) ingest(p.data || {}, p.timestamp || Date.now());
+    if (m.type === "RECEIVE_CONFIG") {
+      try { progress = JSON.parse(m.configRoot.__value["Setup progress"].__value.STEPS.__value); } catch { progress = progress || {}; }
+      if ($("#steps")) showHome();
+    }
     if (m.type === "RECEIVE_ROBOT_STATUS" && m.status) {
       const v = m.status.batteryVoltage;
       $("#batt").textContent = v > 1 ? `Battery ${v.toFixed(1)} V${v < 12 ? ", low" : ""}` : "";
@@ -216,6 +236,8 @@ function connectDash() {
   };
   ws.onclose = () => { clearInterval(timer); setConn(false); setTimeout(connectDash, 2000); };
 }
+let progress = null; // {"2. Odometry": {v, when, numbers, todo}}, null = the robot hasn't said yet
+function askProgress() { if (dashSock && dashSock.readyState === 1) dashSock.send('{"type":"GET_CONFIG"}'); }
 function setConn(on) {
   $("#dot").classList.toggle("on", on);
   $("#conn").textContent = on ? "Connected" : "No robot";
@@ -382,23 +404,51 @@ addEventListener("resize", () => { live.dirty = true; });
 // ------------------------------------------------------------------ screens
 let session = null;
 const main = $("#main");
-const store = { get(k) { try { return JSON.parse(localStorage.getItem("setup:" + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem("setup:" + k, JSON.stringify(v)); } catch {} } };
+const split = (text) => { const [brief, more] = String(text || "").split("\n---\n"); return { brief, more }; };
+const is = (t, tag) => (split(t.description).more || "").split(" ").includes(tag);
+const day = (s) => s && s.length >= 8 ? new Date(+s.slice(0, 4), s.slice(4, 6) - 1, +s.slice(6, 8)).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+const WORD = { PASS: "Done", CHECK: "Done, has a note", FAIL: "Fix this", HALF: "Not finished" };
+let steps = [];
+/** The first step that isn't done. Optional ones don't hold up the rest. */
+const nextStep = () => steps.find((t) => { const p = progress && progress[t.name]; return !is(t, "optional") && !(p && (p.v === "PASS" || p.v === "CHECK")); });
 
 async function showHome() {
   if (session) { session.quit(); session = null; }
   live.on = false; panel = null; onLive = null;
   let list;
   try { list = await (await fetch("/api/tuners")).json(); }
-  catch { main.replaceChildren(el("div", { id: "nolist" }, el("h1", {}, "Can't reach the robot"), el("p", { class: "brief" }, "Turn the robot on and join its Wi-Fi. This page reconnects by itself."))); return; }
+  catch { main.replaceChildren(el("div", { id: "nolist" }, el("h1", {}, "Can't reach the robot"), el("p", { class: "brief" }, USB ? "Turn the robot on, plug it in, and ask Claude to open the setup page again." : "Turn the robot on and join its Wi-Fi. This page reconnects by itself."))); return; }
   list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  main.replaceChildren(el("h1", {}, "What do you want to set up?"),
-    el("p", { class: "brief" }, "New robot? Go top to bottom. Changed one part? Just redo that one."),
-    el("ol", { class: "steps" }, list.map((t) => {
-      const m = t.name.match(/^(\d+)\. (.*)$/) || [null, "", t.name], last = store.get(t.name);
-      return el("li", {}, el("button", { onclick: () => startTuner(t) }, el("span", { class: "n" }, m[1]), el("span", { class: "t" }, m[2]), el("span", { class: "d" }, t.description),
-        el("span", { class: "last" }, last ? el("span", { class: "tag " + last.v }, last.v === "PASS" ? "Passed" : last.v === "CHECK" ? "Needs a look" : "Failed") : "Not run here yet", last ? el("br") : null, last ? last.when : null)));
+  steps = list;
+  const next = nextStep(), nums = list.filter((t) => progress && progress[t.name] && progress[t.name].numbers).map((t) => t.name.replace(/^\d+\. /, ""));
+  const p = next && progress && progress[next.name];
+  main.replaceChildren(...[el("h1", {}, "Robot setup"),
+    nums.length ? el("section", { class: "next" }, el("h2", {}, "New numbers to put in the code"),
+      el("p", { class: "brief" }, `From ${nums.join(", ")}. Plug the laptop into the robot and tell Claude: "read the results".`)) : null,
+    progress == null ? null : el("section", { class: "next" }, el("h2", {}, next ? `Next: ${next.name}` : "All set up"),
+      el("p", { class: "brief" }, next ? (p && p.todo) || split(next.description).brief : "Changed or moved a part? Run that step again."),
+      next ? el("button", { class: "big go", onclick: () => startTuner(next) }, p ? "Run it again" : "Start") : null),
+    el("ol", { class: "steps", id: "steps" }, list.map((t) => {
+      const m = t.name.match(/^(\d+)\. (.*)$/) || [null, "", t.name], last = progress && progress[t.name];
+      return el("li", {}, el("button", { onclick: () => startTuner(t) }, el("span", { class: "n" }, m[1]), el("span", { class: "t" }, m[2]), el("span", { class: "d" }, split(t.description).brief),
+        last && last.todo && t !== next ? el("span", { class: "todo" }, last.todo) : null,
+        el("span", { class: "last" }, last ? el("span", { class: "tag " + last.v }, WORD[last.v] || last.v) : is(t, "optional") ? "Optional" : "Not done", last ? el("br") : null, last ? " " + day(last.when) : null)));
     })),
-    el("div", { class: "row" }, el("button", { class: "plain", onclick: showWatch }, "Just watch the robot")));
+    el("div", { class: "row" }, el("button", { class: "plain", onclick: showWatch }, "Just watch the robot"))].filter(Boolean));
+}
+
+/** Over the cable: a step that drives has to run from a phone instead. */
+function showPhone(tuner) {
+  if (session) { session.quit(); session = null; }
+  live.on = false; panel = null; onLive = null;
+  main.replaceChildren(el("p", { class: "crumb" }, tuner.name), el("h1", {}, "Do this one on a phone"),
+    el("p", { class: "brief" }, "The robot drives in this step, so the cable has to come out."),
+    el("ol", { class: "list" }, el("li", {}, "On the phone, join the robot's Wi-Fi. It's the same one the Driver Station uses."),
+      el("li", {}, "Open ", el("b", {}, "192.168.43.1:10158"), " in the browser. If it says there's no internet, stay connected."),
+      el("li", {}, "Unplug the laptop, put the robot on the floor, and press Start on the phone."),
+      el("li", {}, "Do the other steps there too. When you're done, plug the laptop back in and tell Claude.")),
+    el("div", { class: "row", style: "margin-top:22px" }, el("button", { class: "plain", onclick: showHome }, "Back to the list")));
+  scrollTo({ top: 0 });
 }
 
 function showWatch() {
@@ -410,6 +460,7 @@ function showWatch() {
 }
 
 function startTuner(tuner) {
+  if (USB && is(tuner, "drives")) return showPhone(tuner);
   live.reset(); live.on = false;
   const title = tuner.name.replace(/^\d+\. /, "");
   const left = el("section", { class: "do", "aria-live": "polite" });
@@ -430,7 +481,7 @@ function startTuner(tuner) {
     get running() { return running; },
   };
   const show = (...kids) => left.replaceChildren(el("p", { class: "crumb" }, title), ...kids.flat().filter(Boolean));
-  const say = (text) => { const [brief, more] = String(text || "").split("\n---\n"); return { brief, more }; };
+  const say = split;
   const heading = (h, t) => {
     const more = t.more ? el("p", { class: "more", hidden: true }, t.more) : null;
     const btn = more ? el("button", { class: "info", "aria-label": "More about this step", "aria-expanded": "false",
@@ -490,12 +541,15 @@ function startTuner(tuner) {
     complete(m) {
       done = true; running = null; live.on = false; onLive = null;
       const items = Object.entries(m.results || {}).map(([k, v]) => { const r = String(v).match(/^(PASS|CHECK|FAIL)\b[:,]?\s*(.*)$/s); return { k, tag: r ? r[1] : "", v: r ? r[2].replace(/^\(([^()]*)\)$/, "$1") : /^-?\d+\.\d{5,}$/.test(v) ? Number(v).toPrecision(5) : String(v) }; });
-      const worst = items.some((i) => i.tag === "FAIL") ? "FAIL" : items.some((i) => i.tag === "CHECK") ? "CHECK" : "PASS";
       const n = items.filter((i) => i.tag === "FAIL" || i.tag === "CHECK").length;
-      store.set(tuner.name, { v: worst, when: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }) });
+      const bad = items.some((i) => i.tag === "FAIL"), after = steps[steps.indexOf(tuner) + 1];
+      askProgress();
       show(el("h1", { class: "verdict" }, n === 0 ? "Done, all good" : `Done. ${n} thing${n > 1 ? "s" : ""} to look at`),
         el("ul", { class: "res" }, items.map((i) => el("li", {}, el("span", { class: "tag " + i.tag }, { PASS: "✓ Good", CHECK: "! Check", FAIL: "✕ Fix" }[i.tag] || ""), el("b", {}, i.k), i.v ? el("span", { class: "v" }, i.v) : null))),
-        el("div", { class: "row", style: "margin-top:22px" }, el("button", { class: "big go", style: "width:auto;padding:12px 20px;font-size:17px", onclick: showHome }, "Back to the list"), el("button", { class: "plain", onclick: () => startTuner(tuner) }, "Run it again")));
+        el("div", { class: "row", style: "margin-top:22px" }, bad || !after ? el("button", { class: "big go", style: "width:auto;padding:12px 20px;font-size:17px", onclick: bad ? () => startTuner(tuner) : showHome }, bad ? "Run it again" : "Back to the list")
+            : el("button", { class: "big go", style: "width:auto;padding:12px 20px;font-size:17px", onclick: () => startTuner(after) }, `Next: ${after.name}`),
+          el("button", { class: "plain", onclick: bad || !after ? showHome : () => startTuner(tuner) }, bad || !after ? "Back to the list" : "Run it again"),
+          bad || !after ? null : el("button", { class: "plain", onclick: showHome }, "Back to the list")));
       live.dirty = true;
     },
     error(m) {
@@ -503,7 +557,7 @@ function startTuner(tuner) {
       const text = String(m.message || "").replace(/^The backend stopped the tuning procedure:\s*/, "");
       const self = /stopped itself/.test(text);
       if (/ended before it completed/.test(text)) { showHome(); return; }
-      if (!m.lost) store.set(tuner.name, { v: "FAIL", when: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }) });
+      if (!m.lost) askProgress();
       show(el("h1", { class: "verdict", style: "color:var(--bad)" }, m.lost ? "Lost the robot" : self ? "It stopped itself" : "Fix this first"), el("p", { class: "brief" }, text),
         el("div", { class: "row" }, el("button", { class: "big go", style: "width:auto;padding:12px 20px;font-size:17px", onclick: () => startTuner(tuner) }, "Run it again"), el("button", { class: "plain", onclick: showHome }, "Back to the list")));
       live.dirty = true;

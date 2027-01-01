@@ -4,6 +4,7 @@ Runs the real robot code on this laptop: no hub, no field.
     python tools/sim/sim.py              both garden autos, then opens the replay
     python tools/sim/sim.py --teleop     mashes TeleOp's buttons for 40 s, with and without broken sensors
     python tools/sim/sim.py --all        starts and stops every OpMode, checks the camera math, then pulls cables out
+    python tools/sim/sim.py --setup      breaks wheels and pods: do setup steps 1 and 2 name the right one?
     python tools/sim/sim.py --log-cost   how long the match log holds up the loop
 
 The FTC SDK's own hub code runs on a pretend Control Hub and Expansion Hub (src/sim/Hubs.java), with
@@ -142,6 +143,22 @@ def teleop(cp):
         print(f"\n{f or 'everything working'}:\n" + out)
 
 
+def setup(cp):
+    """Setup steps 1 and 2 on a robot with something wrong: (fault, words the answer has to contain)."""
+    x = "wheel isn't doing its part"
+    faults = [("nothing wrong", ""), ("wrong lf_motor", "front left " + x), ("wrong rf_motor", "front right " + x), ("wrong lb_motor", "back left " + x),
+              ("wrong rb_motor", "back right " + x), ("slip lf_motor", "front left " + x), ("slip rb_motor", "back right " + x),
+              ("wrong all", "All four"), ("lf_motor rf_motor", "two front"), ("lb_motor rb_motor", "two back"), ("lf_motor lb_motor", "on its left"),
+              ("podY-back motors", ""), ("nopinpoint", "odometry computer"), ("camera", ""), ("progress", "PASS FAIL The forward pod doesn't read. FAIL Back left"),
+              ("pods fine", ""), ("pod X-back", ""), ("pod Y-back", ""), ("pods X-back Y-back", ""), ("pods moved", ""), ("pods moved Y-back", ""),
+              ("pod X-dead", "forward pod"), ("pod Y-dead", "sideways pod")]
+    faults = [("motors " + f if f.startswith("podY-back") else f, want) for f, want in faults]
+    print("Setup steps 1 and 2 with something wrong:")
+    for i in range(0, len(faults), 11):
+        for out in run(cp, [("teamcode.pedro.procedures.SetupCheck", list(f), {}) for f in faults[i:i + 11]]):
+            print("  " + out)
+
+
 def everything(cp):
     ops = []
     for f in glob.glob(os.path.join("TeamCode", "src", "main", "java", "**", "*.java"), recursive=True):
@@ -155,7 +172,8 @@ def everything(cp):
     print("\n" + run(cp, [("sim.CameraCheck", [], {})])[0].strip())
     print("\nCable out 3 s in (should stop or carry on, never crash or drive off):")
     tele, garden, park = "teamcode.OpModes.TeleOp.MainDrive", AUTOS[0], "teamcode.OpModes.Auto.Park.RedGardensPark"
-    jobs = [("sim.RunAny", [tele, "8"], {"fault": "expansionHub"})]
+    jobs = [("sim.RunAny", [tele, "8"], {"fault": "expansionHub"}), ("sim.RunAny", [tele, "4"], {"fault": "noExpansion"}),
+            ("sim.RunAny", [garden, "4"], {"fault": "noExpansion"})]
     jobs += [("sim.RunAuto", [o, os.path.join(WORK, f"fault{i}.csv")], {"fault": f})
              for i, (o, f) in enumerate([(garden, "expansionHub"), (garden, "pinpointDead"), (park, "pinpointDead"), (garden, "encoder")])]
     for (_, a, p), out in zip(jobs, run(cp, jobs)):
@@ -169,6 +187,8 @@ if __name__ == "__main__":
     cp = classpath()
     if "--all" in sys.argv:
         everything(cp)
+    elif "--setup" in sys.argv:
+        setup(cp)
     elif "--log-cost" in sys.argv:
         print(run(cp, [("sim.LogCost", [], {"cpu": 1})])[0])
     else:

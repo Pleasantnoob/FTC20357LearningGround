@@ -1,6 +1,7 @@
 package teamcode.Subsystems.Microsystems;
 
 import teamcode.RobotMap;
+import teamcode.Utility.Parts;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -41,8 +42,8 @@ public class MatchLoader {
     public boolean isEnabled() { return enabled; }
 
     public MatchLoader(HardwareMap hardwareMap) {
-        left = hardwareMap.get(Servo.class, LEFT_SERVO_NAME);
-        right = hardwareMap.get(Servo.class, RIGHT_SERVO_NAME);
+        left = Parts.get(hardwareMap, Servo.class, LEFT_SERVO_NAME);
+        right = Parts.get(hardwareMap, Servo.class, RIGHT_SERVO_NAME);
         left.setDirection(Servo.Direction.FORWARD);
         right.setDirection(reverseRight ? Servo.Direction.REVERSE : Servo.Direction.FORWARD);
         // nothing is written here, so both stay limp until the first deploy/stow

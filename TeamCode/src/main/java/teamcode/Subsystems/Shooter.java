@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import teamcode.RobotMap;
 import teamcode.Utility.ShotCounter;
+import teamcode.Utility.Parts;
 
 /**
  * Flywheel (one 6000 rpm motor, 1:1, 72 mm wheel, shoots from under the wheel).
@@ -73,7 +74,7 @@ public class Shooter {
     private long lastVoltageReadMs = 0;
 
     public Shooter(HardwareMap hardwareMap) {
-        motor = hardwareMap.get(DcMotorEx.class, RobotMap.SHOOTER);
+        motor = Parts.get(hardwareMap, DcMotorEx.class, RobotMap.SHOOTER);
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setDirection(RobotMap.SHOOTER_DIR);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);

@@ -12,6 +12,7 @@ import java.util.Locale;
 
 import teamcode.Utility.DataLog;
 import teamcode.pedro.CrashGuard;
+import teamcode.pedro.SetupProgress;
 
 /**
  * Our setup procedures. Write steps() instead of run(): if a step stops itself (CrashGuard), the
@@ -27,8 +28,22 @@ import teamcode.pedro.CrashGuard;
 public abstract class SetupProcedure extends Procedure {
     private final StringBuilder saved = new StringBuilder(), code = new StringBuilder();
 
-    protected SetupProcedure(String name, String description) {
-        super(name, description);
+    /**
+     * What the page should know about a step: "drives" = the robot drives by itself, so not with the cable in.
+     * "optional" = it's not in the way of the next step.
+     */
+    protected SetupProcedure(String name, String description, String... tags) {
+        super(name, tags.length == 0 ? description : description + "\n---\n" + String.join(" ", tags));
+    }
+
+    /** Call first in a step that drives farther: not before the robot knows where it's going. */
+    protected final void needs(String... steps) throws InterruptedException {
+        for (String s : steps) {
+            if (!SetupProgress.passed(s)) {
+                saved.setLength(0);
+                abort("Do \"" + s + "\" first. This one drives far, and the robot has to know where it is.");
+            }
+        }
     }
 
     protected abstract void steps() throws InterruptedException;
@@ -42,11 +57,16 @@ public abstract class SetupProcedure extends Procedure {
             steps();
             finished = true;
         } catch (CrashGuard.Stopped e) {
-            saved.append("STOPPED: ").append(e.getMessage()).append('\n');
-            abort(e.getMessage());
+            fail(e.getMessage());
         } finally {
             if (saved.length() > 0 || code.length() > 0) save(finished);
         }
+    }
+
+    /** Ends the step and says why, on the page and in the saved file. */
+    protected final void fail(String why) throws InterruptedException {
+        saved.append("STOPPED: ").append(why).append('\n');
+        abort(why);
     }
 
     /** A line on the results page: "PASS", "CHECK: why", "FAIL: why", or just a number. */
@@ -54,6 +74,9 @@ public abstract class SetupProcedure extends Procedure {
         result(what, value);
         saved.append(what).append(": ").append(value).append('\n');
     }
+
+    /** For the saved file only: numbers that help find out why, but would only be clutter on the page. */
+    protected final void note(String line) { saved.append("  ").append(line).append('\n'); }
 
     /** The numbers as Java, for the saved file only. */
     protected final void keep(String java) { code.append(java).append('\n'); }
@@ -64,13 +87,15 @@ public abstract class SetupProcedure extends Procedure {
         //noinspection ResultOfMethodCallIgnored
         f.getParentFile().mkdirs();
         try (FileWriter out = new FileWriter(f)) {
-            out.write(name + "\nfinished: " + (finished ? "yes" : "NO") + "\n\n" + saved + "\n" + code);
+            out.write(name + "\nfinished: " + (finished ? "yes" : "NO")
+                    + "\nnumbers: " + (code.length() > 0 ? "yes" : "no") + "\n\n" + saved + "\n" + code);
         } catch (IOException e) {
             RobotLog.ee("Setup", "can't save " + f + ": " + e.getMessage());
             result("Saving", "FAIL: couldn't save this on the robot. Take a screenshot of this page");
             return;
         }
-        result("Saved on the robot", "");
+        SetupProgress.refresh();
+        result("Saved on the robot", code.length() > 0 ? "Plug the laptop in and tell Claude to read the results. It puts the new numbers in the code" : "");
     }
 
     /**

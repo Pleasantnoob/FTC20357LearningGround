@@ -69,7 +69,9 @@ public class Robot {
      * fight. Same PWM range as TuningStation's "4 Axon pair", so the number means the same.
      */
     private static void lockTurretStraight(HardwareMap hardwareMap) {
-        ServoImplEx left = (ServoImplEx) hardwareMap.get(Servo.class, Turret.LEFT_SERVO_NAME);
+        Servo found = hardwareMap.tryGet(Servo.class, Turret.LEFT_SERVO_NAME);
+        if (!(found instanceof ServoImplEx)) return; // not plugged in: drive without it
+        ServoImplEx left = (ServoImplEx) found;
         left.setPwmRange(new PwmControl.PwmRange(Turret.pwmLowUs, Turret.pwmHighUs));
         left.setPosition(Tuned.TURRET_LOCK_LEFT_POS);
     }

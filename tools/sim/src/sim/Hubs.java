@@ -111,7 +111,8 @@ class Hubs {
         LynxDcMotorController[] motors = new LynxDcMotorController[2];
         LynxServoController[] servos = new LynxServoController[2];
         Hub[] hubs = {control, expansion};
-        for (int i = 0; i < 2; i++) {
+        boolean alone = world.fault.equals("noExpansion"); // it was never plugged in
+        for (int i = 0; i < (alone ? 1 : 2); i++) {
             motors[i] = new LynxDcMotorController(null, hubs[i].module);
             servos[i] = new LynxServoController(null, hubs[i].module);
             map.put("hub " + hubs[i].address, hubs[i].module);
@@ -121,6 +122,7 @@ class Hubs {
                 {RobotMap.INTAKE, 1, 0}, {RobotMap.TRANSFER, 1, 1}, {RobotMap.SHOOTER, 1, 2}};
         for (Object[] d : m) {
             int hub = (Integer) d[1], port = (Integer) d[2];
+            if (alone && hub == 1) continue;
             hubs[hub].motorName[port] = (String) d[0];
             DcMotorImplEx motor = new DcMotorImplEx(motors[hub], port, DcMotorSimple.Direction.FORWARD, MotorConfigurationType.getUnspecifiedMotorType());
             map.put((String) d[0], motor);
@@ -129,6 +131,7 @@ class Hubs {
         Object[][] s = {{RobotMap.TURRET_LEFT, 0, 0}, {RobotMap.TURRET_RIGHT, 0, 1}, {RobotMap.LOADER_LEFT, 0, 2},
                 {RobotMap.HOOD, 1, 0}, {RobotMap.LOADER_RIGHT, 1, 3}, {RobotMap.GATE, 1, 5}};
         for (Object[] d : s) {
+            if (alone && (Integer) d[1] == 1) continue;
             hubs[(Integer) d[1]].servoName[(Integer) d[2]] = (String) d[0];
             map.put((String) d[0], new ServoImplEx(servos[(Integer) d[1]], (Integer) d[2], types.getStandardServoType()));
         }
@@ -379,8 +382,11 @@ class Hubs {
                 reads++;
                 loop();
                 b.putInt(1).putInt(500).putInt(0).putInt(0);
-                b.putFloat((float) (world.x * mm)).putFloat((float) (world.y * mm)).putFloat((float) world.h);
-                b.putFloat((float) (world.velX() * mm)).putFloat((float) (world.velY() * mm)).putFloat((float) world.w);
+                boolean right = world.podsRight(); // the usual case, and tests that move the robot by hand
+                double c = Math.cos(world.h), s = Math.sin(world.h);
+                b.putFloat((float) ((right ? world.x : world.mx) * mm)).putFloat((float) ((right ? world.y : world.my) * mm)).putFloat((float) world.h);
+                b.putFloat((float) ((right ? world.velX() : world.mf * c - world.ml * s) * mm));
+                b.putFloat((float) ((right ? world.velY() : world.mf * s + world.ml * c) * mm)).putFloat((float) world.w);
                 world.onStep.run();
             } else if (register == 1 || register == 2) b.putInt(register == 2 ? 2 : 1);
             else if (register == 3) b.putInt(1);
@@ -390,8 +396,8 @@ class Hubs {
         void write(byte[] data) {
             ByteBuffer b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
             int register = b.get();
-            if (register == 8) world.x = b.getFloat() / 25.4;
-            else if (register == 9) world.y = b.getFloat() / 25.4;
+            if (register == 8) world.x = world.mx = b.getFloat() / 25.4;
+            else if (register == 9) world.y = world.my = b.getFloat() / 25.4;
             else if (register == 10) world.h = b.getFloat();
         }
     }

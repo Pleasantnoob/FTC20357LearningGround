@@ -35,13 +35,13 @@ public class FlywheelSetup extends SetupProcedure {
     @Override
     protected void steps() throws InterruptedException {
         double rpm = runOpMode(new SpinCheck());
-        if (Math.abs(rpm) < 200) abort("It read " + Math.round(rpm) + " rpm. If the wheel was spinning, its encoder cable is loose. "
+        if (Math.abs(rpm) < 200) fail("It read " + Math.round(rpm) + " rpm. If the wheel was spinning, its encoder cable is loose. "
                 + "If it wasn't, check the motor wire and the name \"" + teamcode.RobotMap.SHOOTER + "\" in the config.");
-        if (rpm < 0) abort("The speed reads backwards. Set Shooter.ENCODER_REVERSED to " + !Shooter.ENCODER_REVERSED + ", reinstall, run this again.");
+        if (rpm < 0) fail("The speed reads backwards. Set Shooter.ENCODER_REVERSED to " + !Shooter.ENCODER_REVERSED + ", reinstall, run this again.");
         report("Speed sensor", "PASS: " + Math.round(rpm) + " rpm at 30% power");
 
         double[] fit = runOpMode(new PowerSteps());
-        if (fit[2] < 4) abort("It was stopped before there were enough speeds to use (" + (int) fit[2] + " of 7).");
+        if (fit[2] < 4) fail("It was stopped before there were enough speeds to use (" + (int) fit[2] + " of 7).");
         Shooter.kS = Math.round(fit[0] * 1e4) / 1e4;
         Shooter.kV = Math.round(fit[1] * 1e7) / 1e7;
         report("Power fit", (fit[3] < 0.02 ? "PASS" : "CHECK") + ": all speeds within " + f1(fit[3] * 100) + "% power of the line");
@@ -74,6 +74,7 @@ public class FlywheelSetup extends SetupProcedure {
         protected Double runTuningOpMode() {
             Shooter s = new Shooter(hardwareMap);
             waitForStart();
+            countdown();
             double t0 = seconds(), rpm = 0;
             s.setShooterMotorPowers(0.3);
             while (!isStopRequested() && seconds() - t0 < 3) {
@@ -104,6 +105,7 @@ public class FlywheelSetup extends SetupProcedure {
             double[] power = new double[STEPS], rpm = new double[STEPS];
             int n = 0;
             waitForStart();
+            countdown();
             for (int i = 0; i < STEPS && !isStopRequested(); i++) {
                 double p = LOW + (HIGH - LOW) * i / (STEPS - 1), t0 = seconds(), sum = 0, sumV = 0;
                 int k = 0;
@@ -150,6 +152,7 @@ public class FlywheelSetup extends SetupProcedure {
         protected double[] runTuningOpMode() {
             Shooter s = new Shooter(hardwareMap);
             waitForStart();
+            countdown();
             double t0 = seconds(), ready = -1, sum = 0, lo = 1e9, hi = -1e9;
             int n = 0;
             while (!isStopRequested() && seconds() - t0 < 8) {
@@ -258,6 +261,7 @@ public class FlywheelSetup extends SetupProcedure {
             Volley v = new Volley();
             ServoImplEx turret = null;
             waitForStart();
+            countdown();
             if (!Tuned.HAS_TURRET) { // hold the turret straight, like MainDrive
                 turret = (ServoImplEx) hardwareMap.get(Servo.class, Turret.LEFT_SERVO_NAME);
                 turret.setPwmRange(new PwmControl.PwmRange(Turret.pwmLowUs, Turret.pwmHighUs));

@@ -35,7 +35,8 @@ public class World {
     public int balls = 4, fired = 0;
     public double gap = 0.3;
     /** Faults to try: "pinpoint0" = one bad read a second, "encoder" = flywheel encoder unplugged, "pinpointDead",
-     *  "expansionHub" = the Expansion Hub stops answering. The last two happen 3 s after START. */
+     *  "expansionHub" = the Expansion Hub stops answering. The last two happen 3 s after START.
+     *  "noExpansion" = it was never there. */
     public String fault = System.getProperty("fault", "");
     public HardwareMap map;
     Hubs hubs;
@@ -76,6 +77,18 @@ public class World {
         } catch (Exception e) { throw new RuntimeException(e); }
     }
 
+    /** Wheel faults: config name -> -1 (wheel for the wrong corner) or 0 (slipping). Each pod: 1 right, -1 backwards, 0 dead. */
+    public final Map<String, Double> wheel = new HashMap<>();
+    public double podX = 1, podY = 1;
+    /** Where the pods really are, and what the Pinpoint thinks: where it is, its speed. */
+    public double TRUE_X = Constants.localizerConfig.xPodOffset.get(), TRUE_Y = Constants.localizerConfig.yPodOffset.get();
+    double mx, my, mf, ml;
+    private double hand(String n) { return wheel.getOrDefault(n, 1.0); }
+    /** True when the pods are as the code expects, so the Pinpoint knows exactly where it is. */
+    boolean podsRight() {
+        return podX == 1 && podY == 1 && TRUE_X == Constants.localizerConfig.xPodOffset.get() && TRUE_Y == Constants.localizerConfig.yPodOffset.get();
+    }
+
     double power(String n) { return motor.get(n)[0]; }
 
     double encoder() {
@@ -99,13 +112,21 @@ public class World {
 
     private void physics(double dt) {
         double fl = power(RobotMap.FRONT_LEFT), fr = power(RobotMap.FRONT_RIGHT), bl = power(RobotMap.BACK_LEFT), br = power(RobotMap.BACK_RIGHT);
-        double f = (fl + fr + bl + br) / 4, l = (-fl + fr + bl - br) / 4, r = (-fl + fr - bl + br) / 4;
+        // does it push sideways the way its corner should (1), the other way (-1: wrong mecanum wheel), or not at all (0: slipping)?
+        double a = hand(RobotMap.FRONT_LEFT), b = hand(RobotMap.FRONT_RIGHT), c = hand(RobotMap.BACK_LEFT), d = hand(RobotMap.BACK_RIGHT);
+        double f = (fl * a * a + fr * b * b + bl * c * c + br * d * d) / 4, l = (-fl * a + fr * b + bl * c - br * d) / 4;
+        double r = (-fl * Math.max(0, a) + fr * Math.max(0, b) - bl * Math.max(0, c) + br * Math.max(0, d)) / 4; // a wrong one pushes straight at the center
         boolean off = Math.abs(fl) + Math.abs(fr) + Math.abs(bl) + Math.abs(br) < 1e-6;
         vf = drive(vf, f, Constants.foresightConfig.maxAchievableForwardVelocity.get(), GRIP_FWD, Constants.foresightConfig.naturalForwardDeceleration.get(), off, dt);
         vl = drive(vl, l, Constants.foresightConfig.maxAchievableStrafeVelocity.get(), GRIP_LEFT, Constants.foresightConfig.naturalStrafeDeceleration.get(), off, dt);
         w += ((Math.abs(r) < 0.03 ? 0 : r * TURN_MAX) - w) * dt / TURN_SEC;
         x += (vf * Math.cos(h) - vl * Math.sin(h)) * dt;
         y += (vf * Math.sin(h) + vl * Math.cos(h)) * dt;
+        // what the Pinpoint makes of it
+        mf = podX * (vf - w * TRUE_X) + w * Constants.localizerConfig.xPodOffset.get();
+        ml = podY * (vl + w * TRUE_Y) - w * Constants.localizerConfig.yPodOffset.get();
+        mx += (mf * Math.cos(h) - ml * Math.sin(h)) * dt;
+        my += (mf * Math.sin(h) + ml * Math.cos(h)) * dt;
         h += w * dt;
 
         double p = power(RobotMap.SHOOTER) * volts / 12.5;

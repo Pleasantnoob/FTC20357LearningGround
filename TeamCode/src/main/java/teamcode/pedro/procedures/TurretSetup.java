@@ -25,7 +25,7 @@ public class TurretSetup extends SetupProcedure {
     static final double SWEEP_DEG = 90;
 
     public TurretSetup() {
-        super("5. Turret", "Holds both servos at 175 while you put the gear on, then sweeps it.");
+        super("5. Turret", "Holds both servos at 175 while you put the gear on, then sweeps it.", "optional");
     }
 
     @Override

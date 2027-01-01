@@ -3,6 +3,7 @@ Try the setup page with NO robot: a pretend robot on this laptop.
 
     python tools/preview/preview.py            normal
     python tools/preview/preview.py --crash    the robot hits something when it drives
+    python tools/preview/preview.py --wheel    a wheel is on the wrong corner
 
 Then open (use 127.0.0.1, not localhost):
     Setup page:     http://127.0.0.1:10158
@@ -21,6 +22,7 @@ SETUP_PAGE = os.path.join(os.path.dirname(os.path.dirname(HERE)), "TeamCode", "s
 CACHE = os.path.join(tempfile.gettempdir(), "biobuzz-preview")
 GRADLE = os.path.join(os.path.expanduser("~"), ".gradle", "caches", "modules-2", "files-2.1")
 CRASH = "--crash" in sys.argv
+WHEEL = "--wheel" in sys.argv
 TILE = 141.5 / 6
 
 def unpack_dash():
@@ -116,17 +118,6 @@ def noise(k): return random.gauss(0, k)
 def clamp(v, a, b): return max(a, min(b, v))
 def pose(x, y, h): return {"pose x (in)": round(x, 3), "pose y (in)": round(y, 3), "pose heading (deg)": round(h, 2)}
 
-def push(forward):
-    gx, gy = (TILE, 0) if forward else (0, TILE)
-    x = y = h = t = 0.0
-    while t < 5.2:
-        t += DT
-        k = clamp((t - 0.8) / 2.8, 0, 1); k = k * k * (3 - 2 * k) * 24.1
-        side = 0.5 * math.sin(t * 2.2) * (k / 24)
-        x, y = (k, side) if forward else (side, k)
-        h = 1.5 * math.sin(t * 1.6) * min(1, k)
-        yield dict(pose(x, y, h), status="Far enough. Let go." if k > 15 else "Keep pushing", progress=k / TILE, **{"goal x": gx, "goal y": gy})
-
 class Hit(Exception): pass
 
 def body(segments, turned=False):
@@ -154,19 +145,11 @@ def body(segments, turned=False):
                 raise Hit(f"The robot hit something, so it stopped itself. Speed 0 in/s, slowing {g:.1f} g. Move it clear and run this again.")
             yield d
 
-def drive_a_bit(): return body([(.3, 0, 0, .6, "Driving forward"), (0, 0, 0, .5, "Driving forward"), (0, .3, 0, .6, "Driving left"), (0, 0, 0, .5, "Driving left")])
-def spin(): return body([(0, 0, -.6, 5.6, "Spinning"), (0, 0, 0, .6, "Spinning")], True)
-
-def out_and_back():
-    t = trav = 0.0; px = py = 0.0
-    while True:
-        t += DT
-        k = clamp(t / 11, 0, 1); a = 2 * math.pi * k
-        x = 34 * math.sin(a) + 9 * math.sin(2 * a) + .5 * k; y = 24 * (1 - math.cos(a)) - 7 * math.sin(3 * a) - .4 * k
-        h = 80 * math.sin(a) + 1.1 * k
-        trav += math.hypot(x - px, y - py); px, py = x, y
-        yield dict(pose(x, y, h), status="Push it around" if trav < 24 else "Bring it back to where it started, then press Stop",
-                   **{"goal x": 0, "goal y": 0, "off by (in)": math.hypot(x, y), "travelled (ft)": trav / 12})
+COUNT = [(0, 0, 0, 1, f"Stand clear. It moves in {i}") for i in (3, 2, 1)]
+def moves(p=.3): return [m for f, l, r, a, b in ((p, 0, 0, "Driving forward", "Driving back"), (0, p, 0, "Driving left", "Driving right"), (0, 0, p, "Turning left", "Turning right"))
+                         for m in ((f, l, r, .8, a), (0, 0, 0, .5, a), (-f, -l, -r, .8, b), (0, 0, 0, .5, b))]
+def drive_around(): return body(COUNT + moves() + [(0, 0, 0, .1, "Done")])
+def drive_and_spin(): return body(COUNT + [m for i in (0, 1) for m in moves()[:8] + [(0, 0, -.3, 11, "Spinning"), (0, 0, 0, 1.5, "Fixed it. Checking again" if i == 0 else "Done")]], True)
 
 def each_wheel():
     for i, n in enumerate(("Front left", "Front right", "Back left", "Back right")):
@@ -236,12 +219,11 @@ def cam_check():
 
 def cam_push():
     t, looks = 0.0, 0
-    while looks < 46:
+    while looks < 40:
         t += DT
-        h = 28 * math.sin(t * .8)
-        if random.random() < .22: looks += 1
-        yield dict(pose(9 * math.sin(t * .5), 10 * math.sin(t * .37), h), status="Good. Turn it more" if 15 < looks < 25 else "Good. Keep going",
-                   progress=looks / 46, looks=looks, **{"turned (deg)": min(56, t * 9)})
+        n = int(t / .47); h = 25 * math.sin(n * .2)
+        if int((t - DT) / .47) != n: looks += 1
+        yield dict(pose(6 * math.sin(n * .11), 9 * math.sin(n * .13), h), status="Looking around", progress=looks / 40, looks=looks, **{"turned (deg)": min(50, looks * 2)})
 
 def cam_drift():
     t = 0.0
@@ -277,31 +259,30 @@ def step(title, brief, more, sim, stop=True): return {"type": "step", "title": t
 def inputs(name, desc, *fields): return {"type": "inputs", "inputs": {"name": name, "description": desc, "fields": list(fields)}}
 def num(n, v, kind="DOUBLE"): return {"id": n, "name": n, "type": kind, "defaultValue": v}
 def pick(n, v, *opts): return {"id": n, "name": n, "type": "ENUM", "defaultValue": v, "options": [{"name": a, "displayName": b} for a, b in opts]}
-def done(results): return {"type": "complete", "results": {**results, "Saved on the robot": ""}, "resultCode": {}}
+NUMBERS = "Plug the laptop in and tell Claude to read the results. It puts the new numbers in the code"
+def done(results, saved=""): return {"type": "complete", "results": {**results, "Saved on the robot": saved}, "resultCode": {}}
+BAD_WHEEL = "The front left wheel isn't doing its part. It's slipping, or it's the wrong mecanum wheel for that corner. Look at the robot from above: the rollers on the four wheels should make an X."
 WENT = (("CORRECT", "In / up (right)"), ("BACKWARDS", "Out / down (backwards)"), ("STILL", "Didn't move"))
 SPUN = (("FORWARD", "Forward"), ("BACKWARD", "Backward"), ("WRONG", "Wrong wheel / nothing"))
 
 TUNERS = [
-    ("motors", "1. Drive motors", "Is each wheel plugged in right and turning the right way?", [
-        step("Spin each wheel", "Lift the robot so the wheels are off the floor. Each wheel spins by itself: front left, front right, back left, back right.",
-             "Set it on a box or a book. On the floor it would drag itself sideways. A wheel that uses a lot more amps than the others is rubbing on something.", each_wheel),
-        inputs("Which way did they turn?", text("Pick what each wheel did.", "Forward means it would roll the robot toward the intake side."),
-               *[pick(n, "FORWARD", *SPUN) for n in ("Front left", "Front right", "Back left", "Back right")]),
-        done({"Front left": "PASS (0.8 A)", "Front right": "PASS (0.8 A)", "Back left": "PASS (0.9 A)", "Back right": "PASS (0.8 A)"}),
+    ("motors", "1. Drive motors", text("It drives a little by itself and checks every wheel. 15 seconds.", "drives"), [
+        step("It drives a little", "Put it on the floor with 3 ft clear all around, unplug the laptop, and stand back. It drives forward, back, left, right, and turns both ways, slowly.",
+             "You don't have to do anything. It ends up about where it started. If it hits something it stops itself, and Stop works at any time.", drive_around),
+        *([inputs("What did it do?", text("The odometry and the wheels don't agree, so go by what you saw.", "The intake side is the front. Its left is your left if you sat on it facing the intake."),
+                  pick("First move (told: forward)", "AS_TOLD", ("AS_TOLD", "Forward (intake side first)"), ("OPPOSITE", "Backward"), ("TWISTED", "It turned or went sideways")),
+                  pick("Third move (told: left)", "AS_TOLD", ("AS_TOLD", "To its left"), ("OPPOSITE", "To its right"), ("TWISTED", "It turned or barely moved"))),
+           step("Spin each wheel", BAD_WHEEL + " To find out why, set the robot on a box so the wheels are off the floor. Each wheel spins by itself: front left, front right, back left, back right.",
+                "On the floor it would drag itself sideways. Keep fingers away from the wheels.", each_wheel),
+           inputs("Which way did they turn?", text("Pick what each wheel did.", "Forward means it would roll the robot toward the intake side."),
+                  *[pick(n, "FORWARD", *SPUN) for n in ("Front left", "Front right", "Back left", "Back right")]),
+           {"type": "error", "message": "The motors are fine, so it's the wheels. " + BAD_WHEEL}] if WHEEL else
+          [done({"Everything plugged in": "PASS", "Battery": "PASS: 12.8 V", "Wheel effort": "PASS", "Drives straight": "PASS", "Motors": "PASS"})]),
     ]),
-    ("odom", "2. Odometry", "Does the robot know how far it moved? About 2 minutes.", [
-        step("Push it forward", "Push the robot forward (intake side first) about one tile, then let go. It finishes by itself.",
-             "It doesn't have to be exact or perfectly straight. This only checks which way the pod counts.", lambda: push(True)),
-        step("Push it left", "Push the robot to its own left about one tile, then let go. It finishes by itself.",
-             "It doesn't have to be exact or perfectly straight. This only checks which way the pod counts. Its left is your left if you sat on it facing the intake.", lambda: push(False)),
-        step("It drives a little", "Give it 2 ft of space. It drives forward a bit, then left a bit.",
-             "This checks that the motors and the odometry agree on which way is which. If it hits something it stops itself.", drive_a_bit),
-        step("It spins 3 times", "Give it 2 ft of space. It spins in place, clockwise.",
-             "A spinning robot shouldn't change position. If the trail draws a circle, the pod offsets are off, and the size of the circle says by how much.", spin),
-        step("Out and back", "Put the robot in a corner or against tape and press Start. Push it all around, bring it back to the same spot, then press Stop.",
-             "Nothing to measure. The robot should think it's back at the ring. Whatever is left over is drift. Turn it and go sideways too; that's where drift shows up.", out_and_back),
-        done({"Push forward": "PASS: read 24.1 in (one tile is 23.6)", "Push left": "PASS: read 24.1 in (one tile is 23.6)", "Motors agree": "PASS: forward 8.9 in, left 7.0 in",
-              "Turn direction": "PASS", "Pod offsets": "PASS: 0.10 in circle (under 0.5 is good)", "Out and back": "PASS: off by 0.6 in and 1.1 degrees after 18.4 ft"}),
+    ("odom", "2. Odometry", text("It drives and spins by itself to learn where it is. About 1 minute.", "drives"), [
+        step("It drives and spins", "Put it on the floor with 3 ft clear all around, unplug the laptop, and stand back. It drives a little, then spins 3 times.",
+             "A spinning robot shouldn't change position. If the trail draws a circle, the numbers for the pods are off. Then it fixes them and does it all again, up to 3 times. If it hits something it stops itself.", drive_and_spin),
+        done({"Forward": "PASS: read 12.4 in", "Sideways": "PASS: read 9.1 in", "Spinning": "PASS: 0.12 in circle (under 0.5 is good)", "Fixed": "the pod positions. In use now, and saved for the code"}, NUMBERS),
     ]),
     ("intake", "3. Intake + transfer", "Finds the stall current, so it can tell when it's holding 4 pollen.", [
         step("Run each roller", "Hands clear, no pollen. The intake runs, then the transfer.", "Half power, a second and a half each. Watch which way each one pulls.", rollers_each),
@@ -330,7 +311,7 @@ TUNERS = [
         done({"Speed sensor": "PASS: 1148 rpm at 30% power", "Power fit": "PASS: all speeds within 0.8% power of the line", "Gets up to speed": "PASS: in 1.6 s",
               "Holds speed": "PASS: average 3001 rpm, wobbles 38 rpm", "Volleys": "1 shot, 3 of 4 went in", "Fastest 4": "0.86 s at 3000 rpm with 40% boost, slowest pollen 93 rpm under"}),
     ]),
-    ("turret", "5. Turret", "Holds both servos at 175 while you put the gear on, then sweeps it.", [
+    ("turret", "5. Turret", text("Holds both servos at 175 while you put the gear on, then sweeps it.", "optional"), [
         step("Hold 175", "Turret gear off first. Both servos go to 175 and hold. Put the gear on facing straight forward, then press Stop.",
              "175 is the middle of their 350 degrees, so the turret can turn the same amount both ways.", lambda: turret(.5, .5, "Holding 175")),
         step("Sweep", "Slowly turns 90 degrees each way. Watch the wires. Press Stop when you've seen both sides.",
@@ -339,11 +320,11 @@ TUNERS = [
                pick("Sweep", "GOOD", ("GOOD", "Smooth, wires fine"), ("WIRES", "Wires pulled or it hit something"), ("FIGHT", "Buzzed or barely moved"))),
         done({"Sweep": "PASS"}),
     ]),
-    ("cam", "6. Camera", "Finds where the Limelight is mounted, so tags can fix odometry drift.", lambda job: [
+    ("cam", "6. Camera", text("Finds where the Limelight is mounted, so tags can fix odometry drift.", "drives optional"), lambda job: [
         step("Check the camera", "Point the robot at the tipped-up cell. This just listens to the camera for 4 seconds.", "The Limelight takes about 20 seconds to boot after the robot turns on.", cam_check),
         *({"MOUNT": [
-            step("Push it around", "Face the tipped-up cell from 3 to 5 ft away. Slowly push the robot side to side and closer and farther, and turn it left and right. Keep the tags in view. It finishes by itself.",
-                 "Slow is good: it only counts looks when the robot is nearly still. Turning matters most, about 25 degrees each way.", cam_push),
+            step("It looks around", "Put the robot 4 ft in front of the tipped-up cell, facing it, with 2 ft clear around it. Stand back. It nudges itself around in small steps for a minute or two.",
+                 "It stops after every nudge to look at the tags. It stays within about a foot of where it started.", cam_push),
             done({"Connection": "PASS: 90 frames a second", "Fit": "PASS: within 0.31 in over 44 looks", "Camera is": "6.4 in in front of center, 0.3 in left, 11.2 in up", "Camera points": "0.8 degrees left, 41.3 up, rolled -0.4", "Tilt": "PASS"})],
            "DRIFT": [
             step("Drift test", "Hold still facing the tipped-up cell for 2 seconds, push the robot all around, come back to face it, and hold still again. Repeat, then press Stop.",
@@ -355,7 +336,7 @@ TUNERS = [
                    pick("Red hive", "AUDIENCE", ("AUDIENCE", "Audience side"), ("FAR", "Far side")), pick("Blue hive", "FAR", ("AUDIENCE", "Audience side"), ("FAR", "Far side"))),
             done({"Connection": "PASS: 90 frames a second", "Red hive": "PASS: got it right", "Blue hive": "couldn't see it from here"})]}[job]),
     ]),
-    ("path", "7. Path following", "Teaches Pedro how fast it drives and brakes. Do this last, and again if the robot gets heavier.", [
+    ("path", "7. Path following", text("Teaches Pedro how fast it drives and brakes. Do this last, and again if the robot gets heavier.", "drives"), [
         inputs("How much room?", text("Clear floor in front of the robot and to its left. More is better.",
                "It gets up to full speed, and coasts a couple of feet past the distance you type. Under 48 in, it may not reach top speed and the numbers come out low. If it hits something it stops itself."), num("Distance (in)", 48.0)),
         step("Full speed forward", "It drives 48 in forward at FULL speed, then coasts.", "Finds its top speed.", lambda: body([(1, 0, 0, .9, ""), (0, 0, 0, .8, "")]), False),
@@ -373,7 +354,7 @@ TUNERS = [
               "strafeBrakingLinearCoefficient": "0.081", "strafeBrakingQuadraticCoefficient": "0.0013", "forwardTranslational Primary kP": "0.12", "forwardTranslational Secondary kP": "0.21",
               "strafeTranslational Primary kP": "0.15", "strafeTranslational Secondary kP": "0.24", "coast kV": "0.0131", "brake kV": "0.0118"}),
     ]),
-    ("test", "8. Test drive", "Does it end up where it's told? Drives short paths by itself.", [
+    ("test", "8. Test drive", text("Does it end up where it's told? Drives short paths by itself.", "drives"), [
         inputs("Pick a test", text("What should it drive?", "Start with the straight line. Curve needs the distance both forward and to the left."),
                pick("Test", "LINE", ("LINE", "Straight line"), ("TURN", "Line while turning around"), ("CURVE", "Curve"), ("HOLD", "Hold still (you shove it)")), num("Distance (tiles)", 1.0)),
         step("Back and forth, 3 laps", "Clear 4 ft in front of it. It drives there and back 3 times.",
@@ -432,7 +413,11 @@ def tuner_session(c):
         for s in screens:
             if s["type"] == "step":
                 run_step(c, s)
-            elif s["type"] == "complete":
+            elif s["type"] in ("complete", "error"):
+                lines = [f"{k}: {v}" for k, v in s.get("results", {}).items()]
+                bad = next((l for l in lines if ": CHECK" in l or ": FAIL" in l), "")
+                PROGRESS[tuner[1]] = {"v": "FAIL" if s["type"] == "error" else "CHECK" if bad else "PASS", "when": time.strftime("%Y%m%d_%H%M%S"),
+                                      "numbers": NUMBERS in s.get("results", {}).values(), "todo": s.get("message", "") or bad.replace(": CHECK", "")}
                 ws_send(c, s)
             else:
                 values = ask(c, s)["values"]
@@ -461,11 +446,19 @@ class SetupHttp(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path.split("?")[0] in ("/", "/index.html"):  # the page blocks driving steps on 127.0.0.1 (a cable); not here. ?usb shows that
+            body = open(os.path.join(SETUP_PAGE, "index.html"), encoding="utf8").read().replace('"use strict";', '"use strict"; window.PREVIEW = true;', 1).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         super().do_GET()
 
 # ---------------------------------------------------------------------------------------------
 # FTC Dashboard backend
 # ---------------------------------------------------------------------------------------------
+PROGRESS = {}  # what pedro/SetupProgress.java makes from the saved files
 STATUS = {"enabled": True, "available": True, "activeOpMode": "$Stop$Robot$", "activeOpModeStatus": "STOPPED",
           "warningMessage": "PREVIEW: pretend robot", "errorMessage": "", "batteryVoltage": 12.8}
 CLIENTS = []
@@ -490,6 +483,9 @@ def dash_session(c):
                 break
             if m.get("type") == "GET_ROBOT_STATUS":
                 ws_send(c, {"type": "RECEIVE_ROBOT_STATUS", "status": STATUS}, me[1])
+            if m.get("type") == "GET_CONFIG":
+                steps = {"STEPS": {"__type": "string", "__value": json.dumps(PROGRESS)}}
+                ws_send(c, {"type": "RECEIVE_CONFIG", "configRoot": {"__type": "custom", "__value": {"Setup progress": {"__type": "custom", "__value": steps}}}}, me[1])
     finally:
         CLIENTS.remove(me)
 

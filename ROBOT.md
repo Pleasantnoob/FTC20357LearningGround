@@ -55,17 +55,17 @@ Fill in the port column as things get wired. The names live in `RobotMap.java`.
 
 ## Setup order (do them in order; each needs the ones before it)
 
-Everything is on the **setup page**, `192.168.43.1:10158`: laptop on the robot's Wi-Fi, open it in a browser, go top to bottom. No Driver Hub or controller needed. Each step says what to do, shows live graphs and a trail of where the robot went, and ends with what's good and what to check. The numbers save on the robot (`/sdcard/FIRST/data/Setup_*.txt`) and go in the code from there. The STOP button or the space bar stops any step. FTC Dashboard is `192.168.43.1:8080/dash`. To try it without the robot: `python tools/preview/preview.py`.
+Everything is on the **setup page**, `192.168.43.1:10158`: phone or laptop on the robot's Wi-Fi, press the big button, go top to bottom. No Driver Hub or controller needed. The robot does the moving; people press Start and stand back. Each step uses its new numbers right away and saves them on the robot for the code. What's done shows on every phone and laptop. Over the USB cable (`tools\robot.ps1 open`) everything works except steps that drive. Steps 7 and 8 refuse to run until 1 and 2 are good. STOP or the space bar stops any step. FTC Dashboard is `192.168.43.1:8080/dash`. To try it without the robot: `python tools/preview/preview.py`.
 
 | # | Step | Where | Status |
 |---|---|---|---|
 | 0 | Config names match the table above | Driver Station or `192.168.43.1:8080` | |
-| 1 | Drive motors: each wheel, wheels off the floor | Setup page 1 | done 2026-12-10 (old drive) |
-| 2 | Odometry: push 1 tile forward, 1 tile left, then it checks the rest itself; out-and-back drift check | Setup page 2 | done 2026-12-22 (out-and-back is new, not run) |
+| 1 | Drive motors: drives 1 ft each way and turns, compares odometry, gyro and wheel amps, names the bad wheel. Only if something is off: each wheel with the robot on a box | Setup page 1 | rewritten 2026-12-31, not run on the robot |
+| 2 | Odometry: drives, spins 3 times, fixes pod directions and offsets itself and checks again | Setup page 2 | rewritten 2026-12-31, not run on the robot |
 | 3 | Intake + transfer: directions, stall current, stops at 4 | Setup page 3 | |
 | 4 | Flywheel: direction, kS / kV, holds speed, then "Shoot 4" (every volley is saved to `/sdcard/FIRST/data/volleys.csv`) | Setup page 4 (or ShooterTuner with a controller) | kS / kV done 2026-12-18. Shoot 4 is new, not run |
 | 5 | Turret: gear off, both servos hold 175, gear on facing forward, sweep. The rest by hand. Program the Axons first: [AXON.md](AXON.md) | Setup page 5 | |
-| 6 | Camera: where it's mounted (push it around in front of a tipped-up cell), drift test, which cells are up | Setup page 6 | |
+| 6 | Camera: where it's mounted (it nudges itself around in front of a tipped-up cell), drift test, which cells are up | Setup page 6 | |
 | 7 | Path following (Pedro speed / braking). **Changes with weight**, so last | Setup page 7 | redo when weight is close to final |
 | 8 | Test drive | Setup page 8 | |
 
@@ -94,8 +94,9 @@ trusting one of these, **check it on the robot** with the step listed.
    FORWARD" from "pod behind, REVERSED". On 2026-12-12 Pedro's Pinpoint Tuner said FORWARD, then
    TeleOp looked mirrored left/right and it was switched to REVERSED with the offset sign flipped.
    The drivers said that looked better, but it was never confirmed with a measured push.
-   **Confirmed 2026-12-22:** pushing left raised y, so REVERSED with offset −5.185 is right.
-   *Check:* setup page 2, "Push it left" (y must go up).
+   REVERSED until 2026-12-27, when the pod itself had been turned around: strafes read backwards and spins showed
+   twice the offset. Then only the direction changes, the offset stays. Setup step 2 works out which case it is.
+   *Check:* setup page 2, "Sideways".
 2. **"Left" means the robot's left**, not the driver's. A blue driver faces the other way, so their left is the field's right.
 3. **Field-centric depends on alliance:** red drivers look along +x (heading 0), blue along −x (180). It's in `Drivetrain.RED/BLUE_DRIVER_HEADING_DEG`. If the robot was turned or carried after START (or started facing another way), stick forward drives sideways and it looks like wrong motor powers (2026-12-27: 92 deg off on the stand, motors were fine). The Driver Station's "sticks", "robot goes" and "robot thinks it's facing" show it. *Fix:* face it straight away from you and press Back (also resets position to the corner), or Y for robot-centric.
 4. **The dashboard field picture can be drawn rotated.** It doesn't mean the pose is wrong. `DashboardField.VIEW` = DRIVER turns the picture to match each alliance's view; PEDRO shows the visualizer frame.
@@ -142,5 +143,9 @@ trusting one of these, **check it on the robot** with the step listed.
 
 33. **Right on the stand, wrong on the floor = a wheel, not the code.** On 2026-12-27 all four wheels were right on the stand, but on the floor forward pulled left, backward swung right and strafing right swung left (gyro only), which fits a weak left front. The forward odometry pod also read nothing. *Check:* `python tools/matchlog/matchlog.py` after a floor drive: it names an odd wheel by its amps and a pod that never moved. Slipping hub, wheel off the floor, or a mecanum wheel on the wrong corner (rollers should make an X from above) all look fine on a stand. A later drive with amps: left front pulled as much as the others or more, but its push barely turned the robot. That ruled out slipping. Cause found: mecanum wheels were on the wrong way around. The forward pod read nothing until the 17:20 drive that day; it works now. Redo setup step 2 before any auto.
 34. **Heading hold needs to feel how fast it's turning, not only how far.** Hard starts, reverses and stops twist this robot 5 to 20 degrees clockwise (it happens going forward and backward, so grip or weight, not a weak wheel). With `HOLD_KP` alone it reacted late and swung past, and it let go the moment the stick did. `HOLD_KD` and `HOLD_AFTER_SEC` in MainDrive fix that, picked from a model of the 2026-12-27 17:06 drive. On the robot the average twist went from 9.6 to 2.9 and 1.8 degrees (17:20 and 17:23 drives). *Check:* the simulator twists it 12 degrees; on the robot, drive hard forward and back. If it shakes, halve `HOLD_KD`.
+
+35. **One bad wheel has a signature.** Driving straight, each mecanum wheel's sideways push and turning push are cancelled by the others. If one slips or is the wrong kind for its corner, the robot drifts AND turns: left + left = front left, right + right = front right, drifts right + turns left = back left, drifts left + turns right = back right. All four wrong drives fine but slides the wrong way. That's what setup step 1 looks for (`FloorMoves.judge`). Checked in the simulator, not on the robot yet.
+
+36. **No Expansion Hub, no crash.** On 2026-12-26 it dropped out and MainDrive crashed at INIT 5 times. Since 2026-12-31 missing motors and servos (not the drive) are replaced by stand-ins that do nothing, and the Driver Station says NOT CONNECTED. If you see that, fix the cable: the robot drives but can't shoot.
 
 Add to this list whenever something turns out backwards.

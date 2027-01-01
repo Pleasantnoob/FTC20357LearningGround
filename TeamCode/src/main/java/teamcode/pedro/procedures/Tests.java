@@ -27,13 +27,14 @@ public class Tests extends SetupProcedure {
 
     /** watched stops on a hit. plain is for Hold still, where shoving it is the point. */
     public Tests(Function<HardwareMap, Follower> watched, Function<HardwareMap, Follower> plain) {
-        super("8. Test drive", "Does it end up where it's told? Drives short paths by itself.");
+        super("8. Test drive", "Does it end up where it's told? Drives short paths by itself.", "drives");
         this.watched = watched;
         this.plain = plain;
     }
 
     @Override
     protected void steps() throws InterruptedException {
+        needs("1. Drive motors", "2. Odometry");
         Inputs in = inputs("Pick a test", text("What should it drive?",
                 "Start with the straight line. Curve needs the distance both forward and to the left."));
         Inputs.Field<Test> test = in.e("Test", Test.class).withDefault(Test.LINE);
@@ -46,7 +47,7 @@ public class Tests extends SetupProcedure {
         }
         double d = Math.max(0.5, Math.min(4, tiles.get())) * 23.6;
         double[] miss = runOpMode(new BackAndForth(watched, test.get(), d));
-        if (miss[2] < 1) abort("It was stopped before the first path finished.");
+        if (miss[2] < 1) fail("It was stopped before the first path finished.");
         report("Average miss", f2(miss[0]) + " in");
         report("Worst miss", (miss[1] < 1 ? "PASS: " : "CHECK: ") + f2(miss[1]) + " in (under 1 is good)");
     }
@@ -94,6 +95,7 @@ public class Tests extends SetupProcedure {
             double sum = 0, worst = 0;
             int ends = 0;
             waitForStart();
+            countdown();
             while (!isStopRequested() && ends < ENDS) {
                 Pose goal = ends % 2 == 0 ? b : a;
                 follower.follow(ends % 2 == 0 ? out : back);

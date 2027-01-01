@@ -4,6 +4,8 @@ Robot code for the BioBuzz season. Everything we write lives in `TeamCode/src/ma
 
 **`ROBOT.md`** is the robot facts sheet: directions, config names, field numbers, setup order, what's tuned, and the "Hard to get right" list. Read it before touching anything about directions or the field, and add to it whenever something turns out backwards.
 
+**Someone at the robot wants to set it up, tune it, or says "read the results"?** Follow `.claude/skills/robot-setup/SKILL.md`. They may not code: you do the laptop part, they press Start.
+
 **The robot now:** the shooter is fixed, pointing out the front. `Tuned.HAS_TURRET = false`, so the turret is never built or updated (`robot.turret` is null) and its code stays for later. The turret is still on the robot: from START the left turret Axon holds `Tuned.TURRET_LOCK_LEFT_POS` (straight forward) and the right one is limp. To aim, the whole robot turns (`Subsystems/HeadingAim.java`):
 - TeleOp: hold LB and the robot turns to face our CELL. The left stick still drives. Rumbles once when locked on. LT spins up and feeds by itself. Buttons are listed at the top of `RobotContainer/DriveProcesses.java`. Alliance is picked during INIT with X (blue) / B (red).
 - Target: our alliance's CELL on the robot's half of the field.
@@ -19,10 +21,12 @@ On Windows, clone with `git config core.longpaths true` or the checkout fails.
 ## Git
 - Work on `robot-refresh` and push it with `git push origin robot-refresh` after each change. Never merge without being asked.
 - Commit with a short summary line, then a few plain sentences on what changed and why.
-- Compile before every commit. After a change to an auto, TeleOp or the shooter, also run `python tools/sim/sim.py`, `--teleop` and `--all`.
+- Compile before every commit. After a change to an auto, TeleOp or the shooter, also run `python tools/sim/sim.py`, `--teleop` and `--all`. After a change to setup steps 1 or 2, `--setup`.
 - Old OpModes are deleted, not archived. Git history has them (last commit with all of them: `c3ef783`).
 
 ## Getting code onto the robot (ADB)
+`tools\robot.ps1 update` builds and installs; `check`, `open`, `results`, `install` and `fresh` are explained at the top of that file. By hand:
+
 ADB (Android Debug Bridge) is how the laptop talks to the Control Hub. It comes with Android Studio, in `<Android SDK>/platform-tools/adb` (the SDK path is in `local.properties`). Add that folder to PATH or use the full path.
 
 1. Connect the laptop to the robot's Wi-Fi (Control Hub network), or plug in USB-C.
@@ -43,12 +47,12 @@ ADB (Android Debug Bridge) is how the laptop talks to the Control Hub. It comes 
    ```
 4. Pick the OpMode on the Driver Station as usual.
 
-No internet on the robot Wi-Fi? Build first while online, then on the robot Wi-Fi run `powershell -ExecutionPolicy Bypass -File tools\install-robot.ps1` (installs the built app with ADB, no Gradle).
+No internet on the robot Wi-Fi? Build first while online, then on the robot Wi-Fi run `powershell -ExecutionPolicy Bypass -File tools\robot.ps1 install` (installs the built app with ADB, no Gradle).
 
 Useful while debugging:
 - TuningStation saves a CSV of every run (flywheel, intake amps, turret, flower mech, battery, loop time) to `/sdcard/FIRST/data/`. Pull with `adb pull /sdcard/FIRST/data`, watch live with `adb logcat -s DATA`. `Utility/DataLog.java` adds the same to any OpMode.
 - Live log of the robot app: `adb logcat -s RobotCore`. Crashes show up as `FATAL EXCEPTION` or `AndroidRuntime`, so grep for those.
-- Every setup page run saves its results, and the numbers as Java, to `/sdcard/FIRST/data/Setup_<name>_<date-time>.txt`. Pull those and put the numbers in the code. Skip the ones that say `finished: NO`.
+- Every setup page run saves its results, and the numbers as Java, to `/sdcard/FIRST/data/Setup_<name>_<date-time>.txt`. `tools\robot.ps1 results` pulls the newest of each step. `SetupProgress` reads the same files to show on the page what's done.
 - Pull the full log: `adb pull /sdcard/robotControllerLog.txt`
 - Web pages on the robot Wi-Fi: FTC Dashboard at `192.168.43.1:8080/dash`, Pedro tuner at `192.168.43.1:10158`, robot config / manage page at `192.168.43.1:8080`.
 - If the code installed but an OpMode is missing from the list, check it isn't `@Disabled` and has `@TeleOp` / `@Autonomous`.
@@ -75,8 +79,10 @@ Useful while debugging:
 | `Utility/PinpointGuard.java` | Sits between the Pinpoint and Pedro and hides failed (0, 0, 0) reads |
 | `Utility/LoopStats.java` | Loop timing and the "send telemetry every 50 ms" throttle |
 | `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
-| `pedro/procedures/` + `pedro/Tuning.java` | The setup page's steps, one file per part of the robot. Text = brief, more (the i button). `report()` = a line on the results page, `keep()` = numbers for the saved file |
+| `pedro/procedures/` + `pedro/Tuning.java` | The setup page's steps, one file per part of the robot. Text = brief, more (the i button). `report()` = a line on the results page, `keep()` = numbers for the saved file, `note()` = measurements for the saved file only. Tags after the name: "drives" (page won't run it over the cable; also call `countdown()` and use `CrashGuard`), "optional". The robot should do the moving, not people |
 | `pedro/CrashGuard.java`, `CrashDetector.java` | Stops a setup step when the robot hits something or can't move. Not used in matches |
+| `pedro/SetupProgress.java` | Which setup steps are done, for the page |
+| `Utility/Parts.java` | Stand-ins for a missing motor or servo (not the drive), so a dead Expansion Hub doesn't crash INIT |
 | `Utility/CameraMount.java`, `TagMemory.java` | Works out where the camera is mounted; fixes odometry drift from a tag seen earlier |
 | `Subsystems/Microsystems/Lights.java` | Two optional goBILDA lights: 4 pollen held, flywheel ready; team colors in auto |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
@@ -88,10 +94,10 @@ Useful while debugging:
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (tuned on this robot 2026-12-12) |
 | `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. Ours are built on `SetupProcedure` |
 | `Utility/MatchLog.java`, `tools/matchlog/` | Records every loop of autos and MainDrive; the laptop tool pulls the logs, lists problems and makes a replay. A new column goes in both |
-| `tools/sim/` | Runs the real OpModes on this laptop. The SDK's own hub code talks to a pretend Control Hub + Expansion Hub (`src/sim/Hubs.java`) with real ports, command times and hub-speed code. Times steps, checks walls and hive frame, pulls cables out (`--all`), makes a replay page |
+| `tools/sim/` | Runs the real OpModes on this laptop. The SDK's own hub code talks to a pretend Control Hub + Expansion Hub (`src/sim/Hubs.java`) with real ports, command times and hub-speed code. Times steps, checks walls and hive frame, pulls cables out (`--all`), breaks wheels and pods for setup steps 1 and 2 (`--setup`), makes a replay page |
 | `tools/camera_angle.py` | Best Limelight tilt for each mounting height (42 degrees, lens 8 to 12 in up) |
 | `tools/shot_table.py` | Estimated rpm for each distance and launch angle, including the transfer's push |
-| `tools/preview/` | Pretend robot for the laptop: the real setup page with pretend live numbers (`python tools/preview/preview.py`, add `--crash` to see a crash stop). Update its script when a setup step changes |
+| `tools/preview/` | Pretend robot for the laptop: the real setup page with pretend live numbers (`python tools/preview/preview.py`, add `--crash` for a crash stop, `--wheel` for a wrong wheel; `/?usb` shows the over-the-cable version). Update its script when a setup step changes |
 
 ## Hardware config names (must match the Driver Station config)
 | Device | Name |

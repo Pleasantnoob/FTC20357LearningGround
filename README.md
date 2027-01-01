@@ -2,6 +2,10 @@
 
 The current robot is on the branch `robot-refresh`. Last season is on `master`.
 
+## Setting up the robot
+
+No coding needed. Plug the laptop into the Control Hub, open this folder in Claude Code and type: **set up the robot**
+
 | Read this | For |
 |---|---|
 | [ROBOT.md](ROBOT.md) | Directions, wiring names, field numbers, setup order, what's tuned, what's easy to get wrong |
@@ -22,8 +26,7 @@ Our code is in `TeamCode/src/main/java/teamcode/`. `FtcRobotController/` is the 
 ## Build and install
 
 ```
-./gradlew :TeamCode:assembleDebug
-powershell -ExecutionPolicy Bypass -File tools\install-robot.ps1
+powershell -ExecutionPolicy Bypass -File tools\robot.ps1 update
 ```
 
 On Windows run `git config core.longpaths true` before cloning.
@@ -45,6 +48,7 @@ Turn it off: `MatchLog.ON` in FTC Dashboard, `ON = false` in `Utility/MatchLog.j
 | `python tools/sim/sim.py` | Runs the real autos on a pretend robot, times every step, shows a replay |
 | `python tools/sim/sim.py --teleop` | Mashes TeleOp's buttons, with and without broken sensors |
 | `python tools/sim/sim.py --all` | Starts and stops every OpMode, then pulls cables out mid-run |
+| `python tools/sim/sim.py --setup` | Breaks wheels and odometry pods, checks that setup names the right one |
 | `python tools/camera_angle.py` | Best Limelight tilt for each mounting height |
 | `python tools/shot_table.py` | Estimated flywheel rpm for each distance and launch angle |
 | `python tools/preview/preview.py` | The setup page with pretend numbers |

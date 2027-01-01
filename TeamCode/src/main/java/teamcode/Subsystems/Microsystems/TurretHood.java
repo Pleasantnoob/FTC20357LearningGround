@@ -1,6 +1,7 @@
 package teamcode.Subsystems.Microsystems;
 
 import teamcode.RobotMap;
+import teamcode.Utility.Parts;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -30,7 +31,7 @@ public class TurretHood {
     public boolean isEnabled() { return enabled; }
 
     public TurretHood(HardwareMap hardwareMap) {
-        turretHood = hardwareMap.get(Servo.class, RobotMap.HOOD);
+        turretHood = Parts.get(hardwareMap, Servo.class, RobotMap.HOOD);
     }
 
     /** Call every loop. Writes base + offset (repeat values are skipped). */

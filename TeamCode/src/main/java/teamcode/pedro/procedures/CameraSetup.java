@@ -12,15 +12,17 @@ import java.util.List;
 import java.util.Locale;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
+import teamcode.Subsystems.Drivetrain;
 import teamcode.Subsystems.Vision;
 import teamcode.Utility.CameraMount;
 import teamcode.Utility.Field;
 import teamcode.Utility.TagMemory;
+import teamcode.pedro.CrashGuard;
 
 /**
  * Limelight, using the tags under a tipped-up HIVE cell. Their height is known (Utility/Field), so
  * there's nothing to measure and no tag to print.
- *   Find the camera: push the robot around in front of the cell and it works out where the camera
+ *   Find the camera: the robot moves around a little in front of the cell and works out where the camera
  *     is mounted (CameraMount has the math).
  *   Test fixing drift with the same tags.
  *   Which cells are up: checks Vision's answer against yours, for Vision.AIM_AT_UP_CELL.
@@ -41,7 +43,7 @@ public class CameraSetup extends SetupProcedure {
     static final int BEST_TILT = 42;
 
     public CameraSetup() {
-        super("6. Camera", "Finds where the Limelight is mounted, so tags can fix odometry drift.");
+        super("6. Camera", "Finds where the Limelight is mounted, so tags can fix odometry drift.", "drives", "optional");
     }
 
     @Override
@@ -53,8 +55,8 @@ public class CameraSetup extends SetupProcedure {
         awaitInputs(in);
 
         Connect c = runOpMode(new Connect());
-        if (!c.started) abort("There's no \"limelight\" in the robot config. Plug it into the hub's USB port, scan, and save it with that name.");
-        if (c.frames == 0) abort("The Limelight is in the config but sends nothing. Unplug and replug its USB cable. "
+        if (!c.started) fail("There's no \"limelight\" in the robot config. Plug it into the hub's USB port, scan, and save it with that name.");
+        if (c.frames == 0) fail("The Limelight is in the config but sends nothing. Unplug and replug its USB cable. "
                 + "If that doesn't help, check that pipeline " + Vision.PIPELINE + " is an AprilTag pipeline (docs in Vision.java).");
         report("Connection", "PASS: " + Math.round(c.frames / Connect.SECONDS) + " frames a second");
 
@@ -68,14 +70,14 @@ public class CameraSetup extends SetupProcedure {
     private void mount() throws InterruptedException {
         List<CameraMount.Look> looks = runOpMode(new Collect());
         if (CameraMount.coverage(looks) < 0.6) {
-            abort("Not enough to go on: " + CameraMount.spots(looks) + " looks, turned " + Math.round(CameraMount.turnedDeg(looks))
-                    + " degrees. Keep the tags in view, and turn the robot more.");
+            fail("Not enough to go on: " + CameraMount.spots(looks) + " looks, turned " + Math.round(CameraMount.turnedDeg(looks))
+                    + " degrees. Put it straight in front of the tipped-up cell, 4 ft away, and run this again.");
         }
         CameraMount.Fit fit = CameraMount.solve(looks, Field.UP_TAG_HEIGHT);
         CameraMount m = fit.mount;
         // a tipped-down cell's tags are 16 in lower, so the camera would come out that much too high
         if (fit.errorIn < 1.5 && m.up - (Field.UP_TAG_HEIGHT - Field.DOWN_TAG_HEIGHT) > 0 && m.up > 20) {
-            abort("It was looking at the tipped-DOWN cell's tags. Stand in front of the cell that's tipped up, and run this again.");
+            fail("It was looking at the tipped-DOWN cell's tags. Stand in front of the cell that's tipped up, and run this again.");
         }
         boolean sane = fit.errorIn < 1.5 && Math.hypot(m.forward, m.left) < 14 && m.up > 0 && m.up < 20;
         report("Fit", (sane ? "PASS" : "CHECK: run it again, slower") + ": within " + f2(fit.errorIn) + " in over " + fit.used + " looks");
@@ -95,7 +97,7 @@ public class CameraSetup extends SetupProcedure {
     }
 
     private void drift() throws InterruptedException {
-        if (!Vision.mountKnown()) abort("Run \"Find where the camera is mounted\" first.");
+        if (!Vision.mountKnown()) fail("Run \"Find where the camera is mounted\" first.");
         double[] r = runOpMode(new DriftTest());
         report("Tag looks", (int) r[1] + " after the first");
         report("Biggest drift it saw", r[1] < 1 ? "none: it never came back to the hive and sat still" : f2(r[0]) + " in");
@@ -103,7 +105,7 @@ public class CameraSetup extends SetupProcedure {
     }
 
     private void cells() throws InterruptedException {
-        if (!Vision.mountKnown()) abort("Run \"Find where the camera is mounted\" first.");
+        if (!Vision.mountKnown()) fail("Run \"Find where the camera is mounted\" first.");
         Vision.Cell[] says = runOpMode(new Cells());
         Inputs in = inputs("Which cells are up?", text("Look at the hives.", "Up = tipped up, opening high."));
         Inputs.Field<Up> red = in.e("Red hive", Up.class).withDefault(Up.AUDIENCE);
@@ -148,44 +150,75 @@ public class CameraSetup extends SetupProcedure {
         }
     }
 
-    /** Collects looks at the cell's tags while the robot is pushed around. Ends by itself when it has enough. */
+    /**
+     * Collects looks at the cell's tags while the robot moves itself: a little nudge, stop, look, repeat.
+     * It turns each way, slides each way, backs up and comes back. A leg also ends when the tags go out of view.
+     */
     static class Collect extends SetupOpMode<List<CameraMount.Look>> {
+        static final double POWER = 0.3, NUDGE_SEC = 0.12, LOOK_SEC = 0.35, MAX_SEC = 120;
+        /** {forward, left, turn} and how far from the start that leg goes: inches, or degrees for a turn. */
+        private static final double[][] LEGS = {{0, 0, 1, 25}, {0, 0, -1, -25}, {0, 0, 1, 0}, {0, 1, 0, 10}, {0, 0, -1, -20}, {0, 0, 1, 0},
+                {0, -1, 0, -10}, {0, 0, 1, 20}, {0, 0, -1, 0}, {0, 1, 0, 0}, {-1, 0, 0, -10}, {0, 0, 1, 20}, {0, 0, -1, -20}, {0, 0, 1, 0}, {1, 0, 0, 0}};
+
         Collect() {
-            super("Push it around", "Face the tipped-up cell from 3 to 5 ft away. Slowly push the robot side to side and closer and farther, "
-                            + "and turn it left and right. Keep the tags in view. It finishes by itself.",
-                    "Slow is good: it only counts looks when the robot is nearly still. Turning matters most, "
-                            + "about 25 degrees each way.");
+            super("It looks around", "Put the robot 4 ft in front of the tipped-up cell, facing it, with 2 ft clear around it. Stand back. "
+                            + "It nudges itself around in small steps for a minute or two.",
+                    "It stops after every nudge to look at the tags. It stays within about a foot of where it started.");
         }
 
         @Override
         protected List<CameraMount.Look> runTuningOpMode() {
             PinpointLocalizer l = OdometrySetup.localizer(hardwareMap);
+            Drivetrain drive = new Drivetrain(hardwareMap);
+            CrashGuard guard = CrashGuard.forMotors(drive::stop).hitsOnly();
             Vision v = new Vision(hardwareMap);
             v.start();
             List<CameraMount.Look> looks = new ArrayList<>();
             waitForStart();
+            countdown();
             Pose p = l.pose(), last = null;
-            int frame = 0;
-            while (!isStopRequested() && CameraMount.coverage(looks) < 1 && CameraMount.spots(looks) < 150) {
+            int frame = 0, leg = 0;
+            double start = seconds(), nudged = start;
+            boolean moving = false, sawTags = true;
+            while (!isStopRequested() && leg < LEGS.length && CameraMount.coverage(looks) < 1 && seconds() - start < MAX_SEC) {
                 l.update();
                 v.update();
                 if (isStopRequested()) break;
                 p = OdometrySetup.realPose(l, p);
+                double t = seconds() - nudged;
+                double[] go = LEGS[leg];
+                if (moving && t > NUDGE_SEC) {
+                    drive.stop();
+                    guard.power(0, 0, 0);
+                    moving = false;
+                } else if (!moving && t > NUDGE_SEC + LOOK_SEC) {
+                    double at = go[2] != 0 ? Math.toDegrees(Math.atan2(Math.sin(p.heading()), Math.cos(p.heading()))) : go[0] != 0 ? p.x() : p.y();
+                    boolean there = go[0] + go[1] + go[2] > 0 ? at >= go[3] : at <= go[3];
+                    boolean lost = !sawTags && Math.abs(at) > Math.abs(go[3]) * 0.4 && go[3] != 0;
+                    if (there || lost) { leg++; sawTags = true; continue; }
+                    drive.updateDriveMotorPowers(-go[0] * POWER, -go[2] * POWER, -go[1] * POWER);
+                    guard.power(go[0] * POWER, go[1] * POWER, go[2] * POWER);
+                    nudged = seconds();
+                    moving = true;
+                    sawTags = false;
+                }
                 Velocity vel = l.velocity();
                 boolean slow = Math.hypot(vel.vx, vel.vy) < 4 && Math.abs(Math.toDegrees(vel.omega)) < 10;
                 List<Vision.Tag> tags = v.getHighestCellTags();
+                sawTags |= !tags.isEmpty();
                 boolean fresh = v.getFramesProcessed() != frame;
                 frame = v.getFramesProcessed();
-                if (!tags.isEmpty() && fresh && slow && (last == null || p.distance(last) > 1.2
+                if (!tags.isEmpty() && fresh && slow && !moving && (last == null || p.distance(last) > 1.2
                         || Math.abs(Math.toDegrees(p.heading() - last.heading())) > 2.5)) {
                     last = p;
-                    for (Vision.Tag t : tags) looks.add(new CameraMount.Look(t.id, p.x(), p.y(), p.heading(), t.x, t.y, t.z));
+                    for (Vision.Tag tag : tags) looks.add(new CameraMount.Look(tag.id, p.x(), p.y(), p.heading(), tag.x, tag.y, tag.z));
                 }
-                double turned = looks.isEmpty() ? 0 : CameraMount.turnedDeg(looks);
-                live.status(tags.isEmpty() ? "Can't see the tags" : !slow ? "Slower" : turned < 50 && CameraMount.spots(looks) > 15
-                                ? "Good. Turn it more" : "Good. Keep going")
-                        .progress(CameraMount.coverage(looks)).pose(p).put("looks", CameraMount.spots(looks)).put("turned (deg)", turned).send();
+                guard.live().status(tags.isEmpty() ? "Can't see the tags" : "Looking around")
+                        .progress(Math.max(CameraMount.coverage(looks), (double) leg / LEGS.length)).put("looks", CameraMount.spots(looks))
+                        .put("turned (deg)", looks.isEmpty() ? 0 : CameraMount.turnedDeg(looks));
+                guard.check(l);
             }
+            drive.stop();
             v.stop();
             return looks;
         }

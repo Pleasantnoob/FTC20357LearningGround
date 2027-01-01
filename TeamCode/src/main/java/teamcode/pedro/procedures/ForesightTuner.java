@@ -21,18 +21,21 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 
+import teamcode.pedro.Live;
+
 public class ForesightTuner extends SetupProcedure {
     Function<HardwareMap, Localizer> localizerFunction;
     Function<HardwareMap, Drivetrain> drivetrainFunction;
 
     public ForesightTuner(Function<HardwareMap, Localizer> localizerFunction, Function<HardwareMap, Drivetrain> drivetrainFunction) {
-        super("7. Path following", "Teaches Pedro how fast it drives and brakes. Do this last, and again if the robot gets heavier.");
+        super("7. Path following", "Teaches Pedro how fast it drives and brakes. Do this last, and again if the robot gets heavier.", "drives");
         this.localizerFunction = localizerFunction;
         this.drivetrainFunction = drivetrainFunction;
     }
 
     @Override
     protected void steps() throws InterruptedException {
+        needs("1. Drive motors", "2. Odometry");
         Inputs space = inputs("How much room?", text("Clear floor in front of the robot and to its left. More is better.",
                 "It gets up to full speed, and coasts a couple of feet past the distance you type. Under 48 in, "
                         + "it may not reach top speed and the numbers come out low. If it hits something it stops itself."));
@@ -149,6 +152,7 @@ class ForwardVelocity extends TuningOpMode<Double> {
         }
 
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
 
         while (!end && !isStopRequested()) {
             localizer.update();
@@ -204,6 +208,7 @@ class StrafeVelocity extends TuningOpMode<Double> {
         }
 
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
 
         while (!end && !isStopRequested()) {
             localizer.update();
@@ -262,6 +267,7 @@ class ForwardDeceleration extends TuningOpMode<Double> {
 
         DrivePowers power = new DrivePowers(1, 0, 0);
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
 
         drivetrain.drive(power, false);
 
@@ -350,6 +356,7 @@ class StrafeDeceleration extends TuningOpMode<Double> {
 
         DrivePowers power = new DrivePowers(0, 1, 0);
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
 
         drivetrain.drive(power, false);
 
@@ -451,6 +458,7 @@ class HeadingBraking extends TuningOpMode<List<Double>> {
         POWERS = biasedGradient(trials, maxPower, minPower, bias);
 
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
         timer.reset();
 
         while (state != State.DONE && !isStopRequested()) {
@@ -586,6 +594,7 @@ class HeadingTuner extends TuningOpMode<Double> {
         lastTime = 0.0;
 
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
         timer.reset();
         lastTime = timer.seconds();
         drivetrain.drive(new DrivePowers(0.0, 0.0, POWER), false);
@@ -705,6 +714,7 @@ class ForwardBraking extends TuningOpMode<List<Double>> {
         List<Double> coefficients = Collections.emptyList();
 
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
         timer.reset();
 
         drivetrain.drive(new DrivePowers(maxPower,0,0), false);
@@ -869,6 +879,7 @@ class StrafeBraking extends TuningOpMode<List<Double>> {
         List<Double> coefficients = Collections.emptyList();
 
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
         timer.reset();
 
         drivetrain.drive(new DrivePowers(0,maxPower,0), false);
@@ -1027,6 +1038,7 @@ class ForwardTranslational extends TuningOpMode<List<Double>> {
         lastTime = 0.0;
 
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
         timer.reset();
         lastTime = timer.seconds();
         drivetrain.drive(new DrivePowers(POWER, 0.0, 0.0), false);
@@ -1142,6 +1154,7 @@ class StrafeTranslational extends TuningOpMode<List<Double>> {
         lastTime = 0.0;
 
         waitForStart();
+        SetupOpMode.countdown(this, new Live());
         timer.reset();
         lastTime = timer.seconds();
         drivetrain.drive(new DrivePowers(0.0, POWER, 0.0), false);

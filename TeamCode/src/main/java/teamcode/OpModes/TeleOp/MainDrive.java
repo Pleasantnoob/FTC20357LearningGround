@@ -23,6 +23,7 @@ import teamcode.Utility.DashboardField;
 import teamcode.Utility.HeadingCheck;
 import teamcode.Utility.LoopStats;
 import teamcode.Utility.MatchLog;
+import teamcode.Utility.Parts;
 import teamcode.Utility.PinpointGuard;
 import teamcode.Utility.TagMemory;
 import teamcode.pedro.Constants;
@@ -160,6 +161,9 @@ public class MainDrive extends LinearOpMode {
                 dashboard.sendTelemetryPacket(initPacket);
 
                 telemetry.addData("ALLIANCE", "%s   (X = blue, B = red)", poseStorage.getAlliance());
+                if (!Parts.missing().isEmpty()) telemetry.addData("NOT CONNECTED", "%s. It drives without them", Parts.missing());
+                double volts = robot.shooter.getBatteryVoltage();
+                telemetry.addData("battery", "%.1f V%s", volts, volts < 12.3 ? "   LOW, swap it" : "");
                 MatchLog.initToggle(gamepad1, telemetry);
                 telemetry.addData("setup took", "%.0f ms", initMs);
                 telemetry.addData("start position", "%.1f, %.1f, %.0f deg  (%s)", driveStartPose.x(), driveStartPose.y(),
